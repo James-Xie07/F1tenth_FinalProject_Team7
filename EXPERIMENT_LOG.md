@@ -433,3 +433,23 @@ use the same rolling deceleration.
   release check (or abort) early enough in the run-up that ball-pace braking for the corner is still possible, i.e.
   re-evaluate the release with the predicted release state while the remaining distance ≥ the held-ball stopping
   distance.
+
+## E19 — Speed cap up to the car's 5 m/s: does kicking take over at corners? (`results/v5*`, run_vmax5.sh)
+
+* **Planning model** (closed loop, no obstacles, profiles with 3 m/s² lateral, speed_up 2 m/s²): with the ball held the
+  car never exceeds ~3.3 m/s (roll 0.35) / 2.5 m/s (roll 0.20), whatever the cap — the held-ball braking (≈0.26 m/s²)
+  before each corner eats the 18 m straights. Dribble lap 33.5 s at caps ≥ 4 m/s vs car-only 18.5 s at 5 m/s.
+  Planned corner kicks (exact release heading) save 2.7 / 1.6 / 3.0 / −0.3 s per corner at a 5 m/s cap (≈ 7 s of a
+  33.5 s lap, ~22 %); at 2 m/s ≈ 0 → **in the model, kicking does take over at corners at high speed.**
+* **But the gain is fragile:** for the first corner, releases 1–4 m before it save 2.5–3.3 s with the exact heading; with
+  a release heading error of ±0.1 rad (6°) every candidate becomes unsafe (ball rolls back or stops at a wall). The
+  robust planner (±0.25 rad) refuses all.
+* **Closed loop, 5 m/s cap, roll 0.35:** dribble-only loses the ball at the first corners (the car overshoots its
+  profile while accelerating hard, then may only brake at the ball's pace); with `profile_brake_scale` 0.7 it succeeds:
+  **37.9 s, top 2.81 m/s, no loss**. kick_mode (robust): identical (declines every corner). kick_mode with
+  `kick_heading_tol` 0: plans a kick, runs up at 3.4 m/s, the final check with the actual ball state cancels it, and the
+  ball is lost in the corner (the E17d flaw).
+* Conclusion: on this rectangle the potential is there at high speed (~20 % in the model), but realising it needs
+  (a) release-heading precision of a few degrees (= a car that holds its heading exactly at release) or a different kick
+  (e.g. a straight release well before the corner plus a planned bank shot), and (b) the early-abort fix of E17d. Next
+  round, task 4 in prompt.txt.

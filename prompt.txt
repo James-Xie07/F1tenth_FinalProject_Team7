@@ -39,8 +39,15 @@ Tasks, in priority order (stop and report after each one that changes behaviour)
    - the ball leaves a corner off-centre and misses a target placed 2 m after the corner.
    Improve the LiDAR / look-ahead / planner logic for higher speeds. Validate with small runs (the closed-lap set,
    `--perception lidar`) before any suite.
-4. Kick flaw (E17d): the release check must be able to cancel early enough that the car can still brake for the
-   corner with the ball. Fix it, or disable corner kicks and keep only the finish release; re-evaluate briefly.
+4. Kicking at high speed (E19): with the speed cap at the car's 5 m/s, the planning model says corner kicks save ~20 %
+   of the lap, but only with a release heading accurate to a few degrees (±0.1 rad already makes every release
+   unsafe). Two steps:
+   - Fix the E17d flaw first: re-check the release early enough in the run-up that the car can still brake for the
+     corner with the ball.
+   - Then try to make kicks robust, e.g. align the heading precisely before release, release earlier on the straight
+     with a planned bank shot, or relax the "stops at a wall" criterion when the ball can still be re-caught there.
+   Evaluate on the empty closed loop at a 5 m/s cap (results/run_vmax5.sh; use profile_brake_scale 0.7) against
+   dribble-only (37.9 s).
 5. Lower priority:
    - FAST with moving obstacles (the `dynamic` family regressed, E18);
    - the phantom-ball check (HANDOFF §7);
