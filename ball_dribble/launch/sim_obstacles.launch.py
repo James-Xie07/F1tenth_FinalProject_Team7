@@ -80,7 +80,8 @@ def setup(context):
         Node(package='ball_dribble', executable='ball_push_node', name='ball_push_node', output='screen', **prefix,
              parameters=[sim_cfg, {'target_x': float(scn['target_xy'][0]), 'target_y': float(scn['target_xy'][1]),
                                    'target_radius': float(scn['target_radius']), 'max_speed': max_speed,
-                                   'obstacle_mode': LaunchConfiguration('obstacle_mode').perform(context) == 'true'}]),
+                                   'obstacle_mode': LaunchConfiguration('obstacle_mode').perform(context) == 'true'}]
+             + ([LaunchConfiguration('params').perform(context)] if LaunchConfiguration('params').perform(context) else [])),
     ]
 
 
@@ -94,5 +95,6 @@ def generate_launch_description():
                               description="interpreter for the Python nodes ('' = the entry points' own)"),
         DeclareLaunchArgument('max_speed', default_value='0.5'),
         DeclareLaunchArgument('obstacle_mode', default_value='true', description='false = the original controller'),
+        DeclareLaunchArgument('params', default_value='', description='extra ball_push_node parameter file (overrides)'),
         OpaqueFunction(function=setup),
     ])

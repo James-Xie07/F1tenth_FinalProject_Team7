@@ -21,6 +21,11 @@ import math
 import cv2
 import numpy as np
 import rclpy
+try:
+    from rclpy.executors import ExternalShutdownException
+except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
+    class ExternalShutdownException(Exception):
+        pass
 from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
 from message_filters import ApproximateTimeSynchronizer, Subscriber
@@ -153,7 +158,7 @@ def main(args=None):
     node = BallDetector()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
     finally:
         node.destroy_node()

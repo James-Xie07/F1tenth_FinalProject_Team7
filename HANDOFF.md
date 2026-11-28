@@ -16,27 +16,23 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 1. What is running / latest state (2026-11-28, kick phase in progress)
+## 1. What is running / latest state (2026-11-28, evening)
 
-* Obstacle-avoidance phase finished and committed (`792849f`): static 85/95, 0 collisions; held-out 25/29
-  (FINAL_ENGINEERING_REPORT.md).
-* **Since then (uncommitted at the time of writing, see EXPERIMENT_LOG "Kick phase"):**
-  * **Closed map `levineclosed`** (`maps/levine_2nd_closed.*`, `scripts/close_levine_map.py`): the Levine loop with the
-    side corridors / junction closed, as it will be for the real tests (owner, 2026-11-28). **Use it for all lap / kick
-    work.** The original `levine2nd` map has open side corridors where a kicked or lost ball can roll away for good.
-  * **LiDAR obstacle detection** (owner wants obstacles found, not given): `lidar_obstacles.py` (detector, simulated
-    scan), `lidar_obstacle_node.py` (ROS, publishes `/lidar_obstacles`), `car.launch.py lidar_obstacles:=true`, offline
-    `benchmark --perception lidar`. Obstacles must cross the LiDAR scan plane. The ROS-simulator (f1tenth_gym) scan does
-    not contain the simulated obstacles; only the offline simulator tests the full chain.
-  * **MPC speed-lag bug** (`mpc_lag_comp`): the MPC sent `v + a0·0.05 s` as the speed set-point; the car's first-order
-    speed loop (0.25 s) then realised ~1/5 of the planned braking. Harmless at 0.5 m/s, fatal at 2 m/s (ball lost at the
-    first corner of every lap). With the fix the obstacle-free 2 m/s lap takes 38.2 s, 100 % contact. **All earlier 2 m/s
-    numbers (speed study) were obtained without it.** Not yet in `IMPROVED` (needs the 0.5 m/s regression check).
-  * Kick planner: `kick.py` (`plan_release`, `kick_decision`), controller `kick_mode` (KICK mode). See §9 and
-    HYBRID_KICK_DESIGN.md. Lap scenarios: `laps.py` (`levineclosed_lap5x2_s0` = ≤ 5 obstacles per long side, ≤ 2 per
-    short side).
-* Owner decisions: ≥ 85 % static with 0 collisions is enough; lap time at a decent speed is the main metric; obstacles
-  sparse, never right after a corner; obstacles should be detected by the LiDAR; the real track is a closed rectangle.
+* Nothing is running.
+* Commits: `792849f` (obstacle phase), `97605c2` (LiDAR, closed map, kick planner, videos), then the commit with this
+  file (FAST preset, kick evaluation, ROS node fix).
+* **Presets:** `benchmark.IMPROVED` (= `config/sim_obstacles_levine2nd.yaml` / `config/car_obstacles.yaml`) is the
+  validated default at 0.5 m/s and with moving obstacles. **`benchmark.FAST`** (mpc_lag_comp, safety_speed_aware,
+  avoid_kappa_speed, car limits) is for higher speeds with static obstacles: closed laps with 14 obstacles, 0 collisions
+  in 24 laps; ideal perception 1–2 m/s all succeed; LiDAR 1 m/s 4/4, 1.5 m/s 2/4, 2 m/s 3/4 (EXPERIMENT_LOG E16b,
+  E18). With the LiDAR also set avoid_margin 0.02 and mpc_obs_margin 0.01.
+* **Kicking** is implemented (`kick_mode`, off) and evaluated: no lap-time gain on this rectangle (E17c).
+* **Live ROS:** ball_push_node's obstacle subscription starved under load (E18) — fixed; live level 3/4 runs now 0
+  collisions. Remaining live issue: the ball is sometimes not seen at the start (long SEARCH).
+* **Map:** use `levineclosed` (closed rectangle, like the real setup) for lap / kick work.
+* **Owner to measure:** `ball_roll_decel` (`scripts/calibrate_ball.py`), wall restitution (`scripts/calibrate_wall.py`),
+  camera pitch. Obstacles must cross the LiDAR scan plane.
+* Videos: `videos/` (17 clips incl. failures), `scripts/make_video.py`.
 
 ## 2. State of the code
 

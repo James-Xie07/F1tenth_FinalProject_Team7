@@ -305,3 +305,120 @@ Changes (all opt-in `Config` fields, defaults = previous behaviour):
 * Closed loop, 2 m/s, roll 0.35: the planner evaluates every corner and correctly never kicks (38.2 s, same as dribbling).
   Roll 0.20: kicks were executed but the balls rolled into the 1.6 m-closing pockets (see Closed map). Re-run in
   `results/lapc_kick*`.
+
+## E16 — Higher speeds with obstacles (closed loop, `benchmark.FAST`)
+
+Closed-loop laps with 14 obstacles (`levineclosed_lap5x2_s0..2`), dribble only, `mpc_lag_comp` (results/lapc_*):
+ideal perception 3/3 at 0.5 and 1.0 m/s, 0/3 at 2 m/s (1 car–obstacle collision, 2 balls lost); LiDAR 3/3 at 0.5, 0/3 at
+1.0 and 2.0 m/s (balls lost). Clips 09–15 in `videos/`.
+
+* **2 m/s collision** (lap5x2 s0, obstacle 2.4 m past the start): from 1.25 s the MPC plan itself penetrated the obstacle
+  by 13–35 cm (it can neither turn nor brake hard enough with the ball held); the PUSH safety filter trusted the plan,
+  intervened only at 2.0 s and then braked at the ball's pace (0.26 m/s²); full stop at 11 cm clearance, too late.
+  * **`safety_speed_aware`:** look ahead as far as a hard stop needs (`v/safety_hard_brake + delays + 0.4 s`); a predicted
+    *penetration* (> 3 cm, `safety_penetration`) that ball-pace braking cannot stop before → brake hard now (lose the
+    ball, not hit the obstacle); a mere graze → ball-pace braking as before. (First version used "within 1 cm" as the
+    trigger: hard stops on every planned wall graze.) Lap5x2 s0 at 2 m/s: collision → none (4 hard stops, ball recovered
+    each time).
+  * **`avoid_kappa_speed`:** the planner's curvature cap (0.75 1/m, tuned at 0.5 m/s) let dodges curve more than the
+    ball-held yaw-rate limit allows at speed (0.72 rad/s → 0.45 1/m at 1.6 m/s). Near the car (next 2.5 s of travel)
+    the curvature a dodge adds is capped at `0.9·w_max/v` (corners themselves keep their curvature). Same lap: 4 → 3 hard
+    stops; the rest come from obstacles appearing at the 4 m perception range at 2 m/s (held-ball stopping distance
+    ~7.7 m).
+* **LiDAR loss at 1 m/s** (S-bend, lap5x2 s0): not late detection (the two obstacles were first reported 4.3 and 6.0 m
+  ahead) but inflation: circles 0.24 m vs true 0.15 m beside the path near the walls; the passage became too tight and
+  the car stopped hard twice. With the LiDAR's own inflation already a margin, `avoid_margin` 0.05 → 0.02 and
+  `mpc_obs_margin` 0.03 → 0.01 (results/dev_lidar_margins_v1.0, FAST preset): lap5x2 s0 and s1 both succeed, 63 s,
+  0 losses, 0 collisions, min clearance 8.7 cm. LiDAR detector range 5 → 8 m (look-ahead at speed).
+* `FAST` = IMPROVED + mpc_lag_comp + safety_speed_aware + avoid_kappa_speed + car limits (mpc accel/brake 1, lateral 3).
+  Batch: results/lapf_{ideal,lidar}_v{1.0,1.5,2.0} (run_fast_laps.sh).
+
+## Kick execution (E17, in progress)
+
+* Closed-loop kick at roll 0.20 lost the ball: the plan assumed a release along the path heading at the release point;
+  the car had already started steering into the corner, the ball left ~15° off, hit the outer wall nearly head-on and
+  came back behind the car (forward-only → a lap to find it). The predictor itself was right (rest point predicted to
+  1 cm from the actual release state).
+* Fixes: plans must work for release headings ±0.25 rad (`kick_heading_tol`), and a **final check with the actual ball
+  state at the release point** (`_kick_release_ok`) cancels the kick when the ball would roll back / hit an obstacle /
+  stop at a wall. Re-run: the check cancelled the planned kick ("would roll back"), lap 44.9 s vs 46.0 s dribbling.
+* Finding: on this loop (90° corners, 1.5–2 m corridor) a ball released before a corner hits the outer wall about
+  head-on and comes back; a useful kick has to leave during the turn, which the ball-held car cannot do at speed. The
+  hybrid controller therefore mostly (correctly) chooses to dribble; kicking is a target-approach / long-corner tool on
+  this map.
+
+## E15b — Speed-lag fix corrected
+
+* The first version led the set-point by `a0·(control period + speed_tau)`: ~20 % more braking than planned (enough to
+  exceed the ball-hold margin when stopping on a target) and, from standstill, a fast start in a corner where the MPC's
+  low-speed steering locked the wrong way (`levine2nd_level0_s0` at 2 m/s: ball lost; without the lead: success).
+* Now: `v_cmd = v_pred + a0·speed_tau` when braking, or when accelerating above 0.5 m/s. 2 m/s (`results/iso_fast_lag4`,
+  FAST preset): closed lap 39.5 s, level 0 / 1 / 2 s0 10.6 / 10.6 / 9.7 s, all 100 % contact.
+* All `FAST` results before this correction were discarded (lapf_*, dev_tkick_*, iso_fast_*); the batch
+  `results/run_fast_laps.sh` was re-run.
+* Also: `ExternalShutdownException` caught in every node's `main()` (Ctrl-C / launch shutdown no longer prints a
+  traceback; with a fallback for stubbed rclpy).
+
+## E17b — Finish release (`kick_target`)
+
+* With `kick_mode`, when the target is within `kick_plan_ahead` and no corner is in between: compare "brake the held ball
+  to rest on the target" (ball-hold budget) with "arrive at v_r and let the ball roll v_r²/(2·roll_decel) onto it". Only
+  releases that land inside 0.8 × target radius for a rolling deceleration ±15 % are allowed (≈ the last 2 m at ≈ 1 m/s).
+  The final check at the release point re-predicts with the actual ball state; after the release the car stops.
+* Note: the benchmark counts success when the ball first ENTERS the target circle, so the target stop is already
+  generous; the finish release matters most when the ball must come to rest on the target.
+
+## E16b — FAST preset, closed-loop laps (`results/lapf_*`, run_fast_laps.sh)
+
+FAST = IMPROVED + mpc_lag_comp (corrected) + safety_speed_aware + avoid_kappa_speed + car limits; LiDAR runs also with
+avoid_margin 0.02 / mpc_obs_margin 0.01 and the 8 m detector range. 4 laps per cell (1 obstacle-free + 3 × 14 obstacles):
+
+| | 1.0 m/s | 1.5 m/s | 2.0 m/s |
+|---|---|---|---|
+| ideal perception | 4/4, 63.6–63.9 s, 0 losses | 4/4, 44.5–44.9 s, 0 losses | 4/4 (39.2, 39.5, 43.0, 86.3 s; 7 losses in 2 laps) |
+| LiDAR | 4/4, 63.6–64.5 s, 0 losses | 2/4 (+1 stall, +1 ball lost) | 3/4 (39.5, 95.7, 354.6 s; 1 ball lost) |
+
+**0 car–obstacle and 0 car–wall collisions in all 24 laps** (before: 1 collision + 2 balls lost at 2 m/s ideal; LiDAR
+0/3 at 1 m/s). LiDAR 1.5 m/s failures: s2 — ball pushed out beside an obstacle in the S-bend at 1.47 m/s, rolls into the
+leftover pocket of the old junction opening and stops where the forward-only car cannot reach it; s1 — the target is
+2 m after a corner exit, the ball leaves the corner ~0.4 m off-centre and passes beside the target circle, the car
+drives another lap.
+
+## E17c — Hybrid (kick_mode) vs dribble-only on closed laps (`results/lapk_*`, run_kick_laps.sh)
+
+FAST preset, ideal perception, 4 laps per cell (1 obstacle-free + 3 × 14 obstacles); simulated ball and the controller
+use the same rolling deceleration.
+
+| | dribble only | kick_mode |
+|---|---|---|
+| 1.5 m/s, roll 0.35 | 4/4 (44.5–44.9 s) | identical |
+| 1.5 m/s, roll 0.20 | 4/4 (49.1, 50.3, 50.4, 100.9 s) | 4/4 (49.1, 50.3, 50.4, 98.7 s) |
+| 2.0 m/s, roll 0.35 | 4/4 (39.2–86.3 s) | identical |
+| 2.0 m/s, roll 0.20 | 2/4 (46.7, 129.2 s) | 2/4 (48.1, 129.2 s) |
+
+* The hybrid controller is safe (0 collisions) but does not shorten the lap on this track: the planner declines almost
+  every corner (a ball released before a 90° corner of a 1.5–2 m corridor meets the outer wall nearly head-on and comes
+  back), and where it did kick (2 m/s, roll 0.20, no obstacles) the lap was 1.4 s slower (re-acquisition).
+* What would change this: a freer-rolling ball AND a faster re-acquisition, kicks during the turn (the car would have to
+  turn faster than the ball-hold limit allows, i.e. release before the turn and take the corner without the ball), or a
+  track with wider / more open corners. On this map, keep dribbling; kick_mode stays off by default.
+
+## E18 — FAST at 0.5 m/s full suite; live ROS runs; obstacle subscription starvation in ball_push_node
+
+* **FAST at 0.5 m/s, full suite** (`results/r4_fast_v0.5`): static 84/95 (IMPROVED: 85/95), 0 collision runs, mean time
+  29.0 s (31.0); moving 7/15 (7/15) but the `dynamic` family drops 5/5 → 2/5 (3 collisions) while level 5 gains. →
+  FAST is not made the default: IMPROVED at 0.5 m/s / with moving obstacles, FAST for higher speeds with static obstacles.
+* **Live ROS runs** (f1tenth_gym_ros, `results/ros_live2/`): level 0 s0 success; level 3 / 4 s0 **collided** (2–4 times),
+  repeatably. A throttled status log in ball_push_node showed "obstacles known: 5" in SEARCH but **0 once in PUSH**:
+  every sensor subscription shared one MutuallyExclusive callback group and each waits for the lock the control loop
+  holds during the (heavy) MPC / planner update; rclpy serves ready subscriptions in creation order, and the obstacle
+  subscription (created last) starved; ObstacleTracker dropped the obstacles after `obstacle_timeout` 1 s, so the
+  controller drove as if the corridor were empty. The offline simulator never exercises the node, so it was invisible
+  there; the earlier single live success (level 2 s0) was luck.
+* **Fix:** the obstacle subscription gets its own callback group; executor threads 3 → 4. Live: level 3 s0 2/2 success
+  (27.3, 27.6 s, 100 % contact), level 4 s0 1/2 (27.4 s; the other run spent ~48 s in SEARCH before seeing the ball at
+  the start, a separate issue), **0 collisions in all 4**, obstacles known throughout.
+* Also while debugging: several of my debug launches were left running (failed kills) and loaded the machine; only
+  process groups of my own launches were stopped. `sim_obstacles.launch.py` gained `params:=<file>` (extra parameter
+  overrides for ball_push_node).
+* Relevance for the real car: the same node runs there (obstacle_file / lidar_obstacles topic) — this fix matters.

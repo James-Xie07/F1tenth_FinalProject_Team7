@@ -1,0 +1,79 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/run_level0/log/2026-11-28-15-24-56-353791-aniruddah-51176
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [51186]
+[INFO] [map_server-2]: process started with pid [51187]
+[INFO] [lifecycle_manager-3]: process started with pid [51188]
+[INFO] [python3-4]: process started with pid [51189]
+[INFO] [python3-5]: process started with pid [51190]
+[lifecycle_manager-3] [INFO] [1795897496.570847623] [lifecycle_manager_localization]: Creating
+[map_server-2] [INFO] [1795897496.583947549] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1795897496.584052424] [map_server]: Creating
+[lifecycle_manager-3] [INFO] [1795897496.589175010] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-3] [INFO] [1795897496.593357847] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1795897496.593389430] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] [INFO] [1795897496.747708906] [map_server]: Configuring
+[map_server-2] [INFO] [1795897496.747818448] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[map_server-2] [INFO] [1795897496.748105615] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1795897496.748114490] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1795897496.748117823] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1795897496.748120490] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1795897496.748123448] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1795897496.748126115] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1795897496.748129407] [map_io]: mode: trinary
+[map_server-2] [INFO] [1795897496.748132948] [map_io]: negate: 0
+[map_server-2] [INFO] [1795897496.755779662] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png
+[map_server-2] [INFO] [1795897496.790122643] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1795897496.808838863] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1795897496.808951905] [map_server]: Activating
+[map_server-2] [INFO] [1795897496.809450614] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1795897496.913767141] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1795897496.913833182] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1795897496.913843474] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1795897497.297439518] [ball_sim_node]: ball_sim_node ready (0 obstacles): waiting for the map and the first odom
+[python3-4] [INFO] [1795897497.367997898] [ball_sim_node]: map received: ball walls are on
+[python3-5] [INFO] [1795897498.386353984] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.35 m/s^2 (MEASURE IT), max_speed=0.5 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-5] [WARN] [1795897498.390675737] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1795897498.827473941] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[python3-1] [INFO] [1795897499.111101878] [bridge]: Start poses: ego_racecar=(15.35, -32.09, 1.69)
+[python3-1] [INFO] [1795897499.596643156] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-5] [INFO] [1795897500.366702829] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-5] [WARN] [1795897500.440687086] [ball_push_node]: no fresh pose: stopped
+[map_server-2] [INFO] [1795897528.522743411] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1795897528.522885786] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-2] [INFO] [1795897528.522974036] [map_server]: Deactivating
+[lifecycle_manager-3] [INFO] [1795897528.522782870] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1795897528.522866161] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1795897528.522924995] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1795897528.523195578] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795897528.533501710] [map_server]: Cleaning up
+[map_server-2] [INFO] [1795897528.533579710] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795897528.536273754] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1795897528.541662132] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[python3-5] Traceback (most recent call last):
+[python3-5]   File "/home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node", line 33, in <module>
+[python3-5]     sys.exit(load_entry_point('ball-dribble', 'console_scripts', 'ball_push_node')())
+[python3-5]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 284, in main
+[python3-5]     executor.spin()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[python3-5]     self._spin_once_impl()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[python3-5]     handler, entity, node = self.wait_for_ready_callbacks(
+[python3-5]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[python3-5]     return next(self._cb_iter)
+[python3-5]            ^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[python3-5]     wait_set = _rclpy.WaitSet(
+[python3-5]                ^^^^^^^^^^^^^^^
+[python3-5] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 51188]
+[INFO] [map_server-2]: process has finished cleanly [pid 51187]
+[INFO] [python3-4]: process has finished cleanly [pid 51189]
+[python3-5] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[ERROR] [python3-5]: process has died [pid 51190, exit code 1, cmd '/home/aniruddah/roboracer_ws/.venv/bin/python3 /home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node --ros-args -r __node:=ball_push_node --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/config/sim_obstacles_levine2nd.yaml --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/run_level0/tmp/launch_params__20eou1x'].
+[INFO] [python3-1]: process has finished cleanly [pid 51186]
+[INFO] [launch]: process[python3-1] was required: shutting down launched system

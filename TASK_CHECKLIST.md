@@ -13,8 +13,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 ## Milestone 2 — Baseline metrics and simulation tests
 - [x] Scenario-based episode runner with full instrumentation (`episode.py`)
 - [x] Baseline (original controller) on 115 seeded scenarios incl. obstacle-free level 0 (`results/baseline/`)
-- [~] BASELINE_RESULTS.md + machine-readable logs — written; wall-collision column invalid (metric bug found later, see
-      EXPERIMENT_LOG); corrected re-run `baseline_v2` not done
+- [x] BASELINE_RESULTS.md + machine-readable logs — correction note added (wall column invalid); corrected re-run
+      `baseline_v2` done (EXPERIMENT_LOG E0b)
 
 ## Milestone 3 — Randomized obstacles
 - [x] Obstacle model (circle / box, static / moving), signed distance, exact collision check (verified vs dense sampling)
@@ -33,7 +33,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 ## Milestone 5 — Automated simulation and failure analysis
 - [x] Benchmark CLI (parallel, seeded, named scenarios, overrides) and report/plot tools
 - [x] Failure classification (success / vehicle_collision / blocked_stop / stalled / ball_lost)
-- [~] Live ROS simulator run: 1 scenario (level 2 s0, success); more runs pending
+- [x] Live ROS simulator runs (results/ros_live2): found and fixed obstacle-subscription starvation in ball_push_node
+      (E18); level 0/3/4 s0 live: 0 collisions after the fix; one run lost time searching for the ball at the start
 
 ## Milestone 6 — Iterative optimization
 - [x] Experiment log with controlled changes, keep/revert decisions (E0–E10b, one revert)
@@ -49,7 +50,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 
 ## Speed (project requirement: ~2 m/s eventually; see HANDOFF.md §5)
 - [x] Expose MPC speed/accel caps as Config fields (`mpc_max_speed`, `mpc_max_accel`, `mpc_max_brake`)
-- [ ] Measure / set ball_roll_decel and hold_margin; speed-dependent look-ahead and curvature cap
+- [~] Speed-dependent look-ahead and curvature cap (FAST preset: mpc_lag_comp, safety_speed_aware, avoid_kappa_speed,
+      LiDAR range 8 m); measuring ball_roll_decel / e_wall is for the owner (scripts/calibrate_ball.py, calibrate_wall.py)
 - [x] Speed study on a 12-scenario static dev subset, 0.5–2.0 m/s (report §3.6)
 
 ## Milestone 7 — Reports
@@ -58,9 +60,16 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] ROS-node integration of the new behaviour (opt-in parameters, obstacle file/topic, sim launch)
 - [x] HANDOFF.md
 
+## LiDAR obstacle detection / closed map (owner, 2026-11-28)
+- [x] lidar_obstacles.py + lidar_obstacle_node.py + benchmark --perception lidar; ROS 2 smoke test
+- [x] Closed Levine map (levineclosed) and lap scenarios (laps.py)
+- [x] Videos (videos/, scripts/make_video.py)
+
 ## Next phase — hybrid dribble / kick controller (after obstacle avoidance; see HANDOFF.md §9)
 - [x] Design write-up: HYBRID_KICK_DESIGN.md
 - [x] Kick model: predict the released ball (kick.py); calibration script for e_wall (scripts/calibrate_wall.py)
-- [ ] Cost terms J_constant_dribble and J_active_kick (time-to-finish based), mode choice with hysteresis, curvature-aware
-- [ ] Obstacle-aware kick direction and repositioning path; re-acquisition via the existing APPROACH/CHASE
-- [ ] Evaluate on lap time / time-to-target vs. dribble-only (contact share only as a diagnostic)
+- [x] Cost terms J_dribble / J_kick (time to a common point; kick.plan_release, kick_decision), per-corner decision once
+      with a margin (hysteresis), robust over e_wall 0.45-0.85 and release heading +-0.25 rad; finish release (kick_target)
+- [~] Kick prediction with walls and known obstacles (ball must not hit an obstacle / roll back / stop at a wall), final
+      check at release with the actual ball state; re-acquisition via APPROACH/CHASE. No separate repositioning path
+- [x] Evaluate on lap time vs. dribble-only (E17c): no gain on this track, 0 collisions; kick_mode stays off by default

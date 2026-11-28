@@ -38,7 +38,7 @@ class LidarParams:
 @dataclass
 class DetectorParams:
     wall_reject: float = 0.12      # points closer than this to a mapped wall are wall [m]
-    max_range: float = 5.0         # ignore points farther than this [m]
+    max_range: float = 8.0         # ignore points farther than this [m] (look-ahead at speed; the LiDAR reaches ~10 m)
     cluster_gap: float = 0.12      # neighbouring points farther apart than this start a new cluster [m]
     min_points: int = 3
     max_size: float = 0.8          # clusters larger than this across are not obstacles (unmapped wall, person, ...) [m]

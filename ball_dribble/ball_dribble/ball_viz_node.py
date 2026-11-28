@@ -10,6 +10,11 @@ from pathlib import Path
 
 import numpy as np
 import rclpy
+try:
+    from rclpy.executors import ExternalShutdownException
+except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
+    class ExternalShutdownException(Exception):
+        pass
 from geometry_msgs.msg import Point
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -78,7 +83,7 @@ def main(args=None):
     node = BallViz()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
     finally:
         node.destroy_node()

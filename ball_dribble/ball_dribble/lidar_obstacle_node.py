@@ -20,6 +20,11 @@ import sys
 from dataclasses import fields
 
 import rclpy
+try:
+    from rclpy.executors import ExternalShutdownException
+except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
+    class ExternalShutdownException(Exception):
+        pass
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -107,7 +112,7 @@ def main(args=None):
     node = LidarObstacleNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
     finally:
         node.destroy_node()

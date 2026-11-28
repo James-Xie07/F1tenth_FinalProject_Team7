@@ -1,0 +1,163 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/run_level4/log/2026-11-28-15-26-10-401220-aniruddah-51816
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [51826]
+[INFO] [map_server-2]: process started with pid [51827]
+[INFO] [lifecycle_manager-3]: process started with pid [51828]
+[INFO] [python3-4]: process started with pid [51829]
+[INFO] [python3-5]: process started with pid [51830]
+[lifecycle_manager-3] [INFO] [1795897570.530922849] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-3] [INFO] [1795897570.536628103] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-2] [INFO] [1795897570.606287524] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1795897570.606374483] [map_server]: Creating
+[lifecycle_manager-3] [INFO] [1795897570.609164901] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1795897570.609197818] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] [INFO] [1795897570.785204143] [map_server]: Configuring
+[map_server-2] [INFO] [1795897570.787927520] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[map_server-2] [INFO] [1795897570.788132354] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1795897570.788138895] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1795897570.788141854] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1795897570.788144687] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1795897570.788147479] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1795897570.788150020] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1795897570.788153062] [map_io]: mode: trinary
+[map_server-2] [INFO] [1795897570.788156520] [map_io]: negate: 0
+[map_server-2] [INFO] [1795897570.788297562] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png
+[map_server-2] [INFO] [1795897570.820087292] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1795897570.835259052] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1795897570.835384344] [map_server]: Activating
+[map_server-2] [INFO] [1795897570.835898344] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1795897570.951704838] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1795897570.953053339] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1795897570.953065255] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1795897571.296805193] [ball_sim_node]: ball_sim_node ready (5 obstacles): waiting for the map and the first odom
+[python3-4] [INFO] [1795897571.345041017] [ball_sim_node]: map received: ball walls are on
+[python3-5] [INFO] [1795897572.214884596] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.35 m/s^2 (MEASURE IT), max_speed=0.5 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-5] [INFO] [1795897572.262401378] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-5] [WARN] [1795897572.262696628] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1795897572.623641077] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[python3-1] [INFO] [1795897572.888071670] [bridge]: Start poses: ego_racecar=(15.35, -32.09, 1.69)
+[python3-1] [INFO] [1795897573.166313731] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-5] [WARN] [1795897574.270112967] [ball_push_node]: no fresh pose: stopped
+[python3-5] [WARN] [1795897578.470874477] [ball_push_node]: no fresh pose: stopped
+[python3-4] [WARN] [1795897581.265664551] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897582.298944199] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897583.332787472] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897585.000396378] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897586.032314442] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897587.065557591] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897588.632289263] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897589.633568390] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897590.665516955] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897591.665698624] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897592.699818732] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897593.732599548] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897594.733492759] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897595.765574325] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897596.799106933] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897597.799178977] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897598.800902773] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897599.834250006] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897600.835480093] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897601.865619575] [ball_sim_node]: car outline overlaps an obstacle
+[python3-5] [WARN] [1795897602.428742577] [ball_push_node]: no fresh pose: stopped
+[python3-4] [WARN] [1795897602.865729661] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897603.866106831] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897604.866237293] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897605.899209194] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897606.900813615] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897607.932167389] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897608.932286935] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897609.932628772] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897610.933498902] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897611.938933743] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897612.965642140] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897613.998998666] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897614.999534171] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897616.032686323] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897617.065856766] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897618.065897646] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897619.066083151] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897620.067249365] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897621.100647475] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897622.102504315] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897623.134014466] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897624.165603201] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897625.167124457] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897626.200096402] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897627.200753352] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897628.234536271] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897629.303720688] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897630.335264292] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897631.365667136] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897632.368276371] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897633.382574604] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897634.405335904] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897635.434435306] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897636.465748294] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897637.467007666] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897638.467156778] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897639.498874669] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897640.499983484] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897641.500547876] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897642.533219380] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897643.565716753] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897644.566176838] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897645.569786804] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897646.599493069] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897647.680944809] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897648.699505023] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897649.700075292] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897650.700119803] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897651.732236885] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897652.734599521] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897653.765598797] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897654.766671251] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897655.801516115] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897656.832815877] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897657.833411982] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897658.865674363] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897659.866869502] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897660.899005956] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897661.903065596] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897662.932717281] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897663.934037694] [ball_sim_node]: car outline overlaps an obstacle
+[python3-4] [WARN] [1795897664.935223268] [ball_sim_node]: car outline overlaps an obstacle
+[lifecycle_manager-3] [INFO] [1795897665.092170328] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1795897665.092301203] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1795897665.092434495] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1795897665.093378665] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1795897665.093528166] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-2] [INFO] [1795897665.093749667] [map_server]: Deactivating
+[map_server-2] [INFO] [1795897665.093780875] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795897665.106324295] [map_server]: Cleaning up
+[map_server-2] [INFO] [1795897665.106417753] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795897665.112514275] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1795897665.112914693] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[python3-5] Traceback (most recent call last):
+[python3-5]   File "/home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node", line 33, in <module>
+[python3-5]     sys.exit(load_entry_point('ball-dribble', 'console_scripts', 'ball_push_node')())
+[python3-5]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 284, in main
+[python3-5]     executor.spin()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[python3-5]     self._spin_once_impl()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[python3-5]     handler, entity, node = self.wait_for_ready_callbacks(
+[python3-5]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[python3-5]     return next(self._cb_iter)
+[python3-5]            ^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[python3-5]     wait_set = _rclpy.WaitSet(
+[python3-5]                ^^^^^^^^^^^^^^^
+[python3-5] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [map_server-2]: process has finished cleanly [pid 51827]
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 51828]
+[INFO] [python3-4]: process has finished cleanly [pid 51829]
+[python3-5] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[ERROR] [python3-5]: process has died [pid 51830, exit code 1, cmd '/home/aniruddah/roboracer_ws/.venv/bin/python3 /home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node --ros-args -r __node:=ball_push_node --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/config/sim_obstacles_levine2nd.yaml --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/run_level4/tmp/launch_params_fjuhxhbu'].
+[INFO] [python3-1]: process has finished cleanly [pid 51826]
+[INFO] [launch]: process[python3-1] was required: shutting down launched system

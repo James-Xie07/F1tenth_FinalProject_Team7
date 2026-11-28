@@ -45,6 +45,8 @@ def controller_config(name, scn, overrides=None):
         kw['push_controller'] = 'stanley'
     elif name == 'improved':
         kw.update(IMPROVED)
+    elif name == 'fast':
+        kw.update(FAST)
     else:
         raise ValueError('unknown controller %s' % name)
     kw.update(overrides or {})
@@ -57,6 +59,12 @@ IMPROVED = dict(obstacle_mode=True, mpc_dt=0.1, mpc_horizon_s=2.0, mpc_n_obs=3, 
                 mpc_q_terminal=0.0, avoid_margin=0.05, mpc_solver='CLARABEL',
                 search_unseen_speed=0.4,
                 unstick_time=2.0, safety_margin_free=0.02, safety_governor=True)   # E11a + E11d (EXPERIMENT_LOG)
+
+
+# Higher speeds (max_speed / mpc_max_speed / chase_speed set per run): the MPC speed-lag fix, speed-aware safety stop,
+# speed-dependent dodge curvature, car limits for the profiles (EXPERIMENT_LOG E15-E16).
+FAST = dict(IMPROVED, mpc_lag_comp=True, safety_speed_aware=True, avoid_kappa_speed=True, mpc_max_accel=1.0, mpc_max_brake=1.0,
+            lat_accel_limit=3.0, chase_lat_accel=3.0)
 
 
 def _job(args):
@@ -217,7 +225,7 @@ def run_suite(scns, controller, overrides, out, jobs=4, traces=False, run_kw=Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved'))
+    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast'))
     ap.add_argument('--levels', nargs='*', type=int, default=[])
     ap.add_argument('--families', nargs='*', default=[], help='any of: ' + ' '.join(FAMILIES) + ' | all')
     ap.add_argument('--seeds', nargs='*', default=['0-9'])

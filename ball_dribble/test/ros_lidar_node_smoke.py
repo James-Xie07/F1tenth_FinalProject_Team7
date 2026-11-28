@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Smoke test of lidar_obstacle_node with real ROS 2 (needs /opt/ros/jazzy sourced; run with the ROS Python):
-    source /opt/ros/jazzy/setup.bash && PYTHONPATH=$PWD /usr/bin/python3 test/ros_lidar_node_smoke.py
+    source /opt/ros/jazzy/setup.bash && PYTHONPATH=$PWD:$PYTHONPATH /usr/bin/python3 test/ros_lidar_node_smoke.py
 Publishes a corridor map, a pose and simulated scans with one obstacle; the node must publish exactly that obstacle."""
 import math, threading, time, sys
 import numpy as np, rclpy

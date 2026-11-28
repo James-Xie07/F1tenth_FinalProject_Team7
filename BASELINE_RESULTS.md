@@ -2,6 +2,12 @@
 
 Measured before any controller change. Everything here was produced by running the code; nothing is estimated.
 
+> **Correction (2026-11-28).** The vehicle–wall collision column below is invalid: the wall metric used an unsigned
+> distance field that reads 0 inside walls, so wall hits were never counted (EXPERIMENT_LOG E0b). The corrected re-run
+> `ball_dribble/results/baseline_v2` matches these results in 114 of 115 scenarios. The exception is level 4 s4, the
+> one scenario changed by a later generator fix. Its figures: 30/115 success, 249 car–obstacle collisions, and **1 run
+> touching a wall**. The baseline-vs-improved comparison is in FINAL_ENGINEERING_REPORT.md §3.
+
 ## Setup
 
 | Item | Value |

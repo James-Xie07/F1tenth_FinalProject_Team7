@@ -1,0 +1,76 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/run_level3b/log/2026-11-28-15-37-48-050737-aniruddah-57218
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [57235]
+[INFO] [map_server-2]: process started with pid [57236]
+[INFO] [lifecycle_manager-3]: process started with pid [57237]
+[INFO] [python3-4]: process started with pid [57238]
+[INFO] [python3-5]: process started with pid [57239]
+[lifecycle_manager-3] [INFO] [1795898268.219040831] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-3] [INFO] [1795898268.228606932] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-2] [INFO] [1795898268.259545909] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1795898268.259650242] [map_server]: Creating
+[lifecycle_manager-3] [INFO] [1795898268.345231949] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1795898268.345274741] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] [INFO] [1795898268.346044700] [map_server]: Configuring
+[map_server-2] [INFO] [1795898268.346119951] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[map_server-2] [INFO] [1795898268.346339993] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1795898268.346348826] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1795898268.346351618] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1795898268.346354118] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1795898268.346356784] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1795898268.346359618] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1795898268.346362493] [map_io]: mode: trinary
+[map_server-2] [INFO] [1795898268.346365701] [map_io]: negate: 0
+[map_server-2] [INFO] [1795898268.346620618] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png
+[map_server-2] [INFO] [1795898268.371032457] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1795898268.381691644] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1795898268.382459937] [map_server]: Activating
+[map_server-2] [INFO] [1795898268.383460481] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1795898268.487238722] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1795898268.487275347] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1795898268.487281223] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1795898269.313065480] [ball_sim_node]: ball_sim_node ready (5 obstacles): waiting for the map and the first odom
+[python3-5] [INFO] [1795898270.679985319] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.35 m/s^2 (MEASURE IT), max_speed=0.5 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-5] [WARN] [1795898270.685364037] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1795898271.147215634] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[python3-1] [INFO] [1795898271.461764489] [bridge]: Start poses: ego_racecar=(15.35, -32.09, 1.69)
+[python3-1] [INFO] [1795898271.854004951] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-4] [INFO] [1795898272.073690873] [ball_sim_node]: map received: ball walls are on
+[python3-5] [INFO] [1795898272.097061668] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-5] [WARN] [1795898272.724975958] [ball_push_node]: no fresh pose: stopped
+[python3-5] [INFO] [1795898272.812604376] [ball_push_node]: obstacle message: 5 markers
+[python3-5] [INFO] [1795898273.175314364] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898275.180504461] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898277.225148128] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898279.225454247] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898281.233025415] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898283.275523852] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898285.324449129] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898287.325770685] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898289.376624705] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898291.425107630] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898293.439820028] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898295.505366225] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898297.526689625] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898299.527672647] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[lifecycle_manager-3] [INFO] [1795898300.243335453] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1795898300.243451661] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1795898300.243524662] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1795898300.245854458] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1795898300.245939249] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-2] [INFO] [1795898300.246040041] [map_server]: Deactivating
+[map_server-2] [INFO] [1795898300.246056083] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795898300.257930314] [map_server]: Cleaning up
+[map_server-2] [INFO] [1795898300.257985814] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795898300.266507455] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1795898300.267688624] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 57237]
+[INFO] [map_server-2]: process has finished cleanly [pid 57236]
+[python3-5] The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[INFO] [python3-4]: process has finished cleanly [pid 57238]
+[INFO] [python3-5]: process has finished cleanly [pid 57239]
+[INFO] [python3-1]: process has finished cleanly [pid 57235]
+[INFO] [launch]: process[python3-1] was required: shutting down launched system

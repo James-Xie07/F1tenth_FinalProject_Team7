@@ -1,0 +1,16 @@
+{
+ "scenario": "levine2nd_level3_s0",
+ "reached": true,
+ "time_to_target": 27.589614629745483,
+ "car_obstacle_collisions": 0,
+ "car_wall_collisions": 0,
+ "min_wall_clearance": 0.22732926041315865,
+ "ball_in_scoop_share": 0.9982163126317496,
+ "modes": {
+  "SEARCH": 1,
+  "PUSH": 237
+ },
+ "duration": 27.589614629745483,
+ "samples": 6167,
+ "success": true
+}

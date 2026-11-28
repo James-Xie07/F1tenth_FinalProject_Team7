@@ -1,0 +1,1 @@
+4 scenarios, controller fast, overrides {'max_speed': 2.0, 'mpc_max_speed': 2.0, 'chase_speed': 2.0, 'avoid_margin': 0.02, 'mpc_obs_margin': 0.01}

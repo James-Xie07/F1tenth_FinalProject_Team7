@@ -32,6 +32,11 @@ from threading import RLock
 
 import numpy as np
 import rclpy
+try:
+    from rclpy.executors import ExternalShutdownException
+except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
+    class ExternalShutdownException(Exception):
+        pass
 from ackermann_msgs.msg import AckermannDriveStamped
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry, OccupancyGrid
@@ -112,7 +117,11 @@ class BallPushNode(Node):
         self.create_subscription(OccupancyGrid, p['map_topic'], self.map_callback, map_qos, callback_group=self.sensor_group)
         if p['obstacle_topic']:
             from visualization_msgs.msg import MarkerArray
-            self.create_subscription(MarkerArray, p['obstacle_topic'], self.obstacle_callback, qos, callback_group=self.sensor_group)
+            # own callback group: in the shared sensor group the obstacle subscription (created last) was starved by
+            # odom / ball callbacks while the control loop held the lock, and the tracker timed the obstacles out
+            self.obstacle_group = MutuallyExclusiveCallbackGroup()
+            self.create_subscription(MarkerArray, p['obstacle_topic'], self.obstacle_callback, qos,
+                                     callback_group=self.obstacle_group)
         self.create_timer(float(p['control_period']), self.control_callback, callback_group=self.control_group)
         self.get_logger().info(
             f'ball_push_node ready: path {self.pusher.path.length:.2f} m from {filename}, scoop={self.cfg.scoop_kind}, '
@@ -141,6 +150,7 @@ class BallPushNode(Node):
     def obstacle_callback(self, msg):
         with self.lock:
             self.obstacle_tracker.update(msg.markers, self.now())
+        self.get_logger().info('obstacle message: %d markers' % len(msg.markers), once=True)
 
     def odom_callback(self, msg):
         frame = str(msg.header.frame_id).lstrip('/')
@@ -225,6 +235,10 @@ class BallPushNode(Node):
                 if self.cfg.obstacle_mode:
                     now = self.now()
                     self.pusher.set_obstacles(self.static_obstacles + self.obstacle_tracker.obstacles(now), now)
+                    self.get_logger().info('obstacles known: %d (tracked %d), plan: %s, mode %s'
+                                           % (len(self.pusher.obstacles), len(self.obstacle_tracker.tracks),
+                                              'yes' if self.pusher.plan is not None else 'no', self.pusher.mode),
+                                           throttle_duration_sec=2.0)
                 v_cmd, steer = self.pusher.update(self.now(), pose, speed, yaw_rate, t_pose=min(stamp, self.now()))
         except Exception as exc:                                    # never leave the last command running
             self.stop()
@@ -273,11 +287,11 @@ def main(args=None):
     rclpy.init(args=args)
     node = BallPushNode()
     from rclpy.executors import MultiThreadedExecutor
-    executor = MultiThreadedExecutor(num_threads=3)
+    executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)
     try:
         executor.spin()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
     finally:
         try:

@@ -43,7 +43,23 @@ Clips 01–08 are successful runs of the final obstacle configuration (`benchmar
 | `14_FAIL_lidar_1ms_ball_lost.gif` | **Failure, LiDAR, 1 m/s.** Ball lost in the S-bend between two obstacles on a short side. The same layout succeeds with ideal perception. Not yet diagnosed: late detection (the bend blocks the view) or the LiDAR circles being drawn larger than the obstacles. |
 | `15_FAIL_lidar_gate_looks_blocked.gif` | **Failure, LiDAR, 0.5 m/s.** The LiDAR circles are deliberately ~8 cm larger than the obstacles, so a 0.55–0.75 m gate looks shut. The car stops safely before it (purple BLOCKED). Not expected with sparse single obstacles. |
 
-Summary of the closed-loop laps (4 layouts each, dribble only):
+### After the high-speed fixes (`FAST` preset)
+
+The fixes (EXPERIMENT_LOG E15b–E16b):
+- the MPC speed command anticipates the speed-loop lag;
+- a hard stop is triggered when the plan would really hit something;
+- dodges are no sharper than the car can follow at its speed with the ball held;
+- the LiDAR runs use smaller planning margins (the detection circles already include a margin) and an 8 m range.
+
+| Clip | What it shows |
+|---|---|
+| `16_fast_preset_1.5ms_obstacles.gif` | Closed lap, 14 obstacles, 1.5 m/s, ideal perception: 44.9 s, no ball losses. |
+| `17_fast_preset_lidar_1ms.gif` | Closed lap, 14 obstacles found by the LiDAR, 1 m/s: 64.2 s, no ball losses (this layout failed before the fixes). |
+
+With the `FAST` preset, 24 laps (`results/lapf_*`) had 0 collisions. Ideal perception: 4/4 laps at 1.0, 1.5 and
+2.0 m/s. LiDAR: 4/4 at 1.0, 2/4 at 1.5 and 3/4 at 2.0 m/s.
+
+Summary of the closed-loop laps BEFORE the `FAST` fixes (4 layouts each, dribble only; clips 09–15):
 
 | | 0.5 m/s | 1.0 m/s | 2.0 m/s |
 |---|---|---|---|

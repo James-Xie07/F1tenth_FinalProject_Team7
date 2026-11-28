@@ -1,0 +1,5 @@
+ball_push_node:
+  ros__parameters:
+    avoid_margin: 0.12
+    mpc_obs_margin: 0.08
+    safety_margin_free: 0.05

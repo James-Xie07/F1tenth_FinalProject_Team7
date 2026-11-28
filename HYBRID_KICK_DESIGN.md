@@ -1,4 +1,12 @@
-# Hybrid dribble / kick controller — intended design (next phase, HANDOFF.md §9)
+# Hybrid dribble / kick controller — design and results (HANDOFF.md §9)
+
+> **Status (2026-11-28): implemented and evaluated; it does not pay off on this track.** `kick.py` holds the
+> released-ball prediction and the J_dribble / J_kick decision (`plan_release`). The controller's `kick_mode` adds
+> per-corner plans robust over wall restitution and release heading, a final check with the actual ball state at the
+> release point, and a finish release onto the target. On closed laps at 1.5–2 m/s (EXPERIMENT_LOG E17c) it was never
+> faster than dribbling, but it never caused a collision. The planner declines almost every corner, because on this
+> rectangle a released ball hits the outer wall nearly head-on. The design below is kept as written; the evaluation and
+> the reasons are in EXPERIMENT_LOG E17–E17c.
 
 Status: design only, nothing implemented yet. Physics numbers are the simulator's (`physics.BallParams`). They are
 unmeasured on the real ball and floor and must be calibrated before any real-world conclusion.

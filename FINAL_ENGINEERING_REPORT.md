@@ -283,3 +283,22 @@ pre-fix rows are in `r3_final/pre_plant_fix/`; `results/speed_fix_v*`).
 * One live ROS-simulator run (level 2 s0, before E11); the E11 behaviour has not been run through ROS.
 * Parameter sweeps were kept short by decision (see PARAMETER_TUNING_GUIDE.md §G for the values and their sensitivity
   as far as measured).
+
+## 4. Later work: speed, LiDAR, closed loop, kicking, live ROS (details: EXPERIMENT_LOG E15–E18)
+
+* **Closed rectangle** (`levineclosed`, like the real setup) and lap scenarios with ≤ 5 obstacles per long side and ≤ 2
+  per short side.
+* **Higher speeds** (`benchmark.FAST`):
+  * fixes: the MPC speed set-point now leads the speed-loop lag (braking was ~1/5 of plan); a hard stop when the plan
+    really penetrates; dodge curvature limited to what the ball-held car can follow at its speed.
+  * closed laps with 14 obstacles, ideal perception: 1.0 m/s ≈ 63.8 s, 1.5 m/s ≈ 44.7 s, 2 m/s 39–86 s, all succeed.
+    **0 collisions in 24 laps.** (0.5 m/s: ≈ 125 s.)
+* **LiDAR obstacle detection** (`lidar_obstacle_node`): obstacles found from the scan against the map; closed laps
+  4/4 at 1 m/s, 2/4 at 1.5 m/s, 3/4 at 2 m/s, 0 collisions. Detection circles are ~8 cm larger than the obstacles
+  (safety), so 0.55–0.75 m gates look shut (the car stops safely).
+* **Hybrid dribble/kick** (`kick_mode`): implemented with robust ball prediction and a final check at release; it never
+  shortened a lap on this track (a ball released before a 90° corner hits the outer wall head-on and comes back), never
+  caused a collision; off by default.
+* **Live ROS simulator:** a callback starvation in `ball_push_node` made it forget the obstacles under load
+  (collisions in live runs only); fixed; live level 3/4 runs: 0 collisions.
+* Videos of successes and failures: `videos/` (see its README).

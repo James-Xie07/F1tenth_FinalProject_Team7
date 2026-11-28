@@ -28,6 +28,11 @@ from collections import deque
 
 import numpy as np
 import rclpy
+try:
+    from rclpy.executors import ExternalShutdownException
+except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
+    class ExternalShutdownException(Exception):
+        pass
 from geometry_msgs.msg import PointStamped
 from nav_msgs.msg import Odometry, OccupancyGrid
 from rclpy.node import Node
@@ -192,7 +197,7 @@ def main(args=None):
     node = BallSimNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
     finally:
         node.destroy_node()

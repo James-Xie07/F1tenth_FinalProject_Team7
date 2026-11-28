@@ -1,0 +1,146 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/fix_l4_1/log/2026-11-28-15-45-02-842411-aniruddah-60512
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [60522]
+[INFO] [map_server-2]: process started with pid [60523]
+[INFO] [lifecycle_manager-3]: process started with pid [60524]
+[INFO] [python3-4]: process started with pid [60525]
+[INFO] [python3-5]: process started with pid [60526]
+[lifecycle_manager-3] [INFO] [1795898702.967173414] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-3] [INFO] [1795898702.974261383] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-2] [INFO] [1795898703.005582931] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1795898703.005683722] [map_server]: Creating
+[lifecycle_manager-3] [INFO] [1795898703.009884854] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1795898703.009931354] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] [INFO] [1795898703.165995089] [map_server]: Configuring
+[map_server-2] [INFO] [1795898703.166070506] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[map_server-2] [INFO] [1795898703.166330298] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1795898703.166339298] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1795898703.166342923] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1795898703.166346132] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1795898703.166350423] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1795898703.166353465] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1795898703.166357090] [map_io]: mode: trinary
+[map_server-2] [INFO] [1795898703.166361007] [map_io]: negate: 0
+[map_server-2] [INFO] [1795898703.166515340] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png
+[map_server-2] [INFO] [1795898703.197170595] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1795898703.204989523] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1795898703.205554191] [map_server]: Activating
+[map_server-2] [INFO] [1795898703.206417525] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1795898703.309520598] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1795898703.309567473] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1795898703.309576014] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1795898703.878602499] [ball_sim_node]: ball_sim_node ready (5 obstacles): waiting for the map and the first odom
+[python3-5] [INFO] [1795898704.770335594] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.35 m/s^2 (MEASURE IT), max_speed=0.5 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-5] [WARN] [1795898704.771954930] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1795898705.090942953] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[python3-1] [INFO] [1795898705.359235191] [bridge]: Start poses: ego_racecar=(15.35, -32.09, 1.69)
+[python3-1] [INFO] [1795898705.648403836] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-5] [WARN] [1795898706.773468491] [ball_push_node]: no fresh pose: stopped
+[python3-4] [INFO] [1795898707.038138973] [ball_sim_node]: map received: ball walls are on
+[python3-5] [INFO] [1795898707.710596570] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-5] [INFO] [1795898707.723490173] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898707.724223883] [ball_push_node]: obstacle message: 5 markers
+[python3-5] [INFO] [1795898709.735135037] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898711.839424788] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898713.851867815] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898716.375053940] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795898718.500668007] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode APPROACH
+[python3-5] [INFO] [1795898720.547023910] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898722.651735565] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898724.671488590] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898726.755778501] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898728.811540492] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898730.820441493] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898732.939220823] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode SEARCH
+[python3-5] [INFO] [1795898734.944496607] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898736.956112397] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898739.033565783] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898741.419842251] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [WARN] [1795898743.957459066] [ball_push_node]: no fresh pose: stopped
+[python3-5] [INFO] [1795898744.045080862] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898746.104578964] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898748.190697102] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898750.243297438] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898752.293763393] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898754.372039304] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898756.404069270] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [WARN] [1795898757.230840617] [ball_push_node]: no fresh pose: stopped
+[python3-5] [INFO] [1795898758.414819118] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898760.429865679] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898762.524239604] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898764.606163467] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898766.703412392] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898768.713337270] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898770.774837679] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898772.813008011] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898774.844732789] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898776.892732672] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898778.925930822] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795898781.014613969] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[lifecycle_manager-3] [INFO] [1795898783.036180765] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1795898783.036313640] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1795898783.036384182] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1795898783.036965266] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1795898783.037036891] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-2] [INFO] [1795898783.037113850] [map_server]: Deactivating
+[map_server-2] [INFO] [1795898783.037125766] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795898783.047414031] [map_server]: Cleaning up
+[map_server-2] [INFO] [1795898783.047460573] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795898783.050234702] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1795898783.053970499] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[python3-1] Traceback (most recent call last):
+[python3-1]   File "/home/aniruddah/roboracer_ws/install/f1tenth_gym_ros/lib/f1tenth_gym_ros/gym_bridge", line 33, in <module>
+[python3-1]     sys.exit(load_entry_point('f1tenth-gym-ros', 'console_scripts', 'gym_bridge')())
+[python3-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-1]   File "/home/aniruddah/roboracer_ws/build/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py", line 898, in main
+[python3-1]     rclpy.spin(gym_bridge)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[python3-1]     executor.spin_once()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[python3-1]     self._spin_once_impl(timeout_sec)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 918, in _spin_once_impl
+[python3-1]     raise handler.exception()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/task.py", line 286, in _execute_coroutine_step
+[python3-1]     result = coro.send(None)
+[python3-1]              ^^^^^^^^^^^^^^^
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 592, in handler
+[python3-1]     await call_coroutine()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 454, in _execute
+[python3-1]     await await_or_execute(tmr.callback)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 115, in await_or_execute
+[python3-1]     return callback(*args)
+[python3-1]            ^^^^^^^^^^^^^^^
+[python3-1]   File "/home/aniruddah/roboracer_ws/build/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py", line 743, in timer_callback
+[python3-1]     self._publish_odom(ts)
+[python3-1]   File "/home/aniruddah/roboracer_ws/build/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py", line 823, in _publish_odom
+[python3-1]     self.ego_odom_pub.publish(ego_odom)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 70, in publish
+[python3-1]     self.__publisher.publish(msg)
+[python3-1] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[python3-5] Traceback (most recent call last):
+[python3-5]   File "/home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node", line 33, in <module>
+[python3-5]     sys.exit(load_entry_point('ball-dribble', 'console_scripts', 'ball_push_node')())
+[python3-5]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 293, in main
+[python3-5]     executor.spin()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 359, in spin
+[python3-5]     self._spin_once_impl()
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 991, in _spin_once_impl
+[python3-5]     handler, entity, node = self.wait_for_ready_callbacks(
+[python3-5]                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+[python3-5]     return next(self._cb_iter)
+[python3-5]            ^^^^^^^^^^^^^^^^^^^
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 757, in _wait_for_ready_callbacks
+[python3-5]     wait_set = _rclpy.WaitSet(
+[python3-5]                ^^^^^^^^^^^^^^^
+[python3-5] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 60524]
+[INFO] [map_server-2]: process has finished cleanly [pid 60523]
+[INFO] [python3-4]: process has finished cleanly [pid 60525]
+[ERROR] [python3-5]: process has died [pid 60526, exit code 1, cmd '/home/aniruddah/roboracer_ws/.venv/bin/python3 /home/aniruddah/roboracer_ws/install/ball_dribble/lib/ball_dribble/ball_push_node --ros-args -r __node:=ball_push_node --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/config/sim_obstacles_levine2nd.yaml --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/fix_l4_1/tmp/launch_params_b6m2is_g'].
+[ERROR] [python3-1]: process has died [pid 60522, exit code 1, cmd '/home/aniruddah/roboracer_ws/.venv/bin/python3 /home/aniruddah/roboracer_ws/install/f1tenth_gym_ros/lib/f1tenth_gym_ros/gym_bridge --ros-args -r __node:=bridge --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/fix_l4_1/tmp/ball_obstacles_ecg28n5i/gym.yaml --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live2/fix_l4_1/tmp/launch_params_1uqt9be4'].
+[INFO] [launch]: process[python3-1] was required: shutting down launched system
