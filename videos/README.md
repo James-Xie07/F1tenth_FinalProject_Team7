@@ -56,6 +56,13 @@ The fixes (EXPERIMENT_LOG E15b–E16b):
 | `16_fast_preset_1.5ms_obstacles.gif` | Closed lap, 14 obstacles, 1.5 m/s, ideal perception: 44.9 s, no ball losses. |
 | `17_fast_preset_lidar_1ms.gif` | Closed lap, 14 obstacles found by the LiDAR, 1 m/s: 64.2 s, no ball losses (this layout failed before the fixes). |
 
+### Kicking (`kick_mode`)
+
+| Clip | What it shows |
+|---|---|
+| `18_kick_finish_release_2ms.gif` | **Successful kick, real time.** At 2 m/s the car brakes the held ball to ≈ 1.2 m/s, releases it (car turns blue = KICK) ≈ 1.5 m before the target and stops; the ball rolls into the target circle. 10.42 s vs 10.61 s dribbling only (`results/kick_demo_v2.0`, level 1 s0). |
+| `19_kick_corner_FAIL_rolls_back.gif` | **Why corner kicks don't pay here, real time.** An early version released the ball before a 90° corner; it hit the outer wall almost head-on and rolled back behind the car. The current controller re-predicts at the release point and cancels such kicks. |
+
 With the `FAST` preset, 24 laps (`results/lapf_*`) had 0 collisions. Ideal perception: 4/4 laps at 1.0, 1.5 and
 2.0 m/s. LiDAR: 4/4 at 1.0, 2/4 at 1.5 and 3/4 at 2.0 m/s.
 

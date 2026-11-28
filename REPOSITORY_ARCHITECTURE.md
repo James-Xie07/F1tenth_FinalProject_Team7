@@ -1,7 +1,109 @@
 # Repository architecture — F1TENTH Team 7 ball dribbling
 
-Audit of branch `mpc_dribble` at commit `b3a06b2`. Everything below was checked against the source, not the README.
-Line numbers refer to that commit.
+**Section 0 is the current architecture (2026-11-28).** Sections 1–7 are the original audit of commit `b3a06b2`
+(before obstacle avoidance), kept for reference; line numbers there refer to that commit.
+
+## 0. Current architecture
+
+### 0.1 Runtimes
+
+All control logic is ROS-free (`ball_control.py`, `push_mpc.py`, `avoid_planner.py`, `kick.py`, `lidar_obstacles.py`).
+It runs in three places:
+
+| Runtime | Car | Ball / camera | Obstacles | Entry point |
+|---|---|---|---|---|
+| **Offline simulator** (development, all benchmarks) | `physics.Car`: kinematic bicycle, servo / speed lags, 0.1 s latency | `physics.ball_step` + `Camera` | true obstacles; perception `ideal` (`episode.ObstaclePerception`: 4 m, line of sight) or `lidar` (`lidar_obstacles.SimLidarPerception`: ray-cast scan + detector) | `episode.run`, `benchmark.py`, `laps.py` |
+| **ROS simulator** | `f1tenth_gym_ros` (dynamic single-track) | `ball_sim_node` | `ball_sim_node` publishes the true obstacles (`~/obstacles`); the gym scan does NOT contain them | `launch/sim_obstacles.launch.py`, `scripts/run_ros_scenario.sh` |
+| **Real car** | VESC + servo, particle filter | RealSense + `ball_detector_node` | `lidar_obstacle_node` (scan vs map) or an obstacle file | `launch/car.launch.py` (REAL_CAR_GUIDE.md) |
+
+### 0.2 Data flow (real car)
+
+```mermaid
+flowchart LR
+  CAM["RealSense"] --> DET["ball_detector_node\nHSV + depth"]
+  SCAN["/scan"] --> LID["lidar_obstacle_node\nscan minus mapped walls\n-> clusters -> tracked circles"]
+  MAP["/map"] --> LID
+  PF["/pf/pose/odom"] --> LID
+  DET -- "/ball/position" --> PN
+  LID -- "/lidar_obstacles\n(MarkerArray)" --> PN
+  FILE["obstacle_file\n(optional)"] --> PN
+  PF --> PN
+  MAP --> PN
+  VESC["/odom speed"] --> PN
+  subgraph PN["ball_push_node -> BallPusher.update() @ 20 Hz"]
+    direction TB
+    TRK["BallTracker (KF)"] --> MODE{"mode"}
+    PLAN["AvoidPlanner (every 0.25 s)\nFrenet DP + QP ball path\naround obstacles / walls"] --> MODE
+    MODE -- PUSH --> MPC["TrackingMPC\nfootprint discs vs obstacles + walls,\nball-hold limits"]
+    MODE -- "APPROACH / CHASE / SEARCH" --> STAN["Stanley + staging curve"]
+    MODE -- REVERSE --> REV["back up (unstick)"]
+    MODE -- "KICK (kick_mode)" --> KICK["release + re-catch\n(kick.py plan_release)"]
+    MPC & STAN --> SAF["safety filter\n(hard stop / speed governor)"]
+  end
+  SAF -- "/drive" --> CAR["VESC"]
+```
+
+### 0.3 Controller layers (`ball_control.BallPusher`)
+
+1. **Estimation**: `BallTracker` (contact-aware Kalman filter, camera-latency rewind) and `ActuatorModel` (pose
+   prediction over the command delay).
+2. **Ball-path planning** (`avoid_planner.AvoidPlanner`, `obstacle_mode`):
+   - a Frenet grid search (DP) over lateral offsets, with footprint-wall checks and obstacle intervals;
+   - QP smoothing with a curvature cap (speed-dependent with `avoid_kappa_speed`);
+   - "tight" and "blocked" fallbacks;
+   - output: `PathRef` with the ball-hold speed profile.
+3. **Mode logic**:
+   - PUSH (ball held) → MPC;
+   - APPROACH / CHASE / SEARCH → Stanley and staging curves (re-acquire a free ball);
+   - BLOCKED → controlled stop;
+   - REVERSE → `unstick_*`;
+   - KICK → `kick_*` (off by default).
+4. **MPC** (`push_mpc.TrackingMPC`, Clarabel):
+   - horizon 2 s, steps of 0.1 s;
+   - footprint-disc clearance to the 3 nearest obstacles and the walls (soft, slack-penalised);
+   - ball-hold deceleration and yaw-rate limits;
+   - speed-lag compensation (`mpc_lag_comp`).
+5. **Safety filter**: checks the MPC's predicted footprint, with a hard stop on a real predicted penetration
+   (`safety_speed_aware`). In the Stanley modes, a speed governor plus a margin floor.
+
+### 0.4 Files added by the obstacle / speed / kick / LiDAR work (`ball_dribble/ball_dribble/`)
+
+| File | Role |
+|---|---|
+| `obstacles.py` | circle / box obstacles (static or patrolling), SDF and gradient, footprint discs, exact car-outline clearance, ball–obstacle contact |
+| `avoid_planner.py` | the ball-path planner above |
+| `kick.py` | released-ball roll prediction (walls, obstacles, target), `kick_decision`, `plan_release` (J_dribble vs J_kick) |
+| `lidar_obstacles.py` | ROS-free LiDAR obstacle detector + simulated scan (`simulate_scan`, `SimLidarPerception`) |
+| `lidar_obstacle_node.py` | ROS wrapper → `/lidar_obstacles` |
+| `ros_obstacles.py` | obstacle file loading, MarkerArray ↔ Obstacle, `ObstacleTracker` |
+| `scenarios.py` | seeded scenarios (levels 0–5, 11 families), maps (`levine2nd`, `levineclosed`), feasibility checks |
+| `laps.py` | lap scenarios on the closed loop (`<map>_lap<long>x<short>_s<seed>`) |
+| `episode.py` | instrumented offline runner (metrics, traces, `perception='lidar'`) |
+| `benchmark.py` | parallel benchmark CLI; presets `IMPROVED` (default, 0.5 m/s) and `FAST` (higher speeds) |
+| `report.py`, `plotting.py` | tables, comparisons, figures |
+
+Scripts:
+- `scripts/calibrate_ball.py`, `scripts/calibrate_wall.py`: calibration;
+- `scripts/close_levine_map.py`: the closed map;
+- `scripts/make_video.py`: GIF clips;
+- `scripts/run_ros_scenario.sh` and `scripts/ros_episode_monitor.py`: scored ROS runs.
+
+Configs:
+- `config/ball.yaml`: real car base settings;
+- `config/car_obstacles.yaml`: obstacle mode;
+- `config/car_fast.yaml`: higher speeds;
+- `config/sim_obstacles_levine2nd.yaml`: ROS simulator.
+
+Tests:
+- `test/` (pytest);
+- `test/mock_ros_test.py`: stub-ROS wiring test;
+- `test/ros_lidar_node_smoke.py`: real ROS 2.
+
+### 0.5 Defaults
+
+With `obstacle_mode=false` (the default), `BallPusher` behaves exactly like the original controller. Every addition is
+an opt-in `Config` field (= ROS parameter), documented in PARAMETER_TUNING_GUIDE.md §G.
+
 
 ## 1. What the repository is
 

@@ -73,3 +73,17 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [~] Kick prediction with walls and known obstacles (ball must not hit an obstacle / roll back / stop at a wall), final
       check at release with the actual ball state; re-acquisition via APPROACH/CHASE. No separate repositioning path
 - [x] Evaluate on lap time vs. dribble-only (E17c): no gain on this track, 0 collisions; kick_mode stays off by default
+
+## Real-car documentation (2026-11-28)
+- [x] REAL_CAR_GUIDE.md: what to start in which order, launch variants, what to watch, calibration procedures
+- [x] PARAMETER_TUNING_GUIDE.md "★ Real car" section: parameters sorted by importance (tiers 1-4)
+- [x] config/car_fast.yaml + car.launch.py params:=; lidar_obstacle_node section in config/ball.yaml
+- [x] REPOSITORY_ARCHITECTURE.md §0 (current architecture)
+- [x] Kick clips (videos/18, 19)
+
+## Next round (prompt.txt; start a new conversation)
+- [ ] Real-time readiness of ball_push_node (/drive ~10 Hz in the ROS sim instead of 20 Hz)
+- [ ] Live ROS: ball not seen at the start; obstacles in the gym scan (LiDAR in the loop); more scored live runs
+- [ ] LiDAR at 1.5-2 m/s (S-bend loss, target miss after a corner)
+- [ ] Kick flaw: release check too late in the run-up (E17d)
+- [ ] FAST with moving obstacles; phantom-ball check; owner's measured values into sim and configs

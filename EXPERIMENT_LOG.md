@@ -422,3 +422,14 @@ use the same rolling deceleration.
   process groups of my own launches were stopped. `sim_obstacles.launch.py` gained `params:=<file>` (extra parameter
   overrides for ball_push_node).
 * Relevance for the real car: the same node runs there (obstacle_file / lidar_obstacles topic) — this fix matters.
+
+## E17d — Kick clips and a flaw found while making them
+
+* The current kick logic made one kick in 8 short scenarios at 2 m/s (`results/kick_demo_v2.0`): a finish release in
+  level 1 s0 (success 10.42 s vs 10.61 s dribble-only). Clip: `videos/18_kick_finish_release_2ms.gif`.
+* **Flaw:** in the closed-lap runs (E17c) the current version never reached KICK. In the one slower lap (2 m/s,
+  roll 0.20, 48.1 vs 46.7 s) a corner kick was planned, the car ran up without the held-ball braking, the release check
+  then cancelled the kick, and the car entered the corner too fast with the ball (3 losses). Fix to do: run the final
+  release check (or abort) early enough in the run-up that ball-pace braking for the corner is still possible, i.e.
+  re-evaluate the release with the predicted release state while the remaining distance ≥ the held-ball stopping
+  distance.

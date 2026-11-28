@@ -1,0 +1,66 @@
+You are continuing an in-progress engineering task in this Git worktree:
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7 (branch mpc_dribble).
+
+Goal: an F1TENTH car that dribbles (pushes) a ball with a front scoop around a closed rectangular track at a decent
+speed, avoiding static obstacles it detects itself with the LiDAR, with no collisions. The figure of merit is the time
+for the ball to reach the finish without collisions; brief ball-contact losses are fine when the ball is recovered.
+The car will soon be tested on the real track (a closed rectangle, the Levine loop with its side openings closed; at
+most 5 obstacles per long side and 2 per short side, never right after a corner).
+
+Start by reading, in this order:
+1. HANDOFF.md (§1 is the current state; it is the source of truth).
+2. TASK_CHECKLIST.md.
+3. EXPERIMENT_LOG.md (especially E15–E18 and E17d at the end).
+4. REPOSITORY_ARCHITECTURE.md §0, REAL_CAR_GUIDE.md, and the "★ Real car" section of PARAMETER_TUNING_GUIDE.md.
+5. FINAL_ENGINEERING_REPORT.md §4 and videos/README.md, as needed.
+
+Do not redo work that exists; verify facts in the code when they matter.
+
+Current state, in short:
+* Presets: `IMPROVED` (0.5 m/s, also with moving obstacles) and `FAST` (higher speeds, static obstacles).
+* Closed laps with 14 obstacles: 0 collisions in 24 laps. Ideal perception: all succeed at 1–2 m/s. LiDAR: 4/4 at
+  1 m/s, 2/4 at 1.5 m/s, 3/4 at 2 m/s.
+* Kicking (`kick_mode`) is implemented but gives no lap-time gain on this track; it is off by default.
+* A ROS callback-starvation bug in ball_push_node is fixed; live ROS-simulator runs now have 0 collisions.
+
+Tasks, in priority order (stop and report after each one that changes behaviour):
+1. Real-time readiness of ball_push_node. In the ROS simulator on this PC, /drive ran at ~10 Hz instead of 20 Hz.
+   - Profile one control tick (planner replan, MPC solve, safety filter, kick planning).
+   - Make the tick fit well inside 50 ms; for example, run the planner in its own thread or timer and reuse the last
+     plan.
+   - Confirm with `ros2 topic hz /drive` in a live run.
+2. Live ROS-simulator validation.
+   - Fix the "ball not seen at the start" issue: one live level 4 run spent ~48 s in SEARCH.
+   - Make the gym LiDAR see the obstacles: draw them into the map the gym ray-casts against, while lidar_obstacle_node
+     and ball_push_node keep the clean /map. Then run lidar_obstacle_node in the loop.
+   - Run several scored live runs per level with IMPROVED, and FAST at 1 m/s.
+3. LiDAR at 1.5–2 m/s on closed laps (EXPERIMENT_LOG E16b). Two failure modes:
+   - the ball is pushed out beside an obstacle in the S-bend;
+   - the ball leaves a corner off-centre and misses a target placed 2 m after the corner.
+   Improve the LiDAR / look-ahead / planner logic for higher speeds. Validate with small runs (the closed-lap set,
+   `--perception lidar`) before any suite.
+4. Kick flaw (E17d): the release check must be able to cancel early enough that the car can still brake for the
+   corner with the ball. Fix it, or disable corner kicks and keep only the finish release; re-evaluate briefly.
+5. Lower priority:
+   - FAST with moving obstacles (the `dynamic` family regressed, E18);
+   - the phantom-ball check (HANDOFF §7);
+   - once the owner sends measured ball_roll_decel / wall restitution / braking (REAL_CAR_GUIDE §6): put them into the
+     simulator and the configs, and re-run the closed-lap set.
+
+How to work:
+* Use the workspace venv (python3 = ~/roboracer_ws/.venv/bin/python3). Run code from ball_dribble/.
+* Keep the original controller the default (obstacle_mode=false). New behaviour goes into opt-in Config fields /
+  presets.
+* Make one controlled change at a time and measure it on the same seeded scenarios. Keep or revert it, and add an
+  EXPERIMENT_LOG entry. Never claim a result you did not run; distinguish verified results from assumptions.
+* Keep runs small: dev subsets and the 4-lap closed set. Use a full suite (~25 min with --jobs 4) only as a final
+  check. Run long jobs in the background.
+* Before a live ROS run, make sure no earlier launch is still running. Stop your own launches by their process group
+  (ps -eo pid,pgid,args); never `pkill -f` with a pattern that matches your own shell.
+* Run the tests after code changes: `python3 -m pytest test/` and `python3 test/mock_ros_test.py`; for the ROS nodes,
+  also `test/ros_lidar_node_smoke.py` (see its header).
+* Videos of new successes and failures: `scripts/make_video.py` → videos/ (update videos/README.md).
+* Simulation only: never deploy to the physical car.
+* Keep TASK_CHECKLIST.md and HANDOFF.md current. Only change files inside this worktree. Commit stable milestones to
+  this branch, without temp/log folders.
+* If you approach a usage limit, save progress first: update the checklist and handoff, and commit.

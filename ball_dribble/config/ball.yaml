@@ -20,3 +20,12 @@ ball_detector_node:
     h_max: 48
     s_min: 58
     v_min: 23
+lidar_obstacle_node:
+  ros__parameters:
+    scan_topic: "/scan"
+    odom_topic: "/pf/pose/odom"
+    odom_is_laser_pose: true   # the particle filter gives the LiDAR pose
+    wall_reject: 0.12          # scan points closer than this to a mapped wall are wall (> localisation error) [m]
+    max_range: 8.0             # ignore points farther than this [m]
+    confirm: 3                 # scans before an obstacle is reported
+    forget: 15                 # scans an obstacle may be missing (while in view) before it is dropped

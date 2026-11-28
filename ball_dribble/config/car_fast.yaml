@@ -1,0 +1,19 @@
+# Higher speeds with STATIC obstacles (benchmark.FAST; EXPERIMENT_LOG E15-E18). Loaded last with
+#   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_fast.yaml
+# Raise max_speed / mpc_max_speed / chase_speed step by step (0.8 -> 1.0 -> 1.5) only after 0.5 m/s works.
+ball_push_node:
+  ros__parameters:
+    max_speed: 1.0
+    mpc_max_speed: 1.0
+    chase_speed: 1.6
+    mpc_lag_comp: true          # MPC speed command leads the speed-loop lag (needs a correct speed_tau)
+    safety_speed_aware: true    # hard stop when the plan would really hit something
+    safety_hard_brake: 0.9      # the real car's braking [m/s^2] (measured median ~0.9); measure yours
+    avoid_kappa_speed: true     # dodges no sharper than the car can follow with the ball at its speed
+    mpc_max_accel: 1.0
+    mpc_max_brake: 1.0
+    lat_accel_limit: 3.0
+    chase_lat_accel: 3.0
+    # with lidar_obstacles:=true the LiDAR circles are already inflated: smaller margins
+    avoid_margin: 0.02
+    mpc_obs_margin: 0.01

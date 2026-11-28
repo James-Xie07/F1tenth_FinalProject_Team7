@@ -13,6 +13,59 @@ value is, how to measure or tune it, and how much it matters.
 
 Paths are relative to `ball_dribble/`. "Sim car" = `physics.CarParams`, "gym" = `f1tenth_gym` `F1TENTH_VEHICLE_PARAMETERS`.
 
+## ★ Real car: what to tune, in order of importance (start here)
+
+How to run everything: `REAL_CAR_GUIDE.md`. Every controller parameter is a ROS parameter of `ball_push_node`
+(`config/ball.yaml`, then `config/car_obstacles.yaml` with `obstacles:=true`). Detector parameters belong to
+`ball_detector_node` (`config/ball.yaml`) and `lidar_obstacle_node`.
+
+Work through the tiers in order. Each tier assumes the one before it is right; a wrong Tier 1 value makes tuning
+anything below it pointless.
+
+### Tier 1: measure before the first autonomous run (wrong = ball lost or car in the wrong place)
+
+| # | What | Parameter(s) | Now | How to get it |
+|---|---|---|---|---|
+| 1 | **Localisation**: particle-filter pose of the LiDAR, and the LiDAR position on the car | PF tuning; `lidar_offset_x` (0.27), `odom_is_laser_pose` (true) | measured? | Drive slowly by hand; the PF pose must not jump. Every obstacle and path position depends on it. Measure the LiDAR → rear-axle distance with a tape measure. |
+| 2 | **Camera mount**: position and tilt of the RealSense relative to the rear axle | `cam_x` 0.29, `cam_y` 0.0, `cam_z` 0.18, **`cam_pitch_deg` 30 (a GUESS)** | x, z measured; pitch guessed | Put the ball at known spots on the floor (0.5 / 1 / 2 m ahead, ±0.3 m sideways), `ros2 topic echo /ball/position`, adjust `cam_pitch_deg` (then `cam_z`) until the reported x / y match within ~2 cm. One degree of pitch ≈ 2–3 cm of error at 1 m. |
+| 3 | **Ball colour detection** | `h_min/h_max/s_min/v_min` (20/48/58/23), `min_area`, `min_radius` | team's sliders | View `/ball_detector_node/debug_image` under the real lighting. The ball must be detected 0.3–4 m away, with nothing else in the scene detected. |
+| 4 | **Where the ball sits in the scoop** | `scoop_apex_x` (0.507) | measured | Ball centre = apex + ball radius ≈ 0.54 m ahead of the rear axle. Check with the ball resting in the scoop: `/ball/position` x should be ≈ 0.54. |
+| 5 | **Ball rolling deceleration**: the single most important physics number | `ball_roll_decel` (**0.30, a PLACEHOLDER**) | not measured | `scripts/calibrate_ball.py` (REAL_CAR_GUIDE §4). Set it to ~0.8 × the measured median. It decides how hard the car may brake and turn with the ball, so it sets every safe speed. |
+| 6 | **Command latency and actuator lags** | `cmd_delay` 0.10, `steer_tau` 0.08, `speed_tau` 0.25 | "identify on the car" | Log `/drive` and `/odom`: send a speed step and a steering step with the car on blocks or on the floor at low speed. `speed_tau` matters most for `mpc_lag_comp` (FAST preset). |
+| 7 | **Steering calibration / effective wheelbase** | VESC servo offset and gain; `wheelbase` 0.46 | measured? | With a fixed steering command, the turning radius driven must match `wheelbase / tan(steer)`. A biased servo makes every dodge drift. |
+
+### Tier 2: before obstacles (wrong = collisions or needless stops)
+
+| # | What | Parameter(s) | Now | Guidance |
+|---|---|---|---|---|
+| 8 | **Real braking**: the car brakes weakly (median ~0.9 m/s² measured) | `safety_hard_brake` (1.5, FAST preset), `chase_brake` (1.0) | assumed | Set `safety_hard_brake` to the measured braking deceleration (≈ 0.9). Too high, and the emergency stop starts too late. |
+| 9 | **Obstacle margins** | `avoid_margin` (0.05), `mpc_obs_margin` (0.03); **with LiDAR detection: 0.02 / 0.01** | sim-tuned | Larger = safer but more "blocked" stops. With the LiDAR, its circles already add ~8 cm, so use the smaller pair. |
+| 10 | **LiDAR detector** | `wall_reject` 0.12, `max_range` 8.0, `radius_pad`/`radius_scale`, `confirm` 3, `forget` 15 | sim-tuned | `wall_reject` must exceed the localisation error, or walls show up as obstacles. Watch `/lidar_obstacles` in Foxglove while driving by hand: real obstacles must appear, walls must not. Obstacles must cross the scan plane (LiDAR height). |
+| 11 | **Controller timing on the car's computer** | `control_period` 0.05; MPC `mpc_dt` 0.1 / `mpc_horizon_s` 2.0 | sim | The MPC + planner must finish well inside 50 ms; check the `/drive` rate (`ros2 topic hz /drive` ≈ 20 Hz). In the ROS simulator on this PC it was only ~10 Hz. If it's slow: `mpc_horizon_s` 1.5, or `control_period` 0.08. |
+| 12 | **Safety margin to the ball limits** | `hold_margin` (0.75) | tuning | Fraction of the measured rolling deceleration the car may use for braking and turning. Lower = gentler and safer, but slower. |
+| 13 | **Unstick (reverse) manoeuvre** | `unstick_time` 2.0, `unstick_dist` 0.7, `unstick_speed` 0.3 | sim-tuned | The car backs up 0.7 m when wedged. Keep the space behind it clear; set `unstick_time` 0 to disable. |
+
+### Tier 3: speed (after Tiers 1–2 work at 0.5 m/s)
+
+| # | What | Parameter(s) | Guidance |
+|---|---|---|---|
+| 14 | **Speed cap** | `max_speed`, `mpc_max_speed` (default MPC cap 0.5) | Raise both together, 0.5 → 0.8 → 1.0 → 1.5. Above 0.5 m/s use the **FAST settings**: `mpc_lag_comp: true`, `safety_speed_aware: true`, `avoid_kappa_speed: true`, `mpc_max_accel: 1.0`, `mpc_max_brake: 1.0`, `lat_accel_limit: 3.0`, `chase_lat_accel: 3.0`, `chase_speed` ≥ max_speed. |
+| 15 | **Look-ahead** | `avoid_window` 7 m, LiDAR `max_range` 8 m | The held-ball stopping distance is v²/(2·0.75·roll_decel): from 1.5 m/s with roll 0.3 that is 5 m. Keep the look-ahead above it plus ~3 m. |
+| 16 | **Cornering** | `lat_accel_limit`, `profile_brake_scale` (1.0) | If the ball is lost in corners at speed, lower `hold_margin` first, then `profile_brake_scale` (e.g. 0.8). |
+
+### Tier 4: optional features
+
+| What | Parameter(s) | Note |
+|---|---|---|
+| Kicking | `kick_mode` (false), `kick_e_wall_lo/hi` (0.45/0.85), `kick_margin` 0.5 | No gain measured on this track. If you try it, first measure the wall restitution with `scripts/calibrate_wall.py` and set both bounds around it. |
+| Target stop | `target_x`, `target_y`, `target_radius` | Leave unset to dribble round the loop. |
+| Moving obstacles | (IMPROVED preset) | The FAST preset is worse with crossing obstacles (EXPERIMENT_LOG E18). |
+
+**First real run, recommended:**
+1. 0.5 m/s, no obstacles, the `IMPROVED` settings (`car.launch.py`): Tiers 1 and 2.
+2. Static obstacles with `lidar_obstacles:=true`.
+3. Raise the speed with the FAST settings (Tier 3).
+
 ## A. Vehicle parameters
 
 | Parameter | Current value | File / location | Units | Source | How to measure | How to tune | Priority |
@@ -159,7 +212,7 @@ Ball parameters that the obstacle behaviour depends on most: `ball_roll_decel` (
 the braking budget, stopping distances and the planner's useful speed; wall restitution `BallParams.e_wall` (simulator,
 kick predictor; measure: `scripts/calibrate_wall.py`) matters for the kick phase.
 
-## Top 10 parameters to measure or tune first
+## Top 10 parameters to measure or tune first (original audit list — superseded by the ★ real-car section at the top)
 
 Ordered by how much a wrong value hurts **obstacle-aware dribbling** on the real car.
 

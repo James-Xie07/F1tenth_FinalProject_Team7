@@ -32,7 +32,10 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
 * **Map:** use `levineclosed` (closed rectangle, like the real setup) for lap / kick work.
 * **Owner to measure:** `ball_roll_decel` (`scripts/calibrate_ball.py`), wall restitution (`scripts/calibrate_wall.py`),
   camera pitch. Obstacles must cross the LiDAR scan plane.
-* Videos: `videos/` (17 clips incl. failures), `scripts/make_video.py`.
+* Videos: `videos/` (19 clips incl. failures and two kicks), `scripts/make_video.py`.
+* **Real car:** REAL_CAR_GUIDE.md (launch order, `car.launch.py obstacles:=true lidar_obstacles:=true [params:=car_fast.yaml]`,
+  calibrations); tuning priorities: PARAMETER_TUNING_GUIDE.md "★ Real car"; architecture: REPOSITORY_ARCHITECTURE.md §0.
+* **Next:** prompt.txt (start a new conversation with it). Known kick flaw: EXPERIMENT_LOG E17d.
 
 ## 2. State of the code
 
