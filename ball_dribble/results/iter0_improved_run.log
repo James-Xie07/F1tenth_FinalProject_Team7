@@ -1,0 +1,161 @@
+115 scenarios, controller improved, overrides {}
+[  10s] levine2nd_level0_s0                  success           reach=True  contact=100% car-obs=0 mpc=9.8ms t=26.7
+[  12s] levine2nd_level0_s1                  success           reach=True  contact=100% car-obs=0 mpc=10.1ms t=30.0
+[  12s] levine2nd_level0_s2                  success           reach=True  contact=100% car-obs=0 mpc=10.4ms t=30.9
+[  20s] levine2nd_level0_s3                  success           reach=True  contact=100% car-obs=0 mpc=9.6ms t=27.2
+[  22s] levine2nd_level0_s5                  success           reach=True  contact=100% car-obs=0 mpc=9.3ms t=27.7
+[  23s] levine2nd_level0_s4                  success           reach=True  contact=100% car-obs=0 mpc=9.4ms t=32.8
+[  31s] levine2nd_level0_s6                  success           reach=True  contact=100% car-obs=0 mpc=8.8ms t=33.8
+[  32s] levine2nd_level0_s7                  success           reach=True  contact=100% car-obs=0 mpc=8.3ms t=32.3
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: You are solving a parameterized problem that is not DPP. Because the problem is not DPP, subsequent solves will not be faster than the first one. For more information, see the documentation on Disciplined Parametrized Programming, at https://www.cvxpy.org/tutorial/dpp/index.html
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+[  32s] levine2nd_level0_s8                  success           reach=True  contact=100% car-obs=0 mpc=8.6ms t=28.3
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: You are solving a parameterized problem that is not DPP. Because the problem is not DPP, subsequent solves will not be faster than the first one. For more information, see the documentation on Disciplined Parametrized Programming, at https://www.cvxpy.org/tutorial/dpp/index.html
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+[  38s] levine2nd_level0_s9                  success           reach=True  contact=100% car-obs=0 mpc=8.4ms t=25.3
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: You are solving a parameterized problem that is not DPP. Because the problem is not DPP, subsequent solves will not be faster than the first one. For more information, see the documentation on Disciplined Parametrized Programming, at https://www.cvxpy.org/tutorial/dpp/index.html
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+[  46s] levine2nd_level1_s0                  success           reach=True  contact=100% car-obs=0 mpc=12.5ms t=26.7
+[  47s] levine2nd_level1_s1                  success           reach=True  contact=100% car-obs=0 mpc=11.5ms t=29.8
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/avoid_planner.py:232: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  prob.solve(solver='OSQP', warm_start=False, eps_abs=1e-4, eps_rel=1e-4, max_iter=4000)
+[  54s] levine2nd_level1_s2                  success           reach=True  contact=100% car-obs=0 mpc=12.1ms t=30.8
+[  61s] levine2nd_level1_s3                  success           reach=True  contact=100% car-obs=0 mpc=11.6ms t=27.1
+[  66s] levine2nd_level1_s4                  success           reach=True  contact=100% car-obs=0 mpc=11.8ms t=32.9
+[  70s] levine2nd_level1_s5                  success           reach=True  contact=100% car-obs=0 mpc=12.0ms t=27.5
+[  80s] levine2nd_level1_s6                  success           reach=True  contact=100% car-obs=0 mpc=13.1ms t=33.9
+[  83s] levine2nd_level1_s7                  success           reach=True  contact=100% car-obs=0 mpc=12.0ms t=31.8
+[  85s] levine2nd_level1_s8                  success           reach=True  contact=100% car-obs=0 mpc=12.7ms t=28.2
+[  92s] levine2nd_level1_s9                  success           reach=True  contact=100% car-obs=0 mpc=12.0ms t=25.3
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/push_mpc.py:284: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  self.problem.solve(solver=cp.OSQP, warm_start=False, eps_abs=1e-3, eps_rel=1e-3, max_iter=2500)
+[ 103s] levine2nd_level2_s0                  success           reach=True  contact=100% car-obs=0 mpc=14.8ms t=26.6
+[ 104s] levine2nd_level2_s1                  success           reach=True  contact=100% car-obs=0 mpc=13.6ms t=29.6
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/push_mpc.py:284: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  self.problem.solve(solver=cp.OSQP, warm_start=False, eps_abs=1e-3, eps_rel=1e-3, max_iter=2500)
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/push_mpc.py:284: UserWarning: Solution may be inaccurate. Try another solver, adjusting the solver settings, or solve with verbose=True for more information.
+  self.problem.solve(solver=cp.OSQP, warm_start=False, eps_abs=1e-3, eps_rel=1e-3, max_iter=2500)
+[ 113s] levine2nd_level2_s2                  success           reach=True  contact=100% car-obs=0 mpc=14.7ms t=30.9
+[ 124s] levine2nd_level2_s3                  success           reach=True  contact=100% car-obs=0 mpc=15.7ms t=26.2
+[ 129s] levine2nd_level2_s4                  success           reach=True  contact=100% car-obs=0 mpc=16.2ms t=33.1
+[ 134s] levine2nd_level2_s5                  success           reach=True  contact=100% car-obs=0 mpc=16.0ms t=26.5
+[ 148s] levine2nd_level2_s6                  success           reach=True  contact=100% car-obs=0 mpc=14.6ms t=33.6
+[ 155s] levine2nd_level2_s7                  success           reach=True  contact= 97% car-obs=0 mpc=15.9ms t=34.6
+[ 155s] levine2nd_level2_s8                  success           reach=True  contact=100% car-obs=0 mpc=15.4ms t=28.5
+[ 167s] levine2nd_level2_s9                  success           reach=True  contact=100% car-obs=0 mpc=15.5ms t=25.6
+[ 178s] levine2nd_level3_s0                  success           reach=True  contact=100% car-obs=0 mpc=18.0ms t=26.7
+[ 182s] levine2nd_level3_s1                  success           reach=True  contact= 97% car-obs=0 mpc=17.6ms t=31.3
+[ 193s] levine2nd_level3_s2                  success           reach=True  contact=100% car-obs=0 mpc=18.0ms t=31.0
+[ 203s] levine2nd_level3_s3                  success           reach=True  contact=100% car-obs=0 mpc=18.1ms t=28.4
+[ 209s] levine2nd_level3_s4                  success           reach=True  contact=100% car-obs=0 mpc=15.8ms t=33.9
+[ 218s] levine2nd_level3_s5                  success           reach=True  contact=100% car-obs=0 mpc=16.1ms t=28.6
+[ 233s] levine2nd_level3_s6                  success           reach=True  contact=100% car-obs=0 mpc=18.4ms t=34.2
+[ 241s] levine2nd_level3_s7                  success           reach=True  contact= 96% car-obs=0 mpc=19.4ms t=33.7
+[ 244s] levine2nd_level3_s8                  success           reach=True  contact=100% car-obs=0 mpc=20.7ms t=28.4
+[ 259s] levine2nd_level3_s9                  success           reach=True  contact=100% car-obs=0 mpc=22.4ms t=25.6
+[ 270s] levine2nd_level4_s0                  success           reach=True  contact=100% car-obs=0 mpc=22.1ms t=26.5
+[ 280s] levine2nd_level4_s1                  success           reach=True  contact= 96% car-obs=0 mpc=22.6ms t=32.8
+[ 287s] levine2nd_level4_s2                  success           reach=True  contact=100% car-obs=0 mpc=18.0ms t=31.6
+[ 293s] levine2nd_level4_s3                  success           reach=True  contact=100% car-obs=0 mpc=18.2ms t=26.7
+[ 314s] levine2nd_level4_s5                  success           reach=True  contact=100% car-obs=0 mpc=17.8ms t=26.7
+[ 324s] levine2nd_level4_s6                  success           reach=True  contact=100% car-obs=0 mpc=18.5ms t=35.1
+[ 350s] levine2nd_level4_s7                  success           reach=True  contact= 95% car-obs=0 mpc=23.9ms t=35.2
+[ 351s] levine2nd_level4_s8                  success           reach=True  contact=100% car-obs=0 mpc=17.8ms t=28.5
+[ 359s] levine2nd_level4_s4                  stalled           reach=False contact= 85% car-obs=0 mpc=15.1ms 
+[ 374s] levine2nd_level4_s9                  success           reach=True  contact=100% car-obs=0 mpc=18.0ms t=25.9
+[ 385s] levine2nd_level5_s1                  vehicle_collision reach=True  contact= 82% car-obs=1 mpc=18.6ms t=30.5
+[ 431s] levine2nd_level5_s0                  vehicle_collision reach=False contact= 82% car-obs=2 mpc=28.4ms 
+[ 432s] levine2nd_level5_s2                  vehicle_collision reach=False contact= 35% car-obs=5 mpc=24.1ms 
+[ 450s] levine2nd_level5_s3                  stalled           reach=False contact= 15% car-obs=0 mpc=15.6ms 
+[ 478s] levine2nd_level5_s6                  success           reach=True  contact= 88% car-obs=0 mpc=20.1ms t=26.9
+[ 511s] levine2nd_level5_s4                  stalled           reach=False contact= 93% car-obs=0 mpc=22.8ms 
+[ 514s] levine2nd_level5_s5                  vehicle_collision reach=False contact= 83% car-obs=5 mpc=27.6ms 
+[ 541s] levine2nd_level5_s9                  success           reach=True  contact= 89% car-obs=0 mpc=16.8ms t=32.8
+[ 546s] levine2nd_level5_s8                  vehicle_collision reach=False contact= 14% car-obs=1 mpc=16.5ms 
+[ 565s] levine2nd_direct_s0                  success           reach=True  contact=100% car-obs=0 mpc=18.1ms t=26.6
+[ 571s] levine2nd_direct_s1                  success           reach=True  contact=100% car-obs=0 mpc=17.9ms t=29.6
+[ 576s] levine2nd_level5_s7                  vehicle_collision reach=True  contact= 88% car-obs=2 mpc=29.8ms t=75.4
+[ 592s] levine2nd_direct_s2                  success           reach=True  contact=100% car-obs=0 mpc=19.3ms t=30.9
+[ 595s] levine2nd_direct_s3                  success           reach=True  contact=100% car-obs=0 mpc=18.3ms t=26.2
+[ 604s] levine2nd_direct_s4                  success           reach=True  contact=100% car-obs=0 mpc=18.2ms t=33.1
+[ 612s] levine2nd_near_vehicle_s0            success           reach=True  contact=100% car-obs=0 mpc=16.2ms t=26.8
+[ 617s] levine2nd_near_vehicle_s1            success           reach=True  contact=100% car-obs=0 mpc=15.9ms t=30.2
+[ 626s] levine2nd_near_vehicle_s2            success           reach=True  contact=100% car-obs=0 mpc=15.0ms t=31.3
+[ 631s] levine2nd_near_vehicle_s3            success           reach=True  contact=100% car-obs=0 mpc=14.8ms t=26.6
+[ 639s] levine2nd_near_vehicle_s4            success           reach=True  contact=100% car-obs=0 mpc=13.8ms t=32.5
+[ 644s] levine2nd_near_ball_s0               success           reach=True  contact=100% car-obs=0 mpc=14.8ms t=27.2
+[ 650s] levine2nd_near_ball_s1               success           reach=True  contact= 99% car-obs=0 mpc=14.8ms t=30.8
+[ 658s] levine2nd_near_ball_s2               success           reach=True  contact=100% car-obs=0 mpc=13.7ms t=31.0
+[ 663s] levine2nd_near_ball_s3               success           reach=True  contact=100% car-obs=0 mpc=14.5ms t=27.4
+[ 676s] levine2nd_between_s1                 ball_lost         reach=False contact=  1% car-obs=0 mpc=15.2ms 
+[ 686s] levine2nd_between_s0                 ball_lost         reach=False contact=  0% car-obs=0 mpc=nanms 
+[ 690s] levine2nd_near_ball_s4               success           reach=True  contact= 95% car-obs=0 mpc=20.5ms t=48.7
+[ 702s] levine2nd_between_s2                 ball_lost         reach=False contact=  0% car-obs=0 mpc=nanms 
+[ 714s] levine2nd_between_s3                 ball_lost         reach=False contact=  0% car-obs=0 mpc=nanms 
+[ 715s] levine2nd_between_s4                 ball_lost         reach=False contact=  0% car-obs=0 mpc=nanms 
+[ 727s] levine2nd_narrow_s0                  success           reach=True  contact=100% car-obs=0 mpc=18.2ms t=26.7
+[ 743s] levine2nd_narrow_s2                  success           reach=True  contact=100% car-obs=0 mpc=19.0ms t=30.9
+[ 755s] levine2nd_narrow_s3                  success           reach=True  contact=100% car-obs=0 mpc=20.2ms t=28.4
+[ 769s] levine2nd_narrow_s1                  stalled           reach=False contact= 14% car-obs=0 mpc=14.1ms 
+[ 771s] levine2nd_narrow_s4                  success           reach=True  contact=100% car-obs=0 mpc=16.0ms t=33.5
+[ 783s] levine2nd_near_target_s1             success           reach=True  contact=100% car-obs=0 mpc=10.4ms t=30.7
+[ 795s] levine2nd_near_target_s0             success           reach=True  contact= 97% car-obs=0 mpc=22.6ms t=47.5
+[ 806s] levine2nd_near_target_s2             stalled           reach=False contact=100% car-obs=0 mpc=9.6ms 
+[ 822s] levine2nd_near_target_s4             ball_lost         reach=False contact= 38% car-obs=0 mpc=12.0ms 
+[ 823s] levine2nd_sudden_s0                  success           reach=True  contact=100% car-obs=0 mpc=13.0ms t=26.7
+[ 828s] levine2nd_near_target_s3             stalled           reach=False contact= 83% car-obs=0 mpc=12.1ms 
+[ 839s] levine2nd_sudden_s1                  success           reach=True  contact=100% car-obs=0 mpc=12.9ms t=30.0
+[ 845s] levine2nd_sudden_s3                  success           reach=True  contact=100% car-obs=0 mpc=13.8ms t=26.5
+[ 855s] levine2nd_sudden_s2                  success           reach=True  contact= 97% car-obs=0 mpc=19.6ms t=44.8
+[ 860s] levine2nd_sudden_s4                  success           reach=True  contact= 96% car-obs=0 mpc=13.3ms t=34.3
+[ 861s] levine2nd_approach_angle_s0          success           reach=True  contact= 90% car-obs=0 mpc=10.0ms t=35.1
+[ 870s] levine2nd_approach_angle_s1          success           reach=True  contact= 88% car-obs=0 mpc=12.4ms t=27.3
+[ 874s] levine2nd_approach_angle_s2          success           reach=True  contact= 88% car-obs=0 mpc=11.8ms t=27.7
+[ 875s] levine2nd_approach_angle_s3          success           reach=True  contact= 88% car-obs=0 mpc=11.9ms t=26.4
+[ 886s] levine2nd_approach_angle_s4          success           reach=True  contact= 87% car-obs=0 mpc=12.2ms t=28.7
+[ 895s] levine2nd_separation_s0              success           reach=True  contact= 69% car-obs=0 mpc=14.3ms t=29.2
+[ 896s] levine2nd_separation_s1              ball_lost         reach=False contact= 12% car-obs=0 mpc=13.8ms 
+[ 916s] levine2nd_separation_s3              ball_lost         reach=False contact=  9% car-obs=0 mpc=14.2ms 
+[ 923s] levine2nd_separation_s4              ball_lost         reach=False contact= 10% car-obs=0 mpc=15.1ms 
+[ 924s] levine2nd_separation_s2              stalled           reach=False contact= 14% car-obs=0 mpc=10.8ms 
+[ 937s] levine2nd_dynamic_s0                 success           reach=True  contact=100% car-obs=0 mpc=15.2ms t=26.6
+[ 946s] levine2nd_dynamic_s1                 success           reach=True  contact=100% car-obs=0 mpc=14.8ms t=30.0
+[ 948s] levine2nd_dynamic_s2                 success           reach=True  contact=100% car-obs=0 mpc=15.3ms t=31.2
+[ 956s] levine2nd_dynamic_s3                 success           reach=True  contact=100% car-obs=0 mpc=13.5ms t=26.7
+[ 970s] levine2nd_dynamic_s4                 success           reach=True  contact= 95% car-obs=0 mpc=14.6ms t=33.0
+[ 978s] levine2nd_blocked_s0                 stalled           reach=False contact= 13% car-obs=0 mpc=10.0ms 
+[1008s] levine2nd_blocked_s3                 stalled           reach=False contact= 20% car-obs=0 mpc=10.1ms 
+[1014s] levine2nd_blocked_s1                 blocked_stop      reach=False contact=100% car-obs=0 mpc=17.1ms 
+[1024s] levine2nd_blocked_s4                 success           reach=True  contact= 96% car-obs=0 mpc=10.3ms t=36.6
+[1044s] levine2nd_blocked_s2                 blocked_stop      reach=False contact= 14% car-obs=0 mpc=24.0ms 
+| group | n | succ | reach | contact | losses | car-obs | car-wall | ball-obs | t_target | progress | ball_err | mpc_ms | mpc_fail | failure modes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| approach_angle | 5 | 100% | 100% | 88% | 0.4 | 0 | 0 | 0 | 29.0 | 97% | 0.062 | 11.7 | 0 | success 5 |
+| between | 5 | 0% | 0% | 0% | 0.4 | 0 | 0 | 0 | — | 1% | 0.239 | 15.2 | 0 | ball_lost 5 |
+| blocked | 5 | 20% | 20% | 48% | 1.0 | 0 | 0 | 0 | 36.6 | 49% | 0.300 | 14.3 | 1 | stalled 2, blocked_stop 2, success 1 |
+| direct | 5 | 100% | 100% | 100% | 0.0 | 0 | 0 | 0 | 29.3 | 97% | 0.048 | 18.4 | 4 | success 5 |
+| dynamic | 5 | 100% | 100% | 99% | 0.2 | 0 | 0 | 0 | 29.5 | 97% | 0.043 | 14.7 | 3 | success 5 |
+| level0 | 10 | 100% | 100% | 100% | 0.0 | 0 | 0 | 0 | 29.5 | 97% | 0.032 | 9.3 | 0 | success 10 |
+| level1 | 10 | 100% | 100% | 100% | 0.0 | 0 | 0 | 0 | 29.4 | 97% | 0.040 | 12.1 | 0 | success 10 |
+| level2 | 10 | 100% | 100% | 100% | 0.1 | 0 | 0 | 0 | 29.5 | 98% | 0.045 | 15.2 | 9 | success 10 |
+| level3 | 10 | 100% | 100% | 99% | 0.2 | 0 | 0 | 0 | 30.2 | 98% | 0.030 | 18.5 | 16 | success 10 |
+| level4 | 10 | 90% | 90% | 98% | 0.5 | 0 | 0 | 0 | 29.9 | 90% | 0.203 | 19.2 | 3 | success 9, stalled 1 |
+| level5 | 10 | 20% | 40% | 67% | 3.2 | 16 | 0 | 1 | 41.4 | 70% | 0.383 | 22.0 | 27 | vehicle_collision 6, stalled 2, success 2 |
+| narrow | 5 | 80% | 80% | 83% | 0.2 | 0 | 0 | 0 | 29.9 | 84% | 0.199 | 17.5 | 11 | success 4, stalled 1 |
+| near_ball | 5 | 100% | 100% | 99% | 0.6 | 0 | 0 | 0 | 33.0 | 98% | 0.087 | 15.7 | 27 | success 5 |
+| near_target | 5 | 40% | 40% | 84% | 0.6 | 0 | 0 | 0 | 39.1 | 59% | 0.201 | 13.4 | 15 | success 2, stalled 2, ball_lost 1 |
+| near_vehicle | 5 | 100% | 100% | 100% | 0.0 | 0 | 0 | 0 | 29.5 | 98% | 0.052 | 15.1 | 0 | success 5 |
+| separation | 5 | 20% | 20% | 23% | 1.6 | 0 | 0 | 1 | 29.2 | 53% | 0.171 | 13.6 | 0 | ball_lost 3, success 1, stalled 1 |
+| sudden | 5 | 100% | 100% | 99% | 0.6 | 0 | 0 | 0 | 32.5 | 97% | 0.064 | 14.5 | 21 | success 5 |
+
+| all | n | succ | reach | contact | losses | car-obs | car-wall | ball-obs | t_target | progress | ball_err | mpc_ms | mpc_fail | failure modes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all | 115 | 77% | 79% | 85% | 0.6 | 16 | 0 | 2 | 30.7 | 84% | 0.123 | 15.5 | 137 | success 89, ball_lost 9, stalled 9, vehicle_collision 6, blocked_stop 2 |
+
+| feasible | n | succ | reach | contact | losses | car-obs | car-wall | ball-obs | t_target | progress | ball_err | mpc_ms | mpc_fail | failure modes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| feasible | 110 | 80% | 82% | 86% | 0.6 | 16 | 0 | 2 | 30.7 | 86% | 0.115 | 15.6 | 136 | success 88, ball_lost 9, stalled 7, vehicle_collision 6 |

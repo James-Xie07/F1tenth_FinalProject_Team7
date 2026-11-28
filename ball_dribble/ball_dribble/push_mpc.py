@@ -2,8 +2,22 @@
 
 The midpoint bicycle model, quadratic cost and actuator limits are adapted
 from main's frenet_mpc.py. Ball perception and recovery live in ball_control.
+
+Optional extensions (all off in the default MPCConfig, which builds exactly the
+original QP):
+  * obstacle clearance: the car footprint is covered by discs along its centre
+    line; each disc must stay `obs_margin` clear of the nearest obstacles at
+    every step.  The distance is linearised around the nominal trajectory
+    (a supporting half-plane of the obstacle), soft with an L1 + L2 slack so the
+    QP is always feasible; a non-zero slack is reported as a soft violation.
+  * ball hold: the scoop cannot pull the ball back, so the scoop point (x_b
+    ahead of the rear axle) may decelerate by at most what rolling resistance
+    gives the ball: accel - x_b * w^2 >= -hold_decel, with the yaw rate w taken
+    from the nominal trajectory, plus a soft limit |w| <= sqrt(hold_decel/x_b).
+  * terminal cost, acceleration-rate penalty, first-step timing.
 """
 import math
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,10 +40,30 @@ class MPCConfig:
     r_accel: float = 0.10
     r_steer: float = 0.60
     rd_steer: float = 5.0
+    # ---- extensions (defaults = original problem) ----
+    rd_accel: float = 0.0          # penalty on the change of acceleration between steps
+    q_terminal: float = 0.0        # extra weight (multiple of q_xy/q_yaw/q_speed) on the last predicted state
+    first_step: float = 0.0        # time until the first command acts [s]; 0 = dt (rate limit of the first steering step)
+    n_obs: int = 0                 # obstacles constrained per solve (0 = no obstacle constraints)
+    disc_x: tuple = ()             # footprint disc centres ahead of the rear axle [m]
+    disc_r: tuple = ()             # footprint disc radii [m] (same length as disc_x)
+    obs_margin: float = 0.03       # clearance between a disc and an obstacle [m]
+    w_slack: float = 400.0         # L1 weight of the clearance slack
+    w_slack2: float = 4000.0       # L2 weight of the clearance slack
+    ball_hold: bool = False        # contact (scoop deceleration) and yaw-rate limits
+    x_b: float = 0.5081            # ball centre ahead of the rear axle [m]
+    hold_decel: float = 0.2625     # deceleration budget of the scoop point [m/s^2]
+    w_yaw_slack: float = 200.0     # weight of the yaw-rate limit slack
+    solver: str = 'OSQP'           # 'OSQP' (original) or 'CLARABEL' (interior point: robust on the slack-weighted QP)
+    walls: bool = False            # footprint discs vs. the map walls (signed distance field), same form as obstacles
+    wall_margin: float = 0.03      # clearance between a disc and a wall [m]
 
 
-def push_reference(path, cfg, progress, yaw, speed_target):
-    """Sample the loaded ball path and convert it to a rear-axle reference."""
+def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_decel=None):
+    """Sample the loaded ball path and convert it to a rear-axle reference.
+
+    stop_s (optional): path position where the ball must stop; the speed reference then falls as
+    sqrt(2 * stop_decel * distance to go) along the horizon."""
     reference = np.empty((4, cfg.horizon + 1))
     for k in range(cfg.horizon + 1):
         ball_xy, ball_yaw, ball_curvature, speed = path.at(progress)
@@ -39,7 +73,10 @@ def push_reference(path, cfg, progress, yaw, speed_target):
         turn = path.x_b * rear_curvature
         rear_yaw = ball_yaw - math.atan(turn)
         reference[:2, k] = ball_xy - path.x_b * np.array([math.cos(rear_yaw), math.sin(rear_yaw)])
-        reference[2, k] = float(np.clip(min(speed, speed_target), 0.0, cfg.max_speed))
+        cap = min(speed, speed_target)
+        if stop_s is not None:
+            cap = min(cap, math.sqrt(2.0 * stop_decel * max(0.0, stop_s - progress)))
+        reference[2, k] = float(np.clip(cap, 0.0, cfg.max_speed))
         reference[3, k] = rear_yaw
         progress += cfg.dt * reference[2, k] * math.hypot(1.0, turn)
     reference[3] = np.unwrap(reference[3])
@@ -77,6 +114,67 @@ def linearize(state, control, dt, wheelbase):
     return A, B, C
 
 
+def obstacle_rows(nominal, obstacles, t0, cfg):
+    """Linearised clearance rows for the nominal trajectory (4, N+1).
+
+    For step k (1..N), disc j and obstacle o (the cfg.n_obs closest to the nominal footprint over the horizon):
+        g = sdf_o(c_kj) - r_j - obs_margin,  n = grad sdf_o(c_kj),  c_kj = p_k + d_j (cos yaw_k, sin yaw_k)
+        n . (p - p_bar) + d_j (n . (-sin, cos)) (yaw - yaw_bar) + g + slack_k >= 0
+    Moving obstacles are evaluated at the time of each step.  Returns Gx, Gy, Gpsi, H of shape (n_obs * n_disc, N)
+    (unused rows are 0 >= -1) and the smallest nominal clearance."""
+    n, N = cfg.n_obs * len(cfg.disc_x), nominal.shape[1] - 1
+    Gx, Gy, Gp, H = np.zeros((n, N)), np.zeros((n, N)), np.zeros((n, N)), -np.ones((n, N))
+    if not obstacles or n == 0:
+        return Gx, Gy, Gp, H, math.inf
+    dx = np.asarray(cfg.disc_x, float)
+    nd = len(dx)
+    dr = np.broadcast_to(np.asarray(cfg.disc_r, float), dx.shape)
+    ts = t0 + cfg.dt * np.arange(1, N + 1)
+    xs, ys, yaws = nominal[0, 1:], nominal[1, 1:], nominal[3, 1:]
+    cx = (xs[None, :] + dx[:, None] * np.cos(yaws)[None, :]).ravel()     # (n_disc * N,), disc-major
+    cy = (ys[None, :] + dx[:, None] * np.sin(yaws)[None, :]).ravel()
+    tt = np.tile(ts, nd)
+    evals = [o.sdf_grad_vec(cx, cy, tt) for o in obstacles]
+    dmin = [float(np.min(d.reshape(nd, N) - dr[:, None])) for d, _, _ in evals]
+    order = np.argsort(dmin)[:cfg.n_obs]
+    closest = min(dmin)
+    sin_y, cos_y = np.sin(yaws)[None, :], np.cos(yaws)[None, :]
+    for slot, oi in enumerate(order):
+        if dmin[oi] > 1.5:                                              # far away: leave the rows inactive
+            continue
+        d, gx, gy = (a.reshape(nd, N) for a in evals[oi])
+        gp = dx[:, None] * (-gx * sin_y + gy * cos_y)
+        g = d - dr[:, None] - cfg.obs_margin
+        rows = slice(slot * nd, (slot + 1) * nd)
+        Gx[rows], Gy[rows], Gp[rows] = gx, gy, gp
+        H[rows] = gx * xs[None, :] + gy * ys[None, :] + gp * yaws[None, :] - g
+    return Gx, Gy, Gp, H, closest
+
+
+def wall_rows(nominal, walls, cfg, h=0.03):
+    """Linearised wall-clearance rows (one per disc), like obstacle_rows but against the map's signed distance field.
+    Rows whose disc is more than 0.3 m clear of every wall stay inactive."""
+    dx = np.asarray(cfg.disc_x, float)
+    nd, N = len(dx), nominal.shape[1] - 1
+    dr = np.broadcast_to(np.asarray(cfg.disc_r, float), dx.shape)
+    Gx, Gy, Gp, H = np.zeros((nd, N)), np.zeros((nd, N)), np.zeros((nd, N)), -np.ones((nd, N))
+    xs, ys, yaws = nominal[0, 1:], nominal[1, 1:], nominal[3, 1:]
+    cx = (xs[None, :] + dx[:, None] * np.cos(yaws)[None, :]).ravel()
+    cy = (ys[None, :] + dx[:, None] * np.sin(yaws)[None, :]).ravel()
+    f = walls.sdist if hasattr(walls, 'sdist') else walls.dist
+    d = f(cx, cy).reshape(nd, N)
+    gx = ((f(cx + h, cy) - f(cx - h, cy)) / (2 * h)).reshape(nd, N)
+    gy = ((f(cx, cy + h) - f(cx, cy - h)) / (2 * h)).reshape(nd, N)
+    nrm = np.hypot(gx, gy)
+    active = (d - dr[:, None] < 0.3) & (nrm > 1e-6)
+    gx, gy = np.where(active, gx / np.maximum(nrm, 1e-9), 0.0), np.where(active, gy / np.maximum(nrm, 1e-9), 0.0)
+    gp = dx[:, None] * (-gx * np.sin(yaws)[None, :] + gy * np.cos(yaws)[None, :])
+    g = d - dr[:, None] - cfg.wall_margin
+    Gx, Gy, Gp = gx, gy, gp
+    H = np.where(active, gx * xs[None, :] + gy * ys[None, :] + gp * yaws[None, :] - g, -1.0)
+    return Gx, Gy, Gp, H, float(np.min(d - dr[:, None]))
+
+
 class TrackingMPC:
     def __init__(self, cfg):
         # The standalone Stanley baseline can run without solver dependencies.
@@ -100,14 +198,21 @@ class TrackingMPC:
         accel, steer = self.U[0], self.U[1]
         delta_steer = steer[1:] - steer[:-1]
         steer_step = cfg.max_steer_rate * cfg.dt
+        first_step = cfg.max_steer_rate * (cfg.first_step if cfg.first_step > 0 else cfg.dt)
+        self.amin = None
+        if cfg.ball_hold:
+            self.amin = cp.Parameter(n)                    # per-step deceleration limit (ball hold)
+            accel_lower = accel >= self.amin
+        else:
+            accel_lower = accel >= -cfg.max_brake
         constraints = [
             self.X[:, 0] == self.initial,
             self.X[2] >= 0.0,
             self.X[2] <= cfg.max_speed,
-            accel >= -cfg.max_brake,
+            accel_lower,
             accel <= cfg.max_accel,
             cp.abs(steer) <= cfg.max_steer,
-            cp.abs(steer[0] - self.last_steer) <= steer_step,
+            cp.abs(steer[0] - self.last_steer) <= first_step,
             cp.abs(delta_steer) <= steer_step,
         ]
         constraints.extend(
@@ -125,14 +230,49 @@ class TrackingMPC:
             + cfg.r_steer * cp.sum_squares(steer)
             + cfg.rd_steer * cp.sum_squares(delta_steer)
         )
+        if cfg.rd_accel > 0:
+            cost = cost + cfg.rd_accel * cp.sum_squares(accel[1:] - accel[:-1])
+        if cfg.q_terminal > 0:
+            cost = cost + cfg.q_terminal * (cfg.q_xy * cp.sum_squares(error[:2, n]) + cfg.q_yaw * cp.square(error[3, n])
+                                            + cfg.q_speed * cp.square(error[2, n]))
+        self.n_obs_rows = cfg.n_obs * len(cfg.disc_x)
+        self.n_rows = self.n_obs_rows + (len(cfg.disc_x) if cfg.walls else 0)
+        self.slack = None
+        if self.n_rows > 0:
+            self.Gx, self.Gy, self.Gp, self.H = (cp.Parameter((self.n_rows, n)) for _ in range(4))
+            # one slack per step for the obstacle rows and one for the wall rows (a wall that has to be grazed must not
+            # relax the obstacle constraints of that step); keeps the QP small
+            n_groups = 1 + (1 if (cfg.walls and self.n_obs_rows > 0) else 0)
+            self.slack = cp.Variable((n_groups, n), nonneg=True)
+            assign = np.zeros((self.n_rows, n_groups))
+            assign[:self.n_obs_rows, 0] = 1.0
+            assign[self.n_obs_rows:, n_groups - 1] = 1.0
+            ones = np.ones((self.n_rows, 1))
+            constraints.append(cp.multiply(self.Gx, ones @ self.X[0:1, 1:]) + cp.multiply(self.Gy, ones @ self.X[1:2, 1:])
+                               + cp.multiply(self.Gp, ones @ self.X[3:4, 1:]) + assign @ self.slack >= self.H)
+            cost = cost + cfg.w_slack * cp.sum(self.slack) + cfg.w_slack2 * cp.sum_squares(self.slack)
+        self.yaw_slack = None
+        if cfg.ball_hold:
+            # yaw rate w_k = v_k tan(steer_k) / L, linearised: Wv v + Wd steer + W0, soft |w| <= w_max
+            self.Wv, self.Wd, self.W0 = cp.Parameter(n), cp.Parameter(n), cp.Parameter(n)
+            self.yaw_slack = cp.Variable(n, nonneg=True)
+            w = cp.multiply(self.Wv, self.X[2, :n]) + cp.multiply(self.Wd, steer) + self.W0
+            w_max = math.sqrt(cfg.hold_decel / max(cfg.x_b, 1e-6))
+            constraints += [w <= w_max + self.yaw_slack, w >= -w_max - self.yaw_slack]
+            cost = cost + cfg.w_yaw_slack * cp.sum(self.yaw_slack)
         self.problem = cp.Problem(cp.Minimize(cost), constraints)
         self.last_plan = None
+        self.last_stats = {}
+        self.predicted = None
         # Compile the QP while the node starts, before its first PUSH tick.
         self.solve(np.zeros(4), np.zeros((4, n + 1)), 0.0, 0.0)
         self.reset()
 
-    def solve(self, state, reference, steer_previous, ball_lateral):
+    def solve(self, state, reference, steer_previous, ball_lateral, obstacles=None, t=0.0, out_time=None, walls=None):
+        """obstacles: list of obstacles.Obstacle (world frame, times relative to t) for the clearance rows (if enabled).
+        out_time: time after which the returned speed command applies (default dt)."""
         cfg, cp = self.cfg, self.cp
+        t_start = time.perf_counter()
         nominal = np.asarray(state, dtype=float).copy()
         if not np.isfinite(nominal).all() or not np.isfinite(reference).all() or not math.isfinite(ball_lateral):
             raise ValueError('nonfinite PUSH MPC input')
@@ -149,21 +289,56 @@ class TrackingMPC:
             controls = np.vstack((np.zeros(cfg.horizon), np.full(cfg.horizon, self.last_steer.value)))
         else:
             controls = np.column_stack((self.last_plan[:, 1:], self.last_plan[:, -1]))
+        traj = np.empty((4, cfg.horizon + 1))
+        traj[:, 0] = nominal
         for k, control in enumerate(controls.T):
             lin_state = nominal.copy()
             lin_state[2] = max(0.12, lin_state[2])
             self.A[k].value, self.B[k].value, self.C[k].value = linearize(lin_state, control, cfg.dt, cfg.wheelbase)
             nominal = bicycle_step(nominal, control, cfg.dt, cfg.wheelbase)
+            traj[:, k + 1] = nominal
+        if cfg.ball_hold:
+            v_nom = np.maximum(traj[2, :-1], 0.0)
+            tan_d = np.tan(controls[1])
+            w_nom = v_nom * tan_d / cfg.wheelbase
+            self.amin.value = np.maximum(-cfg.max_brake, np.minimum(0.0, -cfg.hold_decel + cfg.x_b * w_nom ** 2))
+            self.Wv.value = tan_d / cfg.wheelbase
+            self.Wd.value = v_nom / (cfg.wheelbase * np.cos(controls[1]) ** 2)
+            self.W0.value = w_nom - self.Wv.value * v_nom - self.Wd.value * controls[1]
+        closest = math.inf
+        wall_closest = math.inf
+        if self.n_rows > 0:
+            Gx, Gy, Gp, H, closest = obstacle_rows(traj, list(obstacles or ()), t, cfg)
+            if cfg.walls:
+                if walls is not None:
+                    W = wall_rows(traj, walls, cfg)
+                    wall_closest = W[4]
+                else:
+                    nd = len(cfg.disc_x)
+                    W = (np.zeros((nd, cfg.horizon)),) * 3 + (-np.ones((nd, cfg.horizon)),)
+                Gx, Gy, Gp, H = (np.vstack([a, b]) for a, b in zip((Gx, Gy, Gp, H), W[:4]))
+            self.Gx.value, self.Gy.value, self.Gp.value, self.H.value = Gx, Gy, Gp, H
 
         # Match main's simulator setting. The numeric Jacobian can change the
         # sparsity of the QP, so rebuild OSQP's workspace every cycle.
-        self.problem.solve(solver=cp.OSQP, warm_start=False, eps_abs=1e-3, eps_rel=1e-3, max_iter=2500)
-        if self.problem.status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or self.U.value is None:
-            raise RuntimeError(f'PUSH MPC solve failed: {self.problem.status}')
+        t_qp = time.perf_counter()
+        if cfg.solver == 'OSQP':
+            self.problem.solve(solver=cp.OSQP, warm_start=False, eps_abs=1e-3, eps_rel=1e-3, max_iter=2500)
+        else:
+            self.problem.solve(solver=cfg.solver)
+        t_end = time.perf_counter()
+        status = self.problem.status
+        slack = float(np.max(self.slack.value)) if (self.slack is not None and self.slack.value is not None) else 0.0
+        self.last_stats = dict(status=status, qp_ms=1e3 * (t_end - t_qp), total_ms=1e3 * (t_end - t_start), slack_max=slack,
+                               closest_nominal=closest, wall_closest_nominal=wall_closest)
+        if status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or self.U.value is None:
+            raise RuntimeError(f'PUSH MPC solve failed: {status}')
         if not np.isfinite(self.U.value).all():
             raise RuntimeError('nonfinite PUSH MPC solution')
         self.last_plan = self.U.value.copy()
-        velocity = float(np.clip(self.initial.value[2] + cfg.dt * self.last_plan[0, 0], 0.0, cfg.max_speed))
+        self.predicted = self.X.value.copy()
+        dt_out = cfg.dt if out_time is None else out_time
+        velocity = float(np.clip(self.initial.value[2] + dt_out * self.last_plan[0, 0], 0.0, cfg.max_speed))
         steering = float(np.clip(self.last_plan[1, 0], -cfg.max_steer, cfg.max_steer))
         return velocity, steering
 

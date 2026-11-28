@@ -9,9 +9,16 @@ All control logic lives in ball_control.py (ROS-free, tested in the simulator in
                                          origin = rear axle).  Produced by ball_detector_node.py; the header stamp must be
                                          the camera image time (the tracker corrects for the camera delay with it).
               /map                       occupancy grid -> wall distance field (used to plan the approach to a ball that rolled away)
+              <obstacle_topic>           visualization_msgs/MarkerArray, obstacles in the map frame (only if the parameter is
+                                         set; CYLINDER = circle, CUBE = box; see ros_obstacles.py).  Used with obstacle_mode.
   publishes   /drive                     ackermann_msgs/AckermannDriveStamped
-              ~/mode                     std_msgs/String   PUSH / APPROACH / CHASE / SEARCH
+              ~/mode                     std_msgs/String   PUSH / APPROACH / CHASE / SEARCH (/ BLOCKED with obstacle_mode)
               ~/ball                     visualization_msgs/Marker   estimated ball (green = held, yellow = rolling, red = lost)
+              ~/plan                     visualization_msgs/Marker   the active (obstacle-avoiding) ball path, with obstacle_mode
+
+Obstacle-aware dribbling is off by default (obstacle_mode: false = the original controller).  With obstacle_mode: true the
+obstacles come from obstacle_file (static, known in advance: a scenario JSON or a YAML/JSON list) and/or obstacle_topic;
+target_x / target_y (map frame) make the car stop the ball on a target.
 
 Every field of Config in ball_control.py is also a ROS parameter of the same name:
   python3 ball_push_node.py --ros-args -p waypoint_file:=/path/ball_path.csv -p ball_roll_decel:=0.35 -p max_speed:=2.0
@@ -35,6 +42,7 @@ from std_msgs.msg import String
 from visualization_msgs.msg import Marker
 
 from ball_dribble.ball_control import BallPusher, Config   # noqa: E402
+from ball_dribble.ros_obstacles import ObstacleTracker, load_obstacles   # noqa: E402
 from ball_dribble.mapwalls import MapWalls                 # noqa: E402
 from ball_dribble.physics import wrap                      # noqa: E402
 
@@ -62,7 +70,8 @@ class BallPushNode(Node):
                             odom_topic='/pf/pose/odom', speed_topic='/odom', drive_topic='/drive',
                             ball_topic='/ball/position', map_topic='/map', ball_frame='rear_axle',
                             lidar_offset_x=0.27, lidar_offset_y=0.0, lidar_yaw=0.0,
-                            control_period=0.05, odom_timeout=0.5, vesc_timeout=0.3, enable=True)
+                            control_period=0.05, odom_timeout=0.5, vesc_timeout=0.3, enable=True,
+                            obstacle_file='', obstacle_topic='', obstacle_timeout=1.0)
         for name, value in {**defaults, **ros_defaults}.items():
             self.declare_parameter(name, value)
         p = {name: self.get_parameter(name).value for name in {**defaults, **ros_defaults}}
@@ -85,6 +94,12 @@ class BallPushNode(Node):
         self.drive_pub = self.create_publisher(AckermannDriveStamped, p['drive_topic'], 1)
         self.mode_pub = self.create_publisher(String, '~/mode', 1)
         self.marker_pub = self.create_publisher(Marker, '~/ball', 1)
+        # ---- obstacles (obstacle_mode only) ----
+        self.static_obstacles = load_obstacles(str(find_data_file(p['obstacle_file']))) if p['obstacle_file'] else []
+        self.obstacle_tracker = ObstacleTracker(timeout=float(p['obstacle_timeout']))
+        self.plan_pub, self.plan_sent = None, None
+        if self.cfg.obstacle_mode:
+            self.plan_pub = self.create_publisher(Marker, '~/plan', 1)
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=20, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.sensor_group = MutuallyExclusiveCallbackGroup()
         self.control_group = MutuallyExclusiveCallbackGroup()
@@ -95,11 +110,15 @@ class BallPushNode(Node):
         map_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(OccupancyGrid, p['map_topic'], self.map_callback, map_qos, callback_group=self.sensor_group)
+        if p['obstacle_topic']:
+            from visualization_msgs.msg import MarkerArray
+            self.create_subscription(MarkerArray, p['obstacle_topic'], self.obstacle_callback, qos, callback_group=self.sensor_group)
         self.create_timer(float(p['control_period']), self.control_callback, callback_group=self.control_group)
         self.get_logger().info(
             f'ball_push_node ready: path {self.pusher.path.length:.2f} m from {filename}, scoop={self.cfg.scoop_kind}, '
             f'ball_roll_decel={self.cfg.ball_roll_decel:.2f} m/s^2 (MEASURE IT), max_speed={self.cfg.max_speed:.1f} m/s, '
-            f'push={self.cfg.push_controller}, enable={self.enabled}')
+            f'push={self.cfg.push_controller}, enable={self.enabled}, obstacle_mode={self.cfg.obstacle_mode} '
+            f'({len(self.static_obstacles)} obstacles from file)')
 
     # ------------------------------------------------------------------ time helpers
     def now(self):
@@ -112,10 +131,16 @@ class BallPushNode(Node):
     # ------------------------------------------------------------------ sensors
     def map_callback(self, msg):
         try:
-            self.pusher.walls = MapWalls(msg)
+            with self.lock:
+                self.pusher.walls = MapWalls(msg)
+                self.pusher.planner = None                          # obstacle planner: rebuild with the walls
             self.get_logger().info('map received: approach planning with wall clearance is on')
         except Exception as exc:                                    # keep driving without the planner
             self.get_logger().warning(f'could not build the wall field: {exc}')
+
+    def obstacle_callback(self, msg):
+        with self.lock:
+            self.obstacle_tracker.update(msg.markers, self.now())
 
     def odom_callback(self, msg):
         frame = str(msg.header.frame_id).lstrip('/')
@@ -197,6 +222,9 @@ class BallPushNode(Node):
             return
         try:
             with self.lock:
+                if self.cfg.obstacle_mode:
+                    now = self.now()
+                    self.pusher.set_obstacles(self.static_obstacles + self.obstacle_tracker.obstacles(now), now)
                 v_cmd, steer = self.pusher.update(self.now(), pose, speed, yaw_rate, t_pose=min(stamp, self.now()))
         except Exception as exc:                                    # never leave the last command running
             self.stop()
@@ -206,6 +234,25 @@ class BallPushNode(Node):
         info = self.pusher.info
         self.mode_pub.publish(String(data=info['mode']))
         self.publish_marker(info)
+        if self.plan_pub is not None and self.pusher.path is not self.plan_sent:
+            self.publish_plan()
+
+    def publish_plan(self):
+        """The active ball path around the car (2 m behind to 8 m ahead), as a LINE_STRIP."""
+        from geometry_msgs.msg import Point
+        path = self.pusher.path
+        self.plan_sent = path
+        m = Marker()
+        m.header.frame_id = self.p['global_frame']
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.ns, m.id, m.type, m.action = 'plan', 0, Marker.LINE_STRIP, Marker.ADD
+        m.pose.orientation.w = 1.0
+        m.scale.x = 0.03
+        m.color.r, m.color.g, m.color.b, m.color.a = 0.1, 0.8, 0.2, 1.0
+        b = self.pusher.info.get('ball')
+        s0 = path.project(b)[0] if b is not None else 0.0
+        m.points = [Point(x=float(q[0]), y=float(q[1]), z=0.02) for q in (path.at(s0 + d)[0] for d in np.arange(-2.0, 8.0, 0.1))]
+        self.plan_pub.publish(m)
 
     def publish_marker(self, info):
         m = Marker()

@@ -14,6 +14,8 @@ class MapWalls:
         occupied = (data >= occupied_threshold) | ((data < 0) if unknown_is_wall else False)
         self.field = ndimage.distance_transform_edt(~occupied) * self.res
         self.field = ndimage.gaussian_filter(self.field, 0.7)
+        self._occupied = occupied
+        self._sfield = None
         o = msg.info.origin
         q = o.orientation
         self.ox, self.oy = o.position.x, o.position.y
@@ -26,6 +28,19 @@ class MapWalls:
         col = (c * dx + s * dy) / self.res - 0.5
         row = (-s * dx + c * dy) / self.res - 0.5          # OccupancyGrid row 0 is the lowest y (no image flip)
         out = ndimage.map_coordinates(self.field, [row.ravel(), col.ravel()], order=1, mode='nearest')
+        return out.reshape(x.shape)
+
+    def sdist(self, x, y):
+        """Signed distance [m], negative inside walls (see track.signed_field)."""
+        if self._sfield is None:
+            from .track import signed_field
+            self._sfield = signed_field(~self._occupied, self.res)
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        c, s = math.cos(self.oyaw), math.sin(self.oyaw)
+        dx, dy = x - self.ox, y - self.oy
+        col = (c * dx + s * dy) / self.res - 0.5
+        row = (-s * dx + c * dy) / self.res - 0.5
+        out = ndimage.map_coordinates(self._sfield, [row.ravel(), col.ravel()], order=1, mode='nearest')
         return out.reshape(x.shape)
 
     def grad(self, x, y, h=0.02):

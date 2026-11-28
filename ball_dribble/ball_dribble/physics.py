@@ -175,8 +175,12 @@ def footprint_points(scoop, step=0.04):
 
 
 def wall_clearance(track, pose, foot):
-    """Smallest distance between the car outline and a wall (negative = inside a wall)."""
-    w = track.dist(*car_to_world(pose, foot).T)
+    """Smallest distance between the car outline and a wall (negative = inside a wall).
+
+    Uses the signed field when the wall object has one: the plain distance field is 0 inside walls, so with dist() alone
+    the documented "negative = inside a wall" could never happen and wall hits went uncounted."""
+    pts = car_to_world(pose, foot).T
+    w = track.sdist(*pts) if hasattr(track, 'sdist') else track.dist(*pts)
     return float(w.min())
 
 

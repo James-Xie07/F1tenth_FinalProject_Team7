@@ -22,8 +22,9 @@ from dataclasses import dataclass, fields
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .obstacles import World, footprint_discs
 from .physics import (BODY_FRONT, BallParams, ball_step, car_to_world, car_velocity_field, make_scoop, rider_x, world_to_car, wrap)
-from .push_mpc import MPCConfig, TrackingMPC, push_reference
+from .push_mpc import MPCConfig, TrackingMPC, bicycle_step, push_reference
 
 
 @dataclass
@@ -72,12 +73,42 @@ class Config:
     accel_sigma: float = 0.5
     gate: float = 25.0
     lost_time: float = 1.2             # not seen for this long and not in contact -> lost [s]
+    # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
+    obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
+                                       # obstacle-aware approach staging, safety filter, stop at the target / before a block
+    avoid_margin: float = 0.05         # planner: clearance beyond the car's half width (0.17 m) [m]
+    avoid_window: float = 7.0          # planner look-ahead along the path [m]
+    avoid_period: float = 0.25         # replanning period [s]
+    avoid_kappa: float = 0.75          # planner: ball-path curvature cap [1/m] (steering limit is ~0.87 at wheelbase 0.46)
+    avoid_prox: float = 40.0           # planner: weight of passing closer than margin + 0.10 m to an obstacle
+    avoid_wall_margin: float = 0.04    # planner: clearance between the car footprint and the walls [m]
+    avoid_tight_scale: float = 0.4     # planner: margin scale tried before declaring a passage blocked
+    tight_speed: float = 0.3           # speed cap while the plan only fits with the reduced margins [m/s]
+    avoid_dp_order: int = 1            # planner DP: 1 = lateral slope only, 2 = curvature-aware (coarse stations)
+    mpc_dt: float = 0.0                # MPC step [s]; 0 = the control period (original)
+    mpc_horizon_s: float = 0.0         # MPC horizon [s]; 0 = 1.0 s (original)
+    mpc_n_obs: int = 3                 # obstacles in the MPC clearance constraints
+    mpc_obs_margin: float = 0.03       # MPC: clearance between footprint discs and obstacles [m]
+    mpc_walls: bool = True             # MPC: footprint clearance to the map walls too (with obstacle_mode)
+    mpc_wall_margin: float = 0.03      # MPC: clearance between footprint discs and walls [m]
+    mpc_ball_hold: bool = True         # MPC: scoop-deceleration (contact) and yaw-rate limits (with obstacle_mode)
+    mpc_q_terminal: float = 0.0        # MPC: terminal weight (multiple of the stage weights)
+    mpc_rd_accel: float = 0.0          # MPC: acceleration-change penalty
+    mpc_solver: str = 'OSQP'           # MPC QP solver with obstacle_mode: 'OSQP' or 'CLARABEL'
+    search_unseen_speed: float = 0.0   # (obstacle_mode) SEARCH speed while the ball has never been seen; 0 = wait (original)
+    safety_margin: float = 0.0         # safety filter: predicted footprint clearance that triggers a steer / stop [m]
+    safety_time: float = 0.8           # safety filter look-ahead [s]
+    target_x: float = math.nan         # target point (map frame); NaN = no target (endless loop, original behaviour)
+    target_y: float = math.nan
+    target_radius: float = 0.35        # the ball is "at the target" inside this radius [m]
 
     def __post_init__(self):
         if self.push_controller not in ('mpc', 'stanley'):
             raise ValueError("push_controller must be 'mpc' or 'stanley'")
         if not (0.2 <= self.hold_margin <= 1.0) or self.max_speed <= 0 or self.ball_roll_decel <= 0:
             raise ValueError('hold_margin must be in 0.2..1, speeds and ball_roll_decel must be positive')
+        if self.avoid_margin < 0 or self.mpc_obs_margin < 0 or self.mpc_dt < 0 or self.mpc_horizon_s < 0:
+            raise ValueError('margins and MPC timing must not be negative')
 
 
 def advance_pose(pose, v, steer, dt, wheelbase, steps=4):
@@ -168,8 +199,9 @@ def poly_stanley(point, yaw, v, poly, k, k_soft):
 # Path
 # =============================================================================================
 class PathRef:
-    def __init__(self, cfg):
-        d = np.genfromtxt(cfg.path_file, delimiter=',', skip_header=1)
+    def __init__(self, cfg, data=None):
+        """data: optional (N, >=4) array x, y, yaw, curvature used instead of cfg.path_file (a replanned path)."""
+        d = np.genfromtxt(cfg.path_file, delimiter=',', skip_header=1) if data is None else np.asarray(data, float)
         self.xy = d[:, :2]
         n = len(self.xy)
         nxt = np.roll(self.xy, -1, 0)
@@ -209,27 +241,31 @@ class PathRef:
         if cfg.lat_accel_limit > 0:
             v = np.minimum(v, np.sqrt(cfg.lat_accel_limit / np.maximum(kr, 1e-6)))
         v = np.maximum(v, cfg.v_min)
+        # plain-float lists: the same IEEE operations as on the numpy arrays, ~5x faster (the path is re-profiled on every
+        # obstacle replan)
+        v, seg, kr, x_b, up = v.tolist(), self.seg.tolist(), kr.tolist(), float(self.x_b), cfg.speed_up
         for _ in range(3):
             for i in range(n - 1, -2, -1):
                 j, i = (i + 1) % n, i % n
-                ds = self.seg[i]
-                v[i] = min(v[i], math.sqrt((v[j] ** 2 + 2 * ds * mu) / (1 + 2 * ds * kr[i] ** 2 * self.x_b)))
+                ds = seg[i]
+                v[i] = min(v[i], math.sqrt((v[j] ** 2 + 2 * ds * mu) / (1 + 2 * ds * kr[i] ** 2 * x_b)))
             for i in range(0, n + 1):
                 j, i = (i - 1) % n, i % n
-                v[i] = min(v[i], math.sqrt(v[j] ** 2 + 2 * cfg.speed_up * self.seg[j]))
-        return v
+                v[i] = min(v[i], math.sqrt(v[j] ** 2 + 2 * up * seg[j]))
+        return np.array(v)
 
     def _free_profile(self, cfg):
         """Car-only speed (no ball in the scoop): used to drive to a ball that has rolled away."""
         kr = np.abs(self.rear_curvature(self.kappa))
         v = np.clip(np.sqrt(cfg.chase_lat_accel / np.maximum(kr, 1e-6)), cfg.v_min, cfg.chase_speed)
         n = len(v)
+        v, seg, brake = v.tolist(), self.seg.tolist(), cfg.chase_brake
         for _ in range(3):
             for i in range(n - 1, -2, -1):
-                v[i % n] = min(v[i % n], math.sqrt(v[(i + 1) % n] ** 2 + 2 * cfg.chase_brake * self.seg[i % n]))
+                v[i % n] = min(v[i % n], math.sqrt(v[(i + 1) % n] ** 2 + 2 * brake * seg[i % n]))
             for i in range(0, n + 1):
-                v[i % n] = min(v[i % n], math.sqrt(v[(i - 1) % n] ** 2 + 2 * 1.0 * self.seg[(i - 1) % n]))
-        return v
+                v[i % n] = min(v[i % n], math.sqrt(v[(i - 1) % n] ** 2 + 2 * 1.0 * seg[(i - 1) % n]))
+        return np.array(v)
 
     def free_speed(self, s):
         return float(np.interp(s % self.length, self.s, self.v_free, period=self.length))
@@ -423,17 +459,48 @@ class BallPusher:
         self.apex = float(self.scoop[:, 0].min())
         self.rider = rider_x(self.scoop, self.cfg.ball_radius)                   # where a pushed ball's centre sits
         self.push_mpc = None
+        self.discs = footprint_discs(self.scoop)
+        self.control_period = control_period
         if self.cfg.push_controller == 'mpc':
             if not math.isfinite(control_period) or control_period <= 0:
                 raise ValueError('control_period must be positive and finite')
             defaults = MPCConfig()
-            self.push_mpc = TrackingMPC(MPCConfig(
-                dt=control_period,
-                horizon=max(2, round(defaults.dt * defaults.horizon / control_period)),
-                wheelbase=self.cfg.wheelbase,
-                max_speed=min(self.cfg.max_speed, defaults.max_speed),
-                max_steer=min(self.cfg.max_steer, defaults.max_steer),
-            ))
+            if not self.cfg.obstacle_mode:
+                mcfg = MPCConfig(
+                    dt=control_period,
+                    horizon=max(2, round(defaults.dt * defaults.horizon / control_period)),
+                    wheelbase=self.cfg.wheelbase,
+                    max_speed=min(self.cfg.max_speed, defaults.max_speed),
+                    max_steer=min(self.cfg.max_steer, defaults.max_steer),
+                )
+            else:
+                dt_m = self.cfg.mpc_dt if self.cfg.mpc_dt > 0 else control_period
+                hor = self.cfg.mpc_horizon_s if self.cfg.mpc_horizon_s > 0 else defaults.dt * defaults.horizon
+                mcfg = MPCConfig(
+                    dt=dt_m, horizon=max(2, round(hor / dt_m)), wheelbase=self.cfg.wheelbase,
+                    max_speed=min(self.cfg.max_speed, defaults.max_speed), max_steer=min(self.cfg.max_steer, defaults.max_steer),
+                    first_step=control_period, n_obs=max(0, int(self.cfg.mpc_n_obs)),
+                    disc_x=tuple(float(v) for v in self.discs[0]), disc_r=tuple(float(v) for v in self.discs[1]),
+                    obs_margin=self.cfg.mpc_obs_margin, ball_hold=bool(self.cfg.mpc_ball_hold), x_b=self.rider,
+                    hold_decel=self.cfg.hold_margin * self.cfg.ball_roll_decel, q_terminal=self.cfg.mpc_q_terminal,
+                    rd_accel=self.cfg.mpc_rd_accel, solver=self.cfg.mpc_solver, walls=bool(self.cfg.mpc_walls),
+                    wall_margin=self.cfg.mpc_wall_margin,
+                )
+            self.push_mpc = TrackingMPC(mcfg)
+        # ---- obstacle-aware state (used only with cfg.obstacle_mode) ----
+        self.base_path = self.path
+        self.obstacles = []
+        self.obs_world = None
+        self.planner = None
+        self.plan = None
+        self.plan_t = -1e9
+        self.plan_key = None
+        self.blocked_s = None              # base-path position the ball must stop before, or None
+        self.target = None                 # (xy, radius)
+        self.target_s = None               # target position on the base path
+        if math.isfinite(self.cfg.target_x) and math.isfinite(self.cfg.target_y):
+            self.set_target((self.cfg.target_x, self.cfg.target_y), self.cfg.target_radius)
+        self.safety_events = 0
         self.v_cmd = 0.0
         self.steer_cmd = 0.0
         self.mode = 'SEARCH'
@@ -444,6 +511,162 @@ class BallPusher:
 
     def observe(self, t_meas, z_car):
         self.tracker.update(t_meas, z_car)
+
+    # ---- obstacles and target (obstacle_mode) ----
+    def set_obstacles(self, obstacles, t=0.0):
+        """Obstacles the car knows about (list of obstacles.Obstacle, map frame; a moving one is extrapolated from its state
+        at time t with constant velocity).  Ignored unless cfg.obstacle_mode."""
+        self.obstacles = list(obstacles) if self.cfg.obstacle_mode else []
+        self.obs_world = World(self.walls, self.obstacles, t) if (self.obstacles and self.walls is not None) else None
+
+    def set_target(self, xy, radius=None):
+        """Target point for the ball (map frame).  With obstacle_mode the car slows so the ball stops on it."""
+        self.target = (np.asarray(xy, float), float(self.cfg.target_radius if radius is None else radius))
+        self.target_s = self.base_path.project(self.target[0])[0]
+
+    def _discs_world(self, pose):
+        xs, rs = self.discs
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        return np.column_stack([pose[0] + c * xs, pose[1] + s * xs]), rs
+
+    def _footprint_clearance(self, poses, t, dt=0.0, walls=False):
+        """Smallest (disc distance - disc radius) to any known obstacle (and the map walls if walls=True) over a list of
+        poses (pose k at time t + k dt)."""
+        best = math.inf
+        wf = None
+        if walls and self.walls is not None:
+            wf = self.walls.sdist if hasattr(self.walls, 'sdist') else self.walls.dist
+        for k, p in enumerate(poses):
+            cw, rs = self._discs_world(p)
+            for o in self.obstacles:
+                best = min(best, float(np.min(o.sdf(cw[:, 0], cw[:, 1], t + k * dt) - rs)))
+            if wf is not None:
+                best = min(best, float(np.min(wf(cw[:, 0], cw[:, 1]) - rs)))
+        return best
+
+    def _ensure_planner(self):
+        if self.planner is None:
+            from .avoid_planner import AvoidPlanner
+            self.planner = AvoidPlanner(self.base_path, self.walls, x_b=self.rider, scoop_front=float(self.scoop[:, 0].max()),
+                                        car_half=max(0.155, float(np.abs(self.scoop[:, 1]).max())), margin=self.cfg.avoid_margin,
+                                        window=self.cfg.avoid_window, kappa_max=self.cfg.avoid_kappa, w_prox=self.cfg.avoid_prox,
+                                        discs=self.discs, wall_margin=self.cfg.avoid_wall_margin,
+                                        tight_scale=self.cfg.avoid_tight_scale, dp_order=int(self.cfg.avoid_dp_order))
+        return self.planner
+
+    def _replan(self, t, pc, v, anchor_xy):
+        """Replan the ball path around the known obstacles from anchor_xy (the ball, or the scoop when the ball is far)."""
+        cfg = self.cfg
+        relevant = []
+        if self.obstacles:
+            s_a = self.base_path.project(anchor_xy)[0]
+            for o in self.obstacles:
+                c = o.center(t)
+                s_o = self.base_path.project(c)[0]
+                d = (s_o - s_a) % self.base_path.length
+                if d < cfg.avoid_window + 1.0 or d > self.base_path.length - 1.5 or o.dynamic:
+                    relevant.append(o)
+        key = (len(relevant), tuple(round(float(o.center(t)[0]), 2) for o in relevant if not o.dynamic))
+        due = (t - self.plan_t) >= cfg.avoid_period or key != self.plan_key
+        if not due:
+            return
+        self.plan_t, self.plan_key = t, key
+        if not relevant:
+            self.path, self.plan, self.blocked_s = self.base_path, None, None
+            return
+        pl = self._ensure_planner()
+        s_a, e_a = pl.base.to_frenet(anchor_xy)
+        s_a, e_a = float(s_a[0]), float(e_a[0])
+        hdg = wrap(pc[2] - float(pl.base.at(s_a)[1]))
+        plan = pl.plan(s_a, e_a, hdg, relevant, t, v=max(v, 0.3), s_target=self.target_s)
+        self.plan = plan
+        self.blocked_s = plan['blocked_s']
+        self.path = PathRef(cfg, data=pl.build_path(plan))
+        self.path.x_b = self.base_path.x_b
+
+    def _dist_ahead(self, s_from, s_to):
+        """Forward distance along the base path from s_from to s_to (negative if s_to is just behind)."""
+        L = self.base_path.length
+        d = (s_to - s_from) % L
+        return d - L if d > L / 2 else d
+
+    def _mpc_prediction_clear(self, t):
+        """PUSH with the MPC: the plan being executed is the MPC prediction.  Its smallest footprint clearance (exact
+        obstacle distances, signed wall distance) over the first safety_time seconds, or None if there is no prediction."""
+        mpc = self.push_mpc
+        if mpc is None or mpc.predicted is None:
+            return None
+        X = mpc.predicted
+        k = min(X.shape[1], 1 + int(round(self.cfg.safety_time / mpc.cfg.dt)))
+        poses = [(X[0, i], X[1, i], X[3, i]) for i in range(k)]
+        return self._footprint_clearance(poses, t + self.cfg.lead, mpc.cfg.dt, walls=True)
+
+    def _safety_filter(self, pc, v, v_cmd, steer_cmd, t, mode=None, mpc_ok=False):
+        """Keep the car clear of obstacles and walls.
+
+        PUSH driven by a successful MPC solve: trust the MPC's own predicted trajectory unless it penetrates something
+        within safety_time (soft constraints can give way); then brake, at the ball's pace if there is still room.
+        Other modes (Stanley): if driving on at (v_cmd, steer_cmd) for safety_time would bring a footprint disc within
+        safety_margin of an obstacle or wall, take the nearest steering angle that does not, or stop."""
+        cfg = self.cfg
+        if not self.obstacles and self.walls is None:
+            return v_cmd, steer_cmd, False
+        if mode == 'PUSH' and mpc_ok:
+            c = self._mpc_prediction_clear(t)
+            if c is None or c >= cfg.safety_margin + 0.01:
+                return v_cmd, steer_cmd, False
+            here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
+            if here > 0.05:                                       # still room: brake at the ball's pace, keep the MPC steering
+                return min(v_cmd, max(0.0, v - self.path.budget() * self.control_period)), steer_cmd, True
+            return 0.0, steer_cmd, True
+        v_eval = max(v, v_cmd)
+        if v_eval < 0.05:
+            # creeping: check the next 0.15 m of the commanded arc (the soft MPC constraints can leak a few mm/s of
+            # motion into an obstacle when nothing feasible is left)
+            if v_cmd <= 1e-4:
+                return v_cmd, steer_cmd, False
+            state, poses = np.array([pc[0], pc[1], 0.15, pc[2]]), []
+            for _ in range(3):
+                state = bicycle_step(state, (0.0, steer_cmd), 0.333, cfg.wheelbase)
+                poses.append((state[0], state[1], state[3]))
+            ahead = self._footprint_clearance(poses, t + cfg.lead, walls=True)
+            here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
+            if ahead < cfg.safety_margin + 0.01 and ahead < here:
+                return 0.0, steer_cmd, True
+            return v_cmd, steer_cmd, False
+        n = max(2, int(round(cfg.safety_time / 0.1)))
+
+        def clearance(steer):
+            state, poses = np.array([pc[0], pc[1], v_eval, pc[2]]), [pc]
+            for _ in range(n):
+                state = bicycle_step(state, (0.0, steer), 0.1, cfg.wheelbase)
+                poses.append((state[0], state[1], state[3]))
+            return self._footprint_clearance(poses, t + cfg.lead, 0.1, walls=True)
+
+        here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
+        c0 = clearance(steer_cmd)
+        if c0 >= cfg.safety_margin or c0 >= here + 0.005:          # clear, or already moving away from the obstacle
+            return v_cmd, steer_cmd, False
+        best = (c0, steer_cmd)
+        for d in (0.06, -0.06, 0.12, -0.12, 0.2, -0.2, 0.3, -0.3, 0.42, -0.42):
+            s = float(np.clip(steer_cmd + d, -cfg.max_steer, cfg.max_steer))
+            c = clearance(s)
+            if c >= cfg.safety_margin:
+                return v_cmd, s, True
+            if c > best[0]:
+                best = (c, s)
+        # no steering keeps the margin: slow down.  If braking at the ball's pace still stops the car before the predicted
+        # contact, do that (the ball stays in the scoop); otherwise stop now (losing the ball beats hitting something).
+        state, travelled, t_hit = np.array([pc[0], pc[1], v_eval, pc[2]]), 0.0, None
+        for k in range(1, n + 1):
+            state = bicycle_step(state, (0.0, best[1]), 0.1, cfg.wheelbase)
+            if self._footprint_clearance([(state[0], state[1], state[3])], t + cfg.lead + 0.1 * k, walls=True) < cfg.safety_margin:
+                t_hit = 0.1 * k
+                break
+        budget = self.path.budget()
+        if t_hit is not None and v_eval * v_eval / (2.0 * budget) + v_eval * cfg.cmd_delay < v_eval * t_hit:
+            return max(0.0, v - budget * self.control_period), best[1], True
+        return 0.0, best[1], True
 
     # ---- helpers ----
     def _stanley(self, point, yaw, v, s_proj=None):
@@ -461,14 +684,15 @@ class BallPusher:
         Returns (points, staging point, u) or None."""
         cfg = self.cfg
         best = None
+        walls = self.obs_world if self.obs_world is not None else self.walls   # obstacle_mode: obstacles count as walls
         h0 = np.array([math.cos(yaw), math.sin(yaw)])
         psi0 = math.atan2(u0[1], u0[0])
         for dpsi in (0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6):
             psi = psi0 + dpsi
             u = np.array([math.cos(psi), math.sin(psi)])
-            if self.walls is not None:                                      # the ball needs room to roll along u
+            if walls is not None:                                           # the ball needs room to roll along u
                 ahead = B[None, :] + np.outer([0.15, 0.4, 0.8], u)
-                if float(np.min(self.walls.dist(ahead[:, 0], ahead[:, 1]))) < cfg.ball_radius + 0.04:
+                if float(np.min(walls.dist(ahead[:, 0], ahead[:, 1]))) < cfg.ball_radius + 0.04:
                     continue
             prefer = 0.0 if self._psi_prev is None else 0.6 * abs(wrap(psi - self._psi_prev))
             for g in (cfg.stage_dist, cfg.stage_dist + 0.3, cfg.stage_dist + 0.7):
@@ -476,14 +700,20 @@ class BallPusher:
                 dist = float(np.hypot(*(G - F)))
                 if dist < 0.05:
                     continue
-                if self.walls is not None and float(self.walls.dist(G[0], G[1])) < cfg.stage_clear:
+                if walls is not None and float(walls.dist(G[0], G[1])) < cfg.stage_clear:
                     continue
                 for k0, k1 in ((0.8, 0.8), (1.3, 0.8), (0.5, 0.6), (1.6, 1.2)):
-                    P, kap, _ = hermite(F, h0 * dist * k0, G, u * dist * k1)
+                    P, kap, d1 = hermite(F, h0 * dist * k0, G, u * dist * k1)
                     if np.abs(kap).max() > cfg.stage_kappa:
                         continue
-                    if self.walls is not None and float(np.min(self.walls.dist(P[:, 0], P[:, 1]))) < cfg.stage_clear:
+                    if walls is not None and float(np.min(walls.dist(P[:, 0], P[:, 1]))) < cfg.stage_clear:
                         continue
+                    if self.obstacles:                                      # the whole car, not just the scoop apex
+                        hd = np.arctan2(d1[:, 1], d1[:, 0])
+                        poses = [(P[i, 0] - self.apex * math.cos(hd[i]), P[i, 1] - self.apex * math.sin(hd[i]), hd[i])
+                                 for i in range(0, len(P), 3)]
+                        if self._footprint_clearance(poses, self.obs_world.t if self.obs_world else 0.0) < cfg.mpc_obs_margin:
+                            continue
                     L = float(np.sum(np.hypot(*np.diff(P, axis=0).T)))
                     cost = L + 2.0 * float(np.abs(kap).max()) + 0.5 * g + 1.5 * abs(dpsi) + prefer
                     if best is None or cost < best[0]:
@@ -523,8 +753,17 @@ class BallPusher:
         steer_rate = cfg.steer_rate_limit
         v_target, down = 0.0, cfg.approach_decel
         mode = 'SEARCH' if lost else ('PUSH' if held else 'APPROACH')
-        if self.push_mpc is not None and self.mode == 'PUSH' and mode != 'PUSH':
+        if self.push_mpc is not None and self.mode in ('PUSH', 'BLOCKED') and mode != 'PUSH':
             self.push_mpc.reset()
+        obstacle_mode = cfg.obstacle_mode
+        blocked_stop = False
+        mpc_failed = False
+        v_des = None
+        if obstacle_mode:
+            if self.obs_world is not None:
+                self.obs_world.set_time(t)
+            anchor = tr.p if (tr.has and float(np.hypot(*(tr.p - F))) < 1.5) else F
+            self._replan(t, pc, v, anchor)
 
         if mode == 'PUSH':
             progress = self.path.project(rider)
@@ -534,22 +773,53 @@ class BallPusher:
             down = max(0.03, self.path.budget() - (max(v, 0.0) * kr) ** 2 * self.path.x_b)    # what the ball can follow right now
             v_target = min(vref, ahead) / (1.0 + 2.5 * max(0.0, abs(e) - 0.05))     # ball off the path: go gently until it is back
             up = cfg.speed_up
+            stop_s = None
+            if obstacle_mode:
+                # stop the ball on the target, or before a passage the car cannot get through, braking only as hard as the
+                # ball can follow
+                s_bb = self.base_path.project(rider)[0]
+                stop_d = math.inf
+                if self.blocked_s is not None:
+                    stop_d = self._dist_ahead(s_bb, self.blocked_s) - 0.05
+                    blocked_stop = stop_d < 0.4
+                if self.target_s is not None:
+                    d_t = self._dist_ahead(s_bb, self.target_s)
+                    if d_t > -0.5:
+                        stop_d = min(stop_d, d_t)
+                if math.isfinite(stop_d):
+                    v_target = min(v_target, math.sqrt(2.0 * self.path.budget() * max(0.0, stop_d)))
+                    stop_s = s + max(0.0, stop_d)
+                if self.plan is not None and self.plan.get('tight'):
+                    v_target = min(v_target, cfg.tight_speed)                  # little room: go slowly
             if self.push_mpc is None:
                 steer, _ = self._stanley(rider, pc[2], v, s_proj=progress)
             else:
                 mpc = self.push_mpc
                 try:
-                    ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target)
-                    v_target, steer = mpc.solve(
-                        [pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
-                    )
+                    if obstacle_mode:
+                        v_des = v_target
+                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target, stop_s=stop_s, stop_decel=self.path.budget())
+                        v_target, steer = mpc.solve([pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
+                                                    obstacles=self.obstacles, t=t + cfg.lead, out_time=self.control_period,
+                                                    walls=self.walls)
+                    else:
+                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target)
+                        v_target, steer = mpc.solve(
+                            [pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
+                        )
                 except Exception:
-                    # The ROS node publishes zero on a control error. Keep its
-                    # next actuator prediction consistent with that command.
                     mpc.reset()
-                    self.v_cmd = self.steer_cmd = 0.0
-                    self.act.add(t, 0.0, 0.0)
-                    raise
+                    if not obstacle_mode:
+                        # The ROS node publishes zero on a control error. Keep its
+                        # next actuator prediction consistent with that command.
+                        self.v_cmd = self.steer_cmd = 0.0
+                        self.act.add(t, 0.0, 0.0)
+                        raise
+                    # obstacle_mode: a failed solve falls back to Stanley for this tick and slows down at the ball's
+                    # pace (stopping dead would roll the ball out of the scoop); the failure is still counted upstream
+                    steer, _ = self._stanley(rider, pc[2], v, s_proj=progress)
+                    v_target = min(v_target, max(0.0, v - self.path.budget() * self.control_period))
+                    mpc_failed = True
                 up = min(up, mpc.cfg.max_accel)
                 down = min(down, mpc.cfg.max_brake)
                 steer_rate = min(steer_rate, mpc.cfg.max_steer_rate)
@@ -615,17 +885,35 @@ class BallPusher:
         else:  # SEARCH
             steer, (s, e, psi, kap, vref) = self._stanley(F, pc[2], v)
             v_target = cfg.search_speed if tr.has else 0.0
+            if obstacle_mode and not tr.has:                                  # never seen (e.g. hidden behind an obstacle):
+                v_target = cfg.search_unseen_speed                             # creep along the obstacle-free path to find it
             up = 0.8
 
         self._slew(max(v_target, 0.0), dt, up, down)
         if mode == 'PUSH' and self.push_mpc is not None:
             self.v_cmd = min(self.v_cmd, self.push_mpc.cfg.max_speed)
         steer = float(np.clip(steer, -cfg.max_steer, cfg.max_steer))
+        fired = False
+        if obstacle_mode:
+            v_safe, steer_safe, fired = self._safety_filter(pc, predicted_speed, self.v_cmd, steer, t, mode=mode,
+                                                            mpc_ok=self.push_mpc is not None and not mpc_failed)
+            if fired:
+                self.safety_events += 1
+                steer = steer_safe
+                steer_rate = cfg.steer_rate_limit                          # an evasive steer may use the full servo rate
+                self.v_cmd = min(self.v_cmd, v_safe)
         step = steer_rate * dt
         self.steer_cmd = float(np.clip(steer, self.steer_cmd - step, self.steer_cmd + step))
         self.act.add(t, self.v_cmd, self.steer_cmd)
+        if mode == 'PUSH' and blocked_stop:
+            mode = 'BLOCKED'
         self.mode = mode
         self.info = dict(mode=mode, contact=in_contact, ball=tr.p.copy(), ball_std=tr.pos_std(), age=t - tr.last_seen)
+        if obstacle_mode:
+            self.info.update(safety=fired, blocked=self.blocked_s is not None, n_obstacles=len(self.obstacles),
+                             replanned=self.plan is not None)
+            if v_des is not None:
+                self.info['v_des'] = v_des
         return self.v_cmd, self.steer_cmd
 
 

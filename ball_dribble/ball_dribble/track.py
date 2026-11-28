@@ -45,6 +45,14 @@ def build(raceline_csv='raceline.csv', out='track_cache.npz', picture=PICTURE):
     return out
 
 
+def signed_field(free, pix):
+    """Signed distance (pixel centres) to the boundary between free and occupied pixels: +d in free space, -d in walls.
+    A free pixel next to a wall is half a pixel from the boundary, so 0.5 px is taken off both transforms."""
+    out = ndimage.distance_transform_edt(free) - 0.5
+    inside = ndimage.distance_transform_edt(~free) - 0.5
+    return np.where(free, out, -inside) * pix
+
+
 class Track:
     """Wall-distance field. `dist(x, y)` is the distance to the nearest wall in metres (0 inside walls).
 
@@ -62,6 +70,7 @@ class Track:
         self.H, self.W = self.free.shape
         self.field = ndimage.distance_transform_edt(self.free) * self.pix
         self.field = ndimage.gaussian_filter(self.field, 0.7)   # remove 1-px staircase so gradients are smooth
+        self._sfield = None                                     # signed field for collision checks, built on first use
 
     @classmethod
     def from_map_yaml(cls, yaml_file, keep_largest=True):
@@ -92,6 +101,16 @@ class Track:
         x, y = np.asarray(x, float), np.asarray(y, float)
         row, col = self._rc(x, y)
         out = ndimage.map_coordinates(self.field, [row.ravel(), col.ravel()], order=1, mode='nearest')
+        return out.reshape(x.shape)
+
+    def sdist(self, x, y):
+        """Signed distance to the wall boundary [m]: positive in free space, NEGATIVE inside walls (dist() is 0 there, so it
+        cannot detect a body inside a wall).  Zero on the pixel edges between free and occupied cells."""
+        if self._sfield is None:
+            self._sfield = signed_field(self.free, self.pix)
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        row, col = self._rc(x, y)
+        out = ndimage.map_coordinates(self._sfield, [row.ravel(), col.ravel()], order=1, mode='nearest')
         return out.reshape(x.shape)
 
     def grad(self, x, y, h=0.02):

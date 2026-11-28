@@ -1,0 +1,147 @@
+# Parameter tuning guide — obstacle-aware ball dribbling
+
+Which physical, dynamic and optimisation parameters decide whether the car keeps the ball, where each one lives, what its
+value is, how to measure or tune it, and how much it matters.
+
+**Source column:**
+* **M?** — the repo's comments say it was measured on the physical car. I have not verified these measurements myself.
+* **S** — assumed by a simulator (standalone `physics.py` or `f1tenth_gym`). Not a real-world value.
+* **T** — a controller tuning choice.
+* **P** — a placeholder or guess (marked so in the repo).
+* **—** — missing: no such parameter exists in the code.
+* **N** — new in this work (see §G and `FINAL_ENGINEERING_REPORT.md`).
+
+Paths are relative to `ball_dribble/`. "Sim car" = `physics.CarParams`, "gym" = `f1tenth_gym` `F1TENTH_VEHICLE_PARAMETERS`.
+
+## A. Vehicle parameters
+
+| Parameter | Current value | File / location | Units | Source | How to measure | How to tune | Priority |
+|---|---|---|---|---|---|---|---|
+| Wheelbase (controller) | 0.46 (real-car default), 0.3302 (ROS sim YAMLs) | `ball_control.Config.wheelbase`; `config/sim*.yaml` | m | M? ("effective wheelbase, steering response measured") | Drive constant steer δ at low speed, measure circle radius R; L_eff = R·tan δ. Fit over several δ. | Not tuned; must match the plant. Mismatch biases every MPC prediction and the curvature limit. | **High** |
+| Wheelbase (sim car / gym) | 0.46 / 0.3302 (lf 0.15875 + lr 0.17145) | `physics.CarParams.wheelbase`; gym | m | S | — | Match the controller value for nominal runs; perturb for robustness tests. | Medium |
+| Body length / width | 0.58 × 0.31 (`BODY_FRONT 0.4551`, `BODY_REAR −0.1249`, `HALF_WIDTH 0.155`) | `physics.py:18`; gym `length/width` | m | S (gym f1tenth defaults) | Tape measure incl. bumpers, LiDAR, wheels | Footprint for collision checks: measure, do not tune. | **High** for obstacles |
+| Scoop geometry | channel: apex 0.4751, mouth 0.20 deep, ±0.17 wide; `ball.yaml`: apex 0.507 | `physics.make_scoop`; `Config.scoop_apex_x` | m | M? (`ball.yaml` comment) / S (channel shape) | Tape: rear axle → back wall of the scoop; scoop outline | Measure. It sets `x_b` (ball centre ahead of rear axle), which enters every contact constraint. | **High** |
+| Mass | 3.74 | gym only | kg | S | Scale | Not used by the kinematic controller. Matters only in the gym's tyre model. | Low |
+| Centre of mass | CoG 0.17145 ahead of the rear axle (`lr`), height `h` 0.074 | gym only | m | S | Corner-weight scales | Not used by the controller. | Low |
+| Yaw inertia | 0.04712 | gym only | kg·m² | S | Bifilar pendulum | Not used by the controller. | Low |
+| Max steering angle | 0.4189 | `Config.max_steer`, `MPCConfig.max_steer`, gym `s_max` | rad | S (gym default; never confirmed on the car) | Measure wheel angle at full servo command | Use the real value minus a margin. | Medium |
+| Max steering rate | sim servo 4.0; controller slew 5.0; MPC 2.0; gym 3.2 | `CarParams.steer_rate`; `Config.steer_rate_limit`; `MPCConfig.max_steer_rate` | rad/s | S / T | Step steer command, log servo feedback or video, fit rate | MPC value ≤ physical. Lower = smoother ball, slower dodge. | Medium |
+| Steering servo lag | 0.08 | `Config.steer_tau`, `CarParams.steer_tau` | s | P ("identify on the car") | Step steer, fit first-order τ | Must match plant. | Medium |
+| Max acceleration | sim car 4.0; MPC 0.45; push slew `speed_up` 1.0 | `CarParams.max_accel`; `MPCConfig.max_accel`; `Config.speed_up` | m/s² | S / T | Log VESC speed after a step command | Pushing needs little: ball accelerates with the car. | Low |
+| Max braking | sim car 2.0; MPC 0.55; real car "median ~0.9" | `CarParams.max_brake` comment; `MPCConfig.max_brake` | m/s² | M? (comment) / T | Log speed after stop command at several speeds | Physical limit for emergency stops. With the ball held, braking is limited far below this (§C). | **High** for safety |
+| Max velocity | `Config.max_speed` 2.5 default, 0.5 in launch YAMLs; MPC cap 0.50 | `Config.max_speed`; `MPCConfig.max_speed` | m/s | T | — | Start low (0.4–0.5) near obstacles; corner speed is set by the ball-hold limit anyway. | **High** |
+| Speed-loop lag | 0.25 | `Config.speed_tau`, `CarParams.speed_tau` | s | P ("identify on the car") | Step speed command, fit τ | Must match plant. | Medium |
+| Command latency | 0.10 | `Config.cmd_delay`, `CarParams.cmd_latency` | s | P ("identify on the car") | Timestamp `/drive` vs. first IMU/odom response | Must match plant; `lead` (0.18 s) ≈ cmd_delay + servo lag. | **High** |
+| Tyre friction | 1.0489 | gym `mu` | — | S | Skid-pad / max lateral accel test | Not used by the controller; speeds here (≤ 1 m/s) are far from the tyre limit. | Low |
+| Cornering stiffness | C_Sf 4.718, C_Sr 5.4562 | gym | 1/rad | S | Steady-state steer tests | Not used by the kinematic MPC. Irrelevant at dribbling speeds. | Low |
+
+## B. Ball parameters
+
+| Parameter | Current value | File / location | Units | Source | How to measure | How to tune | Priority |
+|---|---|---|---|---|---|---|---|
+| Radius | 0.033 (controller, sim), 0.0335 (detector) | `Config.ball_radius`, `BallParams.radius`, detector `ball_radius` | m | M? (tennis ball) | Calipers | Measure. | Medium |
+| Mass | — **missing** | — | kg | — | Scale (~0.058 kg for a tennis ball) | Not needed by the model: the car is ~65× heavier, contact is kinematic. | Low |
+| Moment of inertia | — **missing** | — | kg·m² | — | Hollow-sphere formula 2/3 m r² | Absorbed into `roll_decel`; no spin state. | Low |
+| Rolling deceleration | controller 0.35 (default), **0.30 in real-car YAMLs (PLACEHOLDER)**; sim truth 0.35 | `Config.ball_roll_decel`, `BallParams.roll_decel`, `ball_sim_node ball_roll_decel` | m/s² | P | `scripts/calibrate_ball.py` on recorded free rolls; use ≈ 0.8 × median | Measure; then set the controller value slightly below truth for margin (`experiments.py floor` group). | **Highest** |
+| Restitution vs scoop / walls | 0.35 / 0.45 above 0.25 m/s | `BallParams.e_scoop`, `e_wall`, `e_speed` | — | S | Drop/roll the ball into the scoop and a wall at known speed, video | Matters for re-acquisition and knocks. | Low |
+| Stop speed | 0.015 | `BallParams.stop_speed` | m/s | S | — | Numerical. | Low |
+| Ball–floor / ball–scoop friction | — **missing** (no tangential friction; contacts are frictionless) | — | — | — | Incline test | Would matter for spin-off at the funnel; ignored. | Low |
+| Ball velocity / acceleration | estimated online by `BallTracker` (process noise `accel_sigma` 0.5) | `ball_control.Config` | m/s, m/s² | T | — | `accel_sigma`, `meas_sigma 0.015`, `gate 25` trade lag against noise. | Medium |
+| Ball–vehicle contact geometry | ball centre `x_b` = 0.5081 m ahead of rear axle (channel default), 0.540 (`ball.yaml`), 0.584 (`vnarrow`) | `physics.rider_x` | m | M? / S | Measure seated ball position from rear axle | Every contact constraint and reference conversion scales with `x_b`. | **High** |
+
+## C. Dribbling parameters
+
+| Parameter | Current value | File / location | Units | Source | How to measure | How to tune | Priority |
+|---|---|---|---|---|---|---|---|
+| Desired ball-to-car distance | implicit: `x_b` (ball against the back wall) | `physics.rider_x` | m | geometry | — | Not a set-point; geometry. | — |
+| Desired contact point | back wall of the channel, `y = 0` | `make_scoop('channel')`; MPC lateral term clips ±0.06 | m | T | — | `q_ball_lateral` 28 pulls the car under the ball's lateral offset. | Medium |
+| Contact tolerance | "touching" = within 4 mm of the scoop; "held" = touched within 0.25 s or predicted inside `[apex−0.04, apex+0.25] × ±0.20` | `ball_step`; `BallTracker.contact`; `BallPusher.update` | m, s | T | — | Box size decides when PUSH hands over to APPROACH. | Medium |
+| Max permissible separation | implicit: leaving the box above → APPROACH | `BallPusher.update` | m | T | — | — | Medium |
+| Ball-hold deceleration budget | `hold_margin` 0.75 × `roll_decel` = 0.2625 | `Config.hold_margin`; `PathRef.budget` | m/s² | T | — | Lower = safer contact, slower corners/stops. | **High** |
+| Ball-hold yaw-rate limit | √(budget / x_b) = 0.72 at defaults | derived, `PathRef._profile` | rad/s | derived | — | Follows from the two above. | **High** |
+| Desired ball velocity | `PathRef.v_ref` (profile) ∧ `max_speed` ∧ MPC 0.5 | `PathRef._profile` | m/s | T | — | Note: `v_min 0.6 > max_speed 0.5` pins the profile at 0.6 (audit issue 1). | **High** |
+| Ball tracking error | penalised only via `q_ball_lateral`; speed cut `1/(1+2.5·max(0,|e|−0.05))` in PUSH | `push_mpc`, `ball_control.py:535` | m | T | — | — | Medium |
+| Contact-loss threshold (metric) | > 0.3 s without touch, after t > 2 s | `sim.run` | s | T | — | Metric definition only. | Low |
+| Lost-ball threshold (controller) | not seen for `lost_time` 1.2 s and not held → SEARCH | `Config.lost_time` | s | T | — | — | Medium |
+| Recovery | APPROACH (staged Hermite curve + line-Stanley, touch speed +0.15 m/s over ball), CHASE (path-Stanley ≤ 1.6 m/s), SEARCH (0.8 m/s) | `BallPusher.update`, `_plan_stage` | — | T | — | `stage_dist 0.6`, `touch_speed 0.15`, `final_range 1.6`, `stage_clear 0.05`. | Medium |
+
+## D. MPC parameters (`push_mpc.MPCConfig`, built in `BallPusher.__init__`)
+
+| Parameter | Current value | Units | Source | How to tune | Priority |
+|---|---|---|---|---|---|
+| Time step | `control_period` = 0.05 (class default 0.10 is overridden) | s | T | Coarser dt buys horizon length at the same QP size. | **High** |
+| Prediction horizon | 20 steps = 1.0 s (`round(0.1·10/dt)`) | steps | T | Needs ≥ 2 s to see an obstacle early enough with a held ball (§audit issue 4). | **High** |
+| Control horizon | = prediction horizon (no blocking) | steps | T | Move blocking would shrink the QP. | Low |
+| State weights | `q_xy 14`, `q_yaw 10`, `q_speed 6`, `q_ball_lateral 28` | — | T | — | Medium |
+| Control effort weights | `r_accel 0.10`, `r_steer 0.60` | — | T | — | Low |
+| Steering-rate penalty | `rd_steer 5.0`; hard `|Δδ| ≤ 2.0·dt` | — | T | Smoothness vs. dodge agility. | Medium |
+| Acceleration penalty / jerk | `r_accel` only; **no Δa penalty** (missing) | — | — | — | Low |
+| Terminal cost | **missing** | — | — | — | Medium |
+| Terminal constraints | **missing** | — | — | — | Low |
+| Speed / accel bounds | `0 ≤ v ≤ 0.5`, `−0.55 ≤ a ≤ 0.45` | m/s, m/s² | T | Brake bound disagrees with ball budget (audit issue 2). | **High** |
+| Solver | OSQP via CVXPY | — | T | — | — |
+| Solver tolerance | `eps_abs = eps_rel = 1e-3` | — | T | — | Low |
+| Max iterations | 2500 | — | T | — | Low |
+| Warm start | `warm_start=False` (workspace rebuilt every tick); linearisation warm-starts from the previous plan shifted | — | T | — | Low |
+| Replanning frequency | 20 Hz (every control tick) | Hz | T | — | Low |
+| Linearisation speed floor | 0.12 | m/s | T | Keeps steering controllable at standstill. | Low |
+
+## E. Obstacle avoidance parameters
+
+Before this work **every parameter in this category was missing**: no obstacle representation, footprint model beyond a
+sampled wall-collision outline, safety margin, prediction, or collision cost existed. §G lists the parameters introduced.
+
+| Parameter | Before | After (see §G) |
+|---|---|---|
+| Obstacle clearance / safety margin | — missing | `avoid_margin`, `mpc_obs_margin` |
+| Vehicle footprint | only `footprint_points` vs walls (4 cm outline sampling) | disc cover of body + scoop, exact polygon check in the sim |
+| Obstacle inflation radius | — missing | footprint disc radius + margin |
+| Obstacle prediction horizon | — missing | MPC horizon, constant-velocity prediction |
+| Dynamic obstacle velocity | — missing | scenario field `vx, vy` |
+| Collision / distance penalty | — missing | `mpc_w_slack`, planner proximity cost |
+| Feasibility constraints | — missing | soft constraint + slack, infeasibility counters |
+
+## F. Simulation parameters
+
+| Parameter | Current value | File / location | Units | Source | Notes | Priority |
+|---|---|---|---|---|---|---|
+| Physics time step | 0.002 (standalone); gym 0.01 RK4; `ball_sim_node` per odom, ≤ `max_odom_gap` 0.025 | `sim.run(dt)`; `gym_bridge.py:389` | s | S | Ball contact needs small steps: at 0.5 m/s the ball moves 1 mm per 2 ms step | Medium |
+| Controller period | 0.05 | `sim.run(control_period)`, node `control_period` | s | T | — | Medium |
+| Sensor (camera) rate | 30 | `CameraParams.rate` | Hz | S | D435 colour stream | Low |
+| Camera latency | 0.07 | `CameraParams.latency` | s | S | Measure image stamp vs. arrival on the car | Medium |
+| Camera blind zone / FOV / range | 0.28 m, ±43.5°, 4 m | `CameraParams` | m, rad | S | D435 spec-ish | Medium |
+| Detection probability | 0.97 | `CameraParams.p_detect` | — | S | Measure on the real detector per distance/lighting | Medium |
+| Detection noise | bearing 0.008 rad, range 0.004 + 0.004 r² | `CameraParams` | rad, m | S | Static ball at known distances | Medium |
+| Localisation noise | 0.01 m, 0.005 rad per pose; speed 0.02 m/s | `sim.run(pose_noise)` | m, rad | S | Compare PF pose to a static ground truth | Medium |
+| Pose latency | 0.03 | `sim.run(pose_latency)` | s | S | PF timestamp vs. scan time | Low |
+| Actuation delay | 0.10 | `CarParams.cmd_latency` | s | S | See A | High |
+| Ball physics accuracy | constant-decel disc, restitution threshold, no spin/friction | `physics.ball_step` | — | S | Validate free roll against `calibrate_ball.py` data | Medium |
+| Collision geometry | car: body rectangle + scoop polyline sampled at 4 cm vs. smoothed EDT; ball: disc vs. EDT | `footprint_points`, `wall_clearance` | m | S | EDT is Gaussian-smoothed (σ 0.7 px ≈ 3.5 cm), so walls read slightly soft | Medium |
+| Map resolution | 0.05 | map YAMLs | m/px | S | — | Low |
+
+## G. Parameters introduced by this work
+
+Filled in after implementation — see the end of this document (§H) and `FINAL_ENGINEERING_REPORT.md`.
+
+## Top 10 parameters to measure or tune first
+
+Ordered by how much a wrong value hurts **obstacle-aware dribbling** on the real car.
+
+1. **Ball rolling deceleration** (`ball_roll_decel`, now a placeholder 0.30). It sets the whole contact budget: braking with
+   the ball, corner speed, the yaw-rate limit during a dodge, and how far a released ball rolls toward an obstacle.
+   Measure with `scripts/calibrate_ball.py`.
+2. **Ball position in the scoop `x_b`** (`scoop_apex_x` + `rider_x`). Enters the w²·x_b contact term, the ball clearance
+   constraint and the reference conversion.
+3. **Command latency and lags** (`cmd_delay`, `steer_tau`, `speed_tau`, `lead`). Wrong values make the predicted pose — and
+   therefore every obstacle clearance prediction — wrong by `v · error`.
+4. **Effective wheelbase / steering calibration.** Sets the curvature a given steering command produces: the MPC's notion of
+   how sharply it can dodge.
+5. **Obstacle safety margin** (new). Directly trades collisions against blocked passages in a 1.5 m corridor.
+6. **Vehicle + scoop footprint** (length, width, scoop outline). The car body is wider than the ball path; a centre-point
+   check is not enough.
+7. **MPC horizon length (seconds) and time step.** Preview distance for avoidance with a curvature-limited, ball-carrying car.
+8. **`hold_margin`.** Fraction of the rolling budget the controller may use; protects against an over-estimated
+   `roll_decel`.
+9. **Maximum PUSH speed.** Speed squared drives both the contact limit and stopping distance before an obstacle.
+10. **Camera mount pitch** (`cam_pitch_deg`, marked GUESS). A degree of error shifts every ball position measurement by
+    centimetres at 1 m, enough to misjudge ball–obstacle clearance.

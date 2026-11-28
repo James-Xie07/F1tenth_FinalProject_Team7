@@ -16,6 +16,12 @@ Parameters: ball_roll_decel (truth, make it different from the controller's valu
 max_odom_gap (the ball is stepped on every odom message by the gap since the previous one, but at most this long [s]),
 odom_offset_x (how far ahead of the rear axle the gym odom point is; gym_ros reports roughly the centre of mass, ~0.17 m),
 start_ahead (spawn the ball this far ahead of the rear axle on the first odom), camera_* values.
+
+Obstacles (optional): obstacle_file = a scenario JSON (scenarios.py) or a list of obstacles.  The ball bounces off them,
+they block the camera's line of sight, they move on the sim clock (time since the first odom, as in the scenario), and
+they are published as visualization_msgs/MarkerArray ~/obstacles (what ball_push_node's obstacle_topic can listen to).
+~/car_collision (std_msgs/Bool) is true while the car outline overlaps an obstacle.  ball_x / ball_y (map frame) put the
+ball there at the start instead of in the scoop.
 """
 import math
 from collections import deque
@@ -29,8 +35,10 @@ from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPo
 from visualization_msgs.msg import Marker
 
 from ball_dribble.mapwalls import MapWalls
+from ball_dribble.obstacles import ObstacleSet, World, ball_obstacle_contact, car_outline, exact_clearance
 from ball_dribble.physics import (BallParams, Camera, CameraParams, ball_step, car_to_world, car_velocity_field,
                                   make_scoop, rider_x, wrap)
+from ball_dribble.ros_obstacles import fill_marker, load_obstacles
 
 
 class BallSimNode(Node):
@@ -39,7 +47,8 @@ class BallSimNode(Node):
         params = dict(odom_topic='/ego_racecar/odom', map_topic='/map', ball_topic='/ball/position', global_frame='map',
                       odom_offset_x=0.17, scoop_kind='channel', ball_roll_decel=0.35, ball_radius=0.033,
                       start_ahead=0.0, physics_rate=200.0, camera_rate=30.0, camera_x=0.15, camera_min_range=0.28,
-                      camera_latency=0.07, camera_p_detect=0.97, max_odom_gap=0.025, seed=0)
+                      camera_latency=0.07, camera_p_detect=0.97, max_odom_gap=0.025, seed=0,
+                      obstacle_file='', ball_x=float('nan'), ball_y=float('nan'))
         for k, v in params.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in params}
@@ -56,9 +65,19 @@ class BallSimNode(Node):
         self.touch = False
         self.pending = deque()    # (release_time, capture_time, (x, y))
         self.last_step = None
+        self.obstacles = ObstacleSet(load_obstacles(str(self.p['obstacle_file'])) if self.p['obstacle_file'] else [])
+        self.outline = car_outline(self.scoop)
+        self.t_first = None                                     # odom stamp of the first message: obstacle clock zero
         self.pub = self.create_publisher(PointStamped, self.p['ball_topic'], 1)
         self.truth_pub = self.create_publisher(PointStamped, '~/truth', 1)
         self.marker_pub = self.create_publisher(Marker, '~/marker', 1)
+        self.obstacle_pub = self.collision_pub = None
+        if len(self.obstacles):
+            from std_msgs.msg import Bool
+            from visualization_msgs.msg import MarkerArray
+            self._MarkerArray, self._Bool = MarkerArray, Bool
+            self.obstacle_pub = self.create_publisher(MarkerArray, '~/obstacles', 1)
+            self.collision_pub = self.create_publisher(Bool, '~/car_collision', 1)
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(Odometry, self.p['odom_topic'], self.odom_callback, qos)
         map_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1, reliability=ReliabilityPolicy.RELIABLE,
@@ -66,7 +85,7 @@ class BallSimNode(Node):
         self.create_subscription(OccupancyGrid, self.p['map_topic'], self.map_callback, map_qos)
         self.create_subscription(PointStamped, '/clicked_point', self.clicked_callback, 10)
         self.create_timer(1.0 / float(self.p['camera_rate']), self.camera_callback)
-        self.get_logger().info('ball_sim_node ready: waiting for the map and the first odom')
+        self.get_logger().info(f'ball_sim_node ready ({len(self.obstacles)} obstacles): waiting for the map and the first odom')
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -84,6 +103,8 @@ class BallSimNode(Node):
         self.odom = (self.now(), x, y, yaw, float(msg.twist.twist.linear.x), float(msg.twist.twist.angular.z))
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         prev, self.odom_stamp = self.odom_stamp, stamp
+        if self.t_first is None:
+            self.t_first = stamp
         if self.ball is not None and prev is not None:
             # The ball lives on the gym's clock: it is stepped here, with the pose this message carries, never with a pose
             # extrapolated from an old message.  When the gym (or this machine) stalls the car does not move on (one step over a
@@ -93,6 +114,8 @@ class BallSimNode(Node):
         if self.ball is None:                                   # first odom: put the ball in front of the scoop
             xb = rider_x(self.scoop, self.prm.radius) + float(self.p['start_ahead'])
             self.ball = np.array([x + xb * math.cos(yaw), y + xb * math.sin(yaw)])
+            if math.isfinite(float(self.p['ball_x'])) and math.isfinite(float(self.p['ball_y'])):
+                self.ball = np.array([float(self.p['ball_x']), float(self.p['ball_y'])])
             self.vel = np.zeros(2)
 
     def clicked_callback(self, msg):
@@ -106,10 +129,15 @@ class BallSimNode(Node):
         t0, x, y, yaw, v, w = self.odom
         return (x, y, yaw), v, w
 
+    def obstacle_time(self):
+        return 0.0 if (self.t_first is None or self.odom_stamp is None) else self.odom_stamp - self.t_first
+
     def advance(self, dt):
         pose, v, w = self.car_pose_now()
         self.ball, self.vel, touching = ball_step(self.ball, self.vel, dt, self.prm, car_to_world(pose, self.scoop),
                                                   car_velocity_field(pose, v, w), self.walls)
+        if len(self.obstacles):
+            self.ball, self.vel, _, _ = ball_obstacle_contact(self.ball, self.vel, self.prm, self.obstacles, self.obstacle_time())
         self.touch = bool(touching)
 
     def camera_callback(self):
@@ -117,7 +145,11 @@ class BallSimNode(Node):
             return
         t = self.now()
         pose, _, _ = self.car_pose_now()
-        z = self.camera.sense(pose, self.ball, self.prm.radius, self.walls)
+        sight = self.walls
+        if len(self.obstacles):
+            sight = World(self.walls, self.obstacles, self.obstacle_time())   # obstacles block the line of sight too
+            self.publish_obstacles(pose)
+        z = self.camera.sense(pose, self.ball, self.prm.radius, sight)
         if z is not None:
             self.pending.append((t + self.camera.prm.latency, t, z))
         while self.pending and self.pending[0][0] <= t:
@@ -141,6 +173,18 @@ class BallSimNode(Node):
         m.color.a = 1.0
         m.color.r, m.color.g, m.color.b = (0.0, 1.0, 0.0) if self.touch else (1.0, 0.5, 0.0)
         self.marker_pub.publish(m)
+
+
+    def publish_obstacles(self, pose):
+        t_obs = self.obstacle_time()
+        arr = self._MarkerArray()
+        stamp = self.get_clock().now().to_msg()
+        arr.markers = [fill_marker(Marker(), o, t_obs, i, self.p['global_frame'], stamp) for i, o in enumerate(self.obstacles)]
+        self.obstacle_pub.publish(arr)
+        hit = exact_clearance(pose, self.outline, self.obstacles, t_obs) < 0.0
+        self.collision_pub.publish(self._Bool(data=bool(hit)))
+        if hit:
+            self.get_logger().warning('car outline overlaps an obstacle', throttle_duration_sec=1.0)
 
 
 def main(args=None):
