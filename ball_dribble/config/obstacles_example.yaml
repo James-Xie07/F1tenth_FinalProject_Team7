@@ -1,0 +1,4 @@
+# Obstacles you placed on the track, in the MAP frame (metres, radians).  Read with Foxglove's "Publish point" on the map
+# or `ros2 topic echo /clicked_point`.  circle: radius; box: half sizes hx (along yaw), hy.  Static: vx = vy = 0.
+- {kind: circle, x: 3.20, y: -1.10, radius: 0.10}
+- {kind: box, x: 7.85, y: -0.40, hx: 0.12, hy: 0.08, yaw: 0.0}

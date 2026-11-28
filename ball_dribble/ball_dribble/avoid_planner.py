@@ -58,7 +58,7 @@ class AvoidPlanner:
                  ds=0.1, de=0.04, kappa_max=0.75, slope_max=0.85, w_offset=1.0, w_slope=4.0, w_prox=40.0, prox_buffer=0.10,
                  w_curv=0.5, w_dcurv=0.05, w_kcap=200.0, w_anchor=400.0, w_target=200.0, dyn_time_pad=0.6, v_floor=0.25,
                  discs=None, w_cons=2.0, tight_scale=0.4, dp_order=1, dp2_ds=0.3, kappa_dp=0.9, w_curv_dp=0.3,
-                 dyn_horizon=8.0):
+                 dyn_horizon=8.0, wall_heading=False, obs_heading=False):
         self.path = path                                   # PathRef of the BASE ball path
         self.discs = discs                                 # (x offsets ahead of the rear axle, radii) of the car footprint
         self.wall_margin = wall_margin
@@ -90,9 +90,14 @@ class AvoidPlanner:
         self.w_cons = w_cons
         self.tight_scale = tight_scale
         self.dp_order, self.dp2_ds, self.kappa_dp, self.w_curv_dp = dp_order, dp2_ds, kappa_dp, w_curv_dp
+        # dp_order 2 only: check the footprint against the walls with the heading of the planned path (slope of the
+        # offset) instead of the base path's, so a dodge across a junction is not rejected for the base heading
+        self.wall_heading = bool(wall_heading) and dp_order == 2
+        self.h_bins = np.linspace(-0.6, 0.6, 9)
+        self.obs_heading = bool(obs_heading) and self.wall_heading   # static obstacles checked the same way (E11e)
 
     # ------------------------------------------------------------------ helpers
-    def _wall_clearance(self, s_st, wall_margin=None):
+    def _wall_clearance(self, s_st, wall_margin=None, dpsi=None, obstacles=(), obs_margin=0.0, t=0.0):
         """Wall clearance of the whole car footprint for every (station, lateral offset) node: (n, len(e_grid)).
 
         The car is placed as a rigid body with the ball at the node and the steady-turn heading of push_reference
@@ -104,14 +109,21 @@ class AvoidPlanner:
         k = k / np.maximum(1.0 - k * E[None, :], 0.3)                                # offset-path curvature (n, m)
         kr = k / np.sqrt(np.maximum(1.0 - (k * self.x_b) ** 2, 0.25))
         yc = yaw[:, None] - np.arctan(self.x_b * kr)
+        if dpsi is not None:                                                          # heading of the offset path itself
+            yc = yc + dpsi
         hd = np.stack([np.cos(yc), np.sin(yc)], -1)                                   # (n, m, 2)
         pts = (P[:, None, None, :] + E[None, :, None, None] * nrm[:, None, None, :]
                - (self.x_b - xs)[None, None, :, None] * hd[:, :, None, :])             # (n, m, discs, 2)
         f = self.walls.sdist if hasattr(self.walls, 'sdist') else self.walls.dist
-        d = f(pts[..., 0].ravel(), pts[..., 1].ravel()).reshape(pts.shape[:3]) - rs[None, None, :]
-        return d.min(axis=2) - (self.wall_margin if wall_margin is None else wall_margin)
+        px, py = pts[..., 0].ravel(), pts[..., 1].ravel()
+        d = f(px, py).reshape(pts.shape[:3]) - rs[None, None, :]
+        out = d.min(axis=2) - (self.wall_margin if wall_margin is None else wall_margin)
+        for o in obstacles:                                    # static obstacles with the exact footprint (heading mode)
+            do = o.sdf(px, py, t).reshape(pts.shape[:3]) - rs[None, None, :]
+            out = np.minimum(out, do.min(axis=2) - obs_margin)
+        return out
 
-    def _dp2(self, node, invalid, s_st, kref, ia, heading_err):
+    def _dp2(self, node, invalid, s_st, kref, ia, heading_err, wall_h=None, it=None):
         """Second-order DP on coarse stations (every dp2_ds): the state is (offset here, offset at the previous station),
         so every transition knows the path curvature kappa/(1 - kappa e) + e''/(1 - kappa e)^2 and transitions sharper
         than kappa_dp are excluded.  A coarse node is invalid if any fine station it covers is.  Returns the fine-station
@@ -122,7 +134,8 @@ class AvoidPlanner:
         ck = np.arange(0, n, r)                                       # coarse -> fine station index
         M = len(ck)
         ka = int(round(ia / r))
-        cols = np.flatnonzero((~invalid).any(axis=0))                 # lateral samples that are free somewhere
+        free = ~invalid if wall_h is None else (~invalid & (~wall_h).any(axis=2))
+        cols = np.flatnonzero(free.any(axis=0))                       # lateral samples that are free somewhere
         if len(cols) == 0:
             return np.full(n, len(E) // 2), float(s_st[min(ia + 1, n - 1)])
         jlo, jhi = max(0, cols.min() - 1), min(len(E), cols.max() + 2)
@@ -132,10 +145,25 @@ class AvoidPlanner:
         for k, i in enumerate(ck):
             lo, hi = max(0, i - r // 2), min(n, i + r // 2 + 1)
             Nc[k] = r * node[i, jlo:jhi] + BIG * invalid[lo:hi, jlo:jhi].any(axis=0)
+        if it is not None:                                            # the target pull sits on a fine station: move it to
+            kt = min(M - 1, int(round(it / r)))                       # the nearest coarse one (else it is lost)
+            Nc[kt] += r * self.w['target'] * Ej ** 2
         D1 = Ej[None, :] - Ej[:, None]                                 # [j_cur, j_new]
         slope_ok = np.abs(D1) <= self.slope_max * dsc + 1e-9
         slope_cost = np.where(slope_ok, r * self.w['slope'] * (D1 / dsc) ** 2, np.inf)
         D2 = Ej[None, None, :] - 2.0 * Ej[None, :, None] + Ej[:, None, None]   # [j_prev, j_cur, j_new]
+        if wall_h is not None:
+            # heading bin of every (j_prev, j_new) pair (central slope at the current station), and per coarse station
+            # the wall-bad table [j_cur, bin] (bad if bad at any fine station it covers)
+            # the car's heading lags the ball path: the rear axle sits on ground the ball has passed, so the heading is the
+            # chord from the previous coarse station to this one (not the forward tangent, which swings the modelled
+            # rear into the wall whenever the path turns back from it)
+            hb = np.abs(np.arctan((Ej[None, :] - Ej[:, None]) / dsc)[:, :, None] - self.h_bins[None, None, :]).argmin(2)
+            WB = np.zeros((M, m, len(self.h_bins)), bool)
+            for k, i in enumerate(ck):
+                lo, hi = max(0, i - r // 2), min(n, i + r // 2 + 1)
+                WB[k] = wall_h[lo:hi, jlo:jhi].any(axis=0)
+            Nc = Nc + BIG * WB.all(axis=2)                              # no heading fits: the node itself is invalid
         kc = np.interp(np.asarray(s_st)[ck] % self.L, self.base.s, self.base.kappa, period=self.L)
         tan_h = math.tan(float(np.clip(heading_err, -0.6, 0.6)))
         C = Nc[0][None, :] + slope_cost.T + Nc[1][:, None]             # [j1, j0]
@@ -148,6 +176,9 @@ class AvoidPlanner:
                 T = T + np.where(np.abs(kap) > self.kappa_dp, BIG, 0.0)
             if k == ka:
                 T = T + r * self.w['anchor'] * 0.2 * ((D1 / dsc - tan_h) ** 2)[None, :, :]
+            if wall_h is not None and k >= ka:
+                # transition prev -> cur -> new: the car at the current station has the heading of slope (new - prev)
+                T = T + BIG * WB[k][np.arange(m)[None, :], hb][:, :, None]   # [j_prev, j_cur] (chord prev -> cur), any new
             tot = C.T[:, :, None] + T                                  # [j_prev, j_cur, j_new]
             a = np.argmin(tot, axis=0)                                 # [j_cur, j_new]
             C = np.take_along_axis(tot, a[None], axis=0)[0].T + Nc[k + 1][:, None]   # [j_new, j_cur]
@@ -337,6 +368,12 @@ class AvoidPlanner:
         hi = np.min(np.lib.stride_tricks.sliding_window_view(hi_x, win), axis=1)
         kref = self._interp_base(self.base.kappa, s_st)
         blocked = self._blocked_intervals(s_st, obstacles, t, s_anchor, v, margin=self.margin * scale)
+        heading_mode = self.wall_heading and self.discs is not None and self.walls is not None
+        static = [o for o in obstacles if not o.dynamic] if (heading_mode and self.obs_heading) else []
+        # heading mode: static obstacles are checked with the footprint per heading (like the walls); only the moving
+        # ones stay as lateral intervals (their prox cost below still uses all intervals)
+        blocked_hard = self._blocked_intervals(s_st, [o for o in obstacles if o.dynamic], t, s_anchor, v,
+                                               margin=self.margin * scale) if (heading_mode and self.obs_heading) else blocked
         E = self.e_grid
         node = self.w['offset'] * E[None, :] ** 2 * np.ones((n, 1))
         if self.discs is not None and self.walls is not None:
@@ -347,9 +384,11 @@ class AvoidPlanner:
         obs_bad = np.zeros((n, len(E)), bool)
         for i, iv in enumerate(blocked):
             for (a, b) in iv:
-                obs_bad[i] |= (E >= a) & (E <= b)
                 gap = np.maximum(a - E, E - b)                      # > 0 outside the interval
                 node[i] += self.w['prox'] * np.maximum(0.0, self.prox_buffer - np.where(gap > 0, gap, 0.0)) ** 2 * (gap > 0)
+        for i, iv in enumerate(blocked_hard):
+            for (a, b) in iv:
+                obs_bad[i] |= (E >= a) & (E <= b)
         node = node + np.where(obs_bad, BIG, 0.0)
         ia = self.i_anchor
         node[ia] += self.w['anchor'] * (E - e_anchor) ** 2
@@ -365,7 +404,24 @@ class AvoidPlanner:
                 node[it] += self.w['target'] * E ** 2
         invalid = obs_bad | wall_bad
         if self.dp_order == 2:
-            idx, blocked_s = self._dp2(node, invalid, s_st, kref, ia, heading_err)
+            wall_h = None
+            if heading_mode:
+                wm, om = self.wall_margin * scale, self.margin * scale
+                wall_h = np.stack([self._wall_clearance(s_st, wm, dpsi=h, obstacles=static, obs_margin=om, t=t) < 0.0
+                                   for h in self.h_bins], axis=2)              # (n, m, H)
+                node = node - np.where(wall_bad, BIG, 0.0)                    # walls are checked per transition instead
+                invalid = obs_bad
+            idx, blocked_s = self._dp2(node, invalid, s_st, kref, ia, heading_err, wall_h=wall_h, it=it)
+            if wall_h is not None:
+                # wall mask for the corridor / QP: every offset at a station with the chosen path's heading there
+                e_c = E[idx]
+                kk = np.interp(np.asarray(s_st) % self.L, self.base.s, self.base.kappa, period=self.L)
+                nb = max(1, int(round(self.dp2_ds / ds)))
+                chord = (e_c - np.concatenate([np.full(nb, e_c[0]), e_c[:-nb]])) / (nb * ds)
+                dpsi = np.arctan(chord / np.maximum(1.0 - kk * e_c, 0.3))
+                wall_bad = self._wall_clearance(s_st, self.wall_margin * scale, dpsi=dpsi[:, None], obstacles=static,
+                                                obs_margin=self.margin * scale, t=t) < 0.0
+                invalid = obs_bad | wall_bad
             e_dp = E[idx]
             bad = invalid[np.arange(n), idx]
         else:
@@ -401,7 +457,7 @@ class AvoidPlanner:
             while j1 < len(E) - 1 and valid[i, j1 + 1]:
                 j1 += 1
             a, b = E[j0], E[j1]
-            for (u, w_) in blocked[i]:                              # exact obstacle edges inside the grid cell
+            for (u, w_) in blocked_hard[i]:                         # exact obstacle edges inside the grid cell
                 if w_ < e_dp[i]:
                     a = max(a, w_)
                 elif u > e_dp[i]:

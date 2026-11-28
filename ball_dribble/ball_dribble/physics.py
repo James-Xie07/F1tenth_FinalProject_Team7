@@ -226,8 +226,8 @@ class Car:
         self.delta += d_delta
         a = np.clip((self.v_cmd - self.v) / p.speed_tau, -p.max_brake, p.max_accel)
         v_new = self.v + a * dt
-        if (self.v_cmd >= 0) != (v_new >= 0) and abs(self.v_cmd) < 1e-3:
-            v_new = 0.0
+        if (self.v >= 0) != (v_new >= 0) and abs(self.v_cmd) < 1e-3:      # stopping: do not pass through zero
+            v_new = 0.0                                                      # (was: snapped any reversing car to 0)
         self.yaw_rate = v_new * math.tan(self.delta) / p.wheelbase
         self.yaw += self.yaw_rate * dt
         self.x += v_new * math.cos(self.yaw) * dt

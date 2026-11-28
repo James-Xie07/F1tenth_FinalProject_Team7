@@ -1,0 +1,123 @@
+{
+ "controller": "improved",
+ "overrides": {
+  "max_speed": 2.0,
+  "mpc_max_speed": 2.0,
+  "mpc_max_accel": 1.0,
+  "mpc_max_brake": 1.0,
+  "lat_accel_limit": 3.0
+ },
+ "n": 1,
+ "wall_time": 45.5659453868866,
+ "by_family": {
+  "level4": {
+   "n": 1,
+   "feasible": 1,
+   "crashes": 0,
+   "success": 0.0,
+   "reached": 0.0,
+   "contact_pct": 0.09036852496004372,
+   "lost_contact_events": 2.0,
+   "veh_obs_collisions": 0.0,
+   "veh_wall_collisions": 0.0,
+   "ball_obs_contacts": 0.0,
+   "ball_obs_impacts": 0.0,
+   "time_to_target": null,
+   "progress": 0.25618744543832295,
+   "ball_track_err_rms": 0.4087389227574219,
+   "ball_speed_err_rms": 0.36045292688884495,
+   "car_track_err_rms": 0.34258128407673544,
+   "ball_car_dist_mean": 0.5881334735646693,
+   "effort_accel": 17.567277222879156,
+   "effort_steer_rate": 83.64788145083816,
+   "max_abs_steer": 0.4188330938996999,
+   "max_abs_accel": 2.0000000000000018,
+   "mpc_ms_mean": 22.101763695260285,
+   "mpc_ms_p95": 29.60175700027321,
+   "mpc_ms_max": 36.81971799960593,
+   "mpc_failures": 0.0,
+   "mpc_infeasible": 0.0,
+   "mpc_soft_violations": 49.0,
+   "controller_errors": 0.0,
+   "min_obs_clearance": 0.021916261233092045,
+   "min_wall_clearance": 0.13986670826390218,
+   "failures": {
+    "ball_lost": 1
+   }
+  }
+ },
+ "overall": {
+  "all": {
+   "n": 1,
+   "feasible": 1,
+   "crashes": 0,
+   "success": 0.0,
+   "reached": 0.0,
+   "contact_pct": 0.09036852496004372,
+   "lost_contact_events": 2.0,
+   "veh_obs_collisions": 0.0,
+   "veh_wall_collisions": 0.0,
+   "ball_obs_contacts": 0.0,
+   "ball_obs_impacts": 0.0,
+   "time_to_target": null,
+   "progress": 0.25618744543832295,
+   "ball_track_err_rms": 0.4087389227574219,
+   "ball_speed_err_rms": 0.36045292688884495,
+   "car_track_err_rms": 0.34258128407673544,
+   "ball_car_dist_mean": 0.5881334735646693,
+   "effort_accel": 17.567277222879156,
+   "effort_steer_rate": 83.64788145083816,
+   "max_abs_steer": 0.4188330938996999,
+   "max_abs_accel": 2.0000000000000018,
+   "mpc_ms_mean": 22.101763695260285,
+   "mpc_ms_p95": 29.60175700027321,
+   "mpc_ms_max": 36.81971799960593,
+   "mpc_failures": 0.0,
+   "mpc_infeasible": 0.0,
+   "mpc_soft_violations": 49.0,
+   "controller_errors": 0.0,
+   "min_obs_clearance": 0.021916261233092045,
+   "min_wall_clearance": 0.13986670826390218,
+   "failures": {
+    "ball_lost": 1
+   }
+  }
+ },
+ "overall_feasible": {
+  "feasible": {
+   "n": 1,
+   "feasible": 1,
+   "crashes": 0,
+   "success": 0.0,
+   "reached": 0.0,
+   "contact_pct": 0.09036852496004372,
+   "lost_contact_events": 2.0,
+   "veh_obs_collisions": 0.0,
+   "veh_wall_collisions": 0.0,
+   "ball_obs_contacts": 0.0,
+   "ball_obs_impacts": 0.0,
+   "time_to_target": null,
+   "progress": 0.25618744543832295,
+   "ball_track_err_rms": 0.4087389227574219,
+   "ball_speed_err_rms": 0.36045292688884495,
+   "car_track_err_rms": 0.34258128407673544,
+   "ball_car_dist_mean": 0.5881334735646693,
+   "effort_accel": 17.567277222879156,
+   "effort_steer_rate": 83.64788145083816,
+   "max_abs_steer": 0.4188330938996999,
+   "max_abs_accel": 2.0000000000000018,
+   "mpc_ms_mean": 22.101763695260285,
+   "mpc_ms_p95": 29.60175700027321,
+   "mpc_ms_max": 36.81971799960593,
+   "mpc_failures": 0.0,
+   "mpc_infeasible": 0.0,
+   "mpc_soft_violations": 49.0,
+   "controller_errors": 0.0,
+   "min_obs_clearance": 0.021916261233092045,
+   "min_wall_clearance": 0.13986670826390218,
+   "failures": {
+    "ball_lost": 1
+   }
+  }
+ }
+}

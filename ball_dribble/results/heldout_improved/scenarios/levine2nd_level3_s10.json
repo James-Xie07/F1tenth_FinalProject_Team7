@@ -1,0 +1,117 @@
+{
+ "name": "levine2nd_level3_s10",
+ "level": 3,
+ "family": "level3",
+ "seed": 10,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 32.595447199491076,
+ "target_s": 45.71394296207323,
+ "target_xy": [
+  11.53795710349174,
+  -27.709338784352795
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  10.496718013068925,
+  -37.6606485148966,
+  0.4523120551377801
+ ],
+ "ball_xy": [
+  10.953722985348689,
+  -37.43858531373177
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "box",
+   "x": 13.4027607116164,
+   "y": -34.943603718797945,
+   "radius": 0.15,
+   "hx": 0.13255206065380148,
+   "hy": 0.1345220132717328,
+   "yaw": 0.6986098301566681,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 12.854785532232517,
+   "y": -34.291186088827565,
+   "radius": 0.15,
+   "hx": 0.11767873300649466,
+   "hy": 0.12430636959396568,
+   "yaw": 0.6986098301566681,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 15.275411545881864,
+   "y": -30.147110032823402,
+   "radius": 0.1509748390676977,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 14.586827292069358,
+   "y": -30.68892332437725,
+   "radius": 0.11672051789180049,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 12.806035704002062,
+   "y": -28.545087970032142,
+   "radius": 0.14858537190189303,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 80.6,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.2629,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 74,
+  "kin_path_len": 13.19,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 3,
+  "redraws": 0
+ }
+}

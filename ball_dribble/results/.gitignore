@@ -1,2 +1,5 @@
 # per-run traces (.npz) are large; they stay on disk for report.py plot
 */traces/
+*/*/traces/
+old/
+iter1_improved_aborted/

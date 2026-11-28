@@ -155,3 +155,104 @@ Development set used for E7–E10: 12 scenarios that failed or penetrated walls 
 * **Measured (same 15):** level 5 4/10 → 2/10, `dynamic` 5/5 → 4/5, more collision events.
 * **Reverted.** Committing to clear a band at the ball-hold-limited speed (0.5 m/s, 0.26 m/s² braking) is often slower
   than the mover's return; stopping earlier did not prevent hits by movers whose band reaches the stop point.
+
+## E0b — Corrected baseline re-run (`results/baseline_v2/`)
+
+* Original controller (`obstacle_mode=false`), same 115 scenarios as `r2_improved_e10`, metrics with the signed wall
+  distance. Started before any E11 code change (and `obstacle_mode=false` does not reach the new code anyway).
+* **Regression check vs `baseline/`:** 114 of 115 runs identical in outcome, time, contact, collisions, MPC solves and
+  tracking error. The only difference is level 4 s4, the one scenario the generator fix changed. Success 30/115 (26 %) in
+  both; car–obstacle collisions 252 → 249 (the level 4 s4 difference). **Walls now counted: 1 run touches a wall.**
+* `baseline_v2/` is the baseline for all comparisons from here on.
+
+## E11 — Static-obstacle stalls (work in progress)
+
+Stall analysis on the 10 static stalls + 1 ball-lost run of `r2_improved_e10` (traces, per-tick debug hooks):
+* **Wedged at a junction** (`direct`/`level2`/`sudden` s2 — the same layout — and `level4` s2): the first-order DP's
+  footprint–wall check places the car with the *base path's* heading. At the Levine junction the base path turns sharply,
+  so any offset of ±0.4 m swings the modelled rear into the walls: the planner saw only a 4 cm sliver free on either side
+  of the box, declared the nominal plan blocked and fell back to the *tight* plan (margins × 0.4) through the 0.4 m gap
+  between box and wall. The MPC (3 cm margins) could not follow it; the car drove into full lock and stopped with its nose
+  at the wall. The scenario's own feasibility check gives a 0.28 m bottleneck clearance (0.57 m passage) on the other side.
+* **Forward only:** once wedged, no forward motion fits; the controller never reverses.
+* **Targets just behind obstacles** (`near_target` s2–s4): obstacles 0.7–1.5 m before a target on the centreline; the
+  ball arrives 0.4+ m beside the target and the controller drives on (s2, s4), or the car wedges (s3).
+
+Changes (all opt-in `Config` fields, defaults = previous behaviour):
+* **E11a `unstick_time` (+ `unstick_dist`, `unstick_speed`, `unstick_margin`):** if the car has moved < 5 cm for
+  `unstick_time` while the controller wants to move (PUSH/APPROACH/CHASE, not at the target, not a BLOCKED stop), back up
+  `unstick_dist` on the constant-steering arc whose end pose points the scoop best at the path ahead of the ball, keeping
+  the footprint clear; then the normal APPROACH re-acquires the ball. New mode `REVERSE`. (First version used |v| < 0.03
+  as "standing still": never triggered, the speed signal has 2 cm/s noise. A nose already within the margin may back
+  away.)
+  On the 10: 2 fixed (`level4` s5, `near_ball` s4), 0 collisions (`results/dev_unstick1`).
+* **E11b `mpc_tight_scale`** (MPC margins × scale while the plan is tight): no effect on `direct` s2 / `near_target` s3.
+  Kept as an option, not used. (First attempt mutated the frozen `MPCConfig`: every solve raised and fell back to
+  Stanley — results discarded.)
+* **E11c `avoid_wall_heading`** (with `avoid_dp_order=2`): the footprint–wall check is done per DP transition with the
+  heading of the planned path itself (9 heading bins, ±0.6 rad, from the slope between the previous and next coarse
+  station); after the DP the fine-station wall mask for the QP corridor is recomputed with the chosen path's heading.
+  `direct` s2 at t = 1 s: nominal plan no longer blocked, goes left of the box (0.47 m offset).
+* **E11d `safety_margin_free`, `safety_governor`:** E11a+c produced 2 collisions on the 10 (`results/dev_wh1`):
+  (i) `level4` s7: SEARCH at 0.8 m/s; the safety filter's "evasive steer" assumed the new steering acts instantly, Stanley
+  and the filter alternated −0.33/−0.01 rad, the car never turned and the stop came 4 cm before contact;
+  (ii) `level4` s2: APPROACH slew steps of 0.075 m/s skip the creep branch; with `safety_margin = 0` a 3 mm predicted
+  clearance counted as clear and the plant lag carried the car 4 mm in. Fix outside MPC PUSH: margin floor 2 cm, and a
+  governor that caps the speed so the car can stop (`chase_brake`, after `cmd_delay + speed_tau`) before the first
+  predicted contact of the worse of the current and the chosen steering.
+* **Measured on the 10 with E11a+c+d** (`results/dev_wh2`): success 1 → 4 (`direct` s2, `sudden` s2, `level4` s5,
+  `near_ball` s4), 0 collisions. Still failing: `level4` s2, s7, `near_target` s3, `separation` s3 (ball lost),
+  `near_target` s2, s4 (drives past the target). Full suite `results/r3_e11` running.
+* **Full suite with E11a+c+d (`results/old/r3_e11`): regression.** Static 84/95 → 59/95 (0 collisions), moving 9/15 → 4/15.
+  Isolation on level 1 s0 / level 3 s0 (`results/iso_*`): `avoid_wall_heading` alone breaks them; `avoid_dp_order=2`,
+  `unstick_time`, the governor alone do not. Two causes found:
+  1. `_dp2` sampled the node cost only at coarse stations, so the target pull (on one fine station) was dropped unless that
+     station happened to be coarse. Fixed (added at the nearest coarse station). **This bug was also present in E8**, so
+     the E8 measurements are void.
+  2. The heading model was wrong: the car body was placed back along the ball path's forward *tangent*. A real car's heading
+     lags the ball path (the rear axle is on ground the ball has passed), so when the path swings back from a wall, the
+     tangent model puts the rear into the wall and the planner refuses to return to the centreline (ball passes the
+     target 0.36–0.44 m to the side). Fixed: heading = chord from the previous coarse station.
+* **After both fixes, 41-run static dev set** (every static run that failed in r2 or in r3_e11; `results/dev_fix2`): 28/41
+  vs 30/41 for r2 — 9 stalls fixed, 11 previously good runs now lose the ball. **Not clearly better → `avoid_wall_heading`
+  stays an option (off).**
+* **E11a + E11d only (unstick + governor, first-order DP) on the same 41** (`results/dev_ug`): 31/41 vs 30/41, 0 collisions
+  (+`level4` s5, +`near_ball` s4, −`separation` s2). **Kept: added to `benchmark.IMPROVED` and the ROS YAML.**
+* Owner decision (2026-11-28): ≥ 90 % static success with 0 collisions is enough; the real track has few, sparse
+  obstacles (≤ 5 per long side, ≤ 2 per short side, none just after a corner). Stall work stops here. Final check:
+  `results/r3_final` (full suite with the new IMPROVED).
+
+## E12 — Final configuration check (`results/r3_final`, full suite, 115 runs)
+
+* `IMPROVED` + E11a (unstick) + E11d (governor, margin floor). Static **85/95, 0 collision runs** (E10: 84/95, 0); `blocked`
+  4 controlled stops + 1 ball lost, 0 collisions; moving 7/15, 8 collision runs (E10: 9/15, 6). Changes vs E10:
+  +`level4` s5, +`near_ball` s4, −`separation` s2 (static); −`level5` s3, s8 (collisions with movers).
+* **Kept** (owner: ≥ 85 % static with 0 collisions is the bar; moving obstacles are an extension).
+* Metric check found a **simulator artifact**: `physics.Car.step` snapped the speed to 0 whenever the command was 0 and the
+  car moved backwards (written for a forward-only car) → a reversing car stopped instantly (|a| = 96 m/s² in the metrics).
+  Fixed (snap only when the speed crosses zero; runs without reversing are unaffected). The 10 suite runs that reversed
+  were re-run (`results/r3_final_rev`, merged into `r3_final`; pre-fix rows in `r3_final/pre_plant_fix/`): same outcomes,
+  0 collisions, max |a| ≤ 2 m/s².
+
+## E13 — Held-out validation (`results/heldout_baseline`, `results/heldout_improved`)
+
+* Levels 0–4 × seeds 10–13 + 9 static families × seed 5 = 29 unseen scenarios. Original 9/29, 18 collision runs; final
+  **25/29, 0 collision runs** (2 reversing runs re-run with the plant fix: same outcome, `results/heldout_improved_rev`).
+
+## E14 — Speed study (`results/speed_v{0.5,1.0,1.5,2.0}`, `results/run_speed_study.sh`)
+
+* 12 static dev scenarios, final configuration, `max_speed = mpc_max_speed = V`, `mpc_max_accel = mpc_max_brake = 1.0`,
+  `lat_accel_limit = 3.0`. Success 12 / 11 / 10 / 10 of 12, 0 collisions at every speed; mean time to target 27.5 / 15.5 /
+  12.5 / 12.1 s; contact 96 / 87 / 79 / 76 %. Failures are lost balls. 1.5 → 2.0 m/s gains little: the ball-hold limit
+  binds in dodges and corners. `level4` s1 (the only reversing run) re-run with the plant fix: same outcome
+  (`results/speed_fix_v*`). A first run of this study used the buggy E11c planner and was discarded.
+
+## Kick phase — preparation
+
+* `kick.py`: released-ball roll prediction (rolling, wall bounces, obstacle contacts, target crossing; robust set over
+  speed / heading / roll_decel). `test/test_kick.py`.
+* Upper bound on the kick gain (speed profiles, obstacle-free Levine loop, 3 m/s² lateral): dribble lap = car-only lap up
+  to 1 m/s (the ball-hold limit does not bind below ≈ 1.1 m/s on this map); 2.8 % possible saving at 1.5 m/s, 15.3 % at
+  2 m/s.
+* `scripts/calibrate_wall.py`: wall restitution from camera data; self-test on simulated bounces: median of 3 bounces within
+  0.02 of the true e (0.45–0.85).

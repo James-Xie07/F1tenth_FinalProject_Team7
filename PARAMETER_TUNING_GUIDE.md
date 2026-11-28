@@ -121,7 +121,43 @@ sampled wall-collision outline, safety margin, prediction, or collision cost exi
 
 ## G. Parameters introduced by this work
 
-Filled in after implementation — see the end of this document (§H) and `FINAL_ENGINEERING_REPORT.md`.
+All are `ball_control.Config` fields, hence ROS parameters of `ball_push_node`. Defaults reproduce the original controller;
+the "final" column is `benchmark.IMPROVED` = `config/sim_obstacles_levine2nd.yaml` = `config/car_obstacles.yaml`.
+"Evidence" names the experiment in EXPERIMENT_LOG.md; "not swept" means the value was chosen by reasoning / a single dev
+check and no sensitivity study was run (systematic sweeps were cut by the project owner's decision to move on to the kick
+phase).
+
+| Parameter | Default | Final | Unit | What it does | Evidence / sensitivity | Priority on the real car |
+|---|---|---|---|---|---|---|
+| `obstacle_mode` | false | true | — | switches on everything below | E1 | — |
+| `avoid_margin` | 0.05 | 0.05 | m | planner clearance beyond the car's half width | not swept | High (with perception noise) |
+| `avoid_window` | 7.0 | 7.0 | m | planner look-ahead | must exceed the held-ball stopping distance + ~3 m (≈ 11 m at 2 m/s) | High at speed |
+| `avoid_period` | 0.25 | 0.25 | s | replanning period | not swept | Low |
+| `avoid_kappa` | 0.75 | 0.75 | 1/m | ball-path curvature cap | must fall with speed (yaw-rate limit √(0.26/x_b)/v) | Medium |
+| `avoid_prox`, `avoid_wall_margin` | 40, 0.04 | same | —, m | proximity cost, footprint-wall margin | E7 | Low |
+| `avoid_tight_scale`, `tight_speed` | 0.4, 0.3 | same | —, m/s | margin scale and speed of the "tight" fallback plan | E7d | Medium |
+| `avoid_dp_order` | 1 | 1 | — | 2 = curvature-aware DP | E8 void (target-pull bug, fixed in E11); not better on the dev set | Low |
+| `avoid_wall_heading`, `avoid_obs_heading` | false | false | — | footprint check with the planned path's own heading (needs dp_order 2) | E11c: fixes junction stalls, loses other runs → off | Low |
+| `mpc_dt`, `mpc_horizon_s` | 0 (=0.05), 0 (=1.0) | 0.1, 2.0 | s | MPC step and horizon | E3–E5; horizon × speed should be ≥ 3–4 m | Medium |
+| `mpc_n_obs` | 3 | 3 | — | obstacles constrained per solve | sparse real obstacles: enough | Low |
+| `mpc_obs_margin`, `mpc_wall_margin` | 0.03 | 0.03 | m | footprint-disc clearance in the MPC (soft) | not swept | High |
+| `mpc_walls`, `mpc_ball_hold` | true | true | — | wall rows; scoop-deceleration and yaw-rate limits | E7, E2 | — |
+| `mpc_q_terminal`, `mpc_rd_accel` | 0 | 0 | — | terminal weight, Δa penalty | not used | Low |
+| `mpc_solver` | OSQP | CLARABEL | — | QP solver with obstacle_mode | E3/E4: OSQP hit iteration limits on the slack-weighted QP | — |
+| `mpc_tight_scale` | 1.0 | 1.0 | — | MPC margins × this while the plan is tight | E11b: no effect | Low |
+| `mpc_max_speed`, `mpc_max_accel`, `mpc_max_brake` | 0 (=0.5, 0.45, 0.55) | 0 (=defaults) | m/s, m/s² | MPC caps (were hard-coded) | speed study: 1.0 / 1.0 / 1.0 with `max_speed` 1–2 m/s | High for speed |
+| `search_unseen_speed` | 0 | 0.4 | m/s | creep along the path to find a ball never seen | E6 | Low |
+| `safety_margin`, `safety_time` | 0, 0.8 | 0, 0.8 | m, s | safety filter margin / look-ahead | E7, E9 | Medium |
+| `safety_margin_free` | 0 | 0.02 | m | margin floor outside MPC PUSH (Stanley modes) | E11d: fixed a 4 mm creep collision | Medium |
+| `safety_governor` | false | true | — | cap speed so the car can stop (`chase_brake`) before a predicted contact | E11d: fixed a 0.8 m/s SEARCH collision | High |
+| `unstick_time` | 0 | 2.0 | s | standstill while wanting to move → back up | E11a: +2 static successes on the dev set | Medium |
+| `unstick_dist`, `unstick_speed`, `unstick_margin` | 0.7, 0.3, 0.03 | same | m, m/s, m | reverse manoeuvre | not swept | Medium (needs room behind the car) |
+| `target_x`, `target_y`, `target_radius` | NaN, NaN, 0.35 | per scenario | m | stop the ball on a target | — | — |
+| `lat_accel_limit` (existing) | 0 | 0 (3.0 in the speed study) | m/s² | car-only cornering limit in the speed profile | speed study | High for speed |
+
+Ball parameters that the obstacle behaviour depends on most: `ball_roll_decel` (measure: `scripts/calibrate_ball.py`) sets
+the braking budget, stopping distances and the planner's useful speed; wall restitution `BallParams.e_wall` (simulator,
+kick predictor; measure: `scripts/calibrate_wall.py`) matters for the kick phase.
 
 ## Top 10 parameters to measure or tune first
 

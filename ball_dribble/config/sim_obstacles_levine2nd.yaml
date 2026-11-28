@@ -27,3 +27,6 @@ ball_push_node:
     mpc_solver: "CLARABEL"
     avoid_margin: 0.05
     search_unseen_speed: 0.4
+    unstick_time: 2.0          # E11a: back up when wedged
+    safety_margin_free: 0.02   # E11d
+    safety_governor: true      # E11d

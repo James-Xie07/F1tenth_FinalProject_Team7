@@ -24,7 +24,7 @@ from .physics import (BallParams, Camera, CameraParams, Car, CarParams, ball_ste
                       footprint_points, make_scoop, rider_x, wall_clearance)
 from .scenarios import base_path, load_walls
 
-MODES = ('SEARCH', 'PUSH', 'APPROACH', 'CHASE', 'BLOCKED')
+MODES = ('SEARCH', 'PUSH', 'APPROACH', 'CHASE', 'BLOCKED', 'REVERSE')
 INFEASIBLE = ('infeasible', 'infeasible_inaccurate', 'unbounded', 'unbounded_inaccurate')
 
 

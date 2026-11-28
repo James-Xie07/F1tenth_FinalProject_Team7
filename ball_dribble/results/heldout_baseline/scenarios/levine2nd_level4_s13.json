@@ -1,0 +1,104 @@
+{
+ "name": "levine2nd_level4_s13",
+ "level": 4,
+ "family": "level4",
+ "seed": 13,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 20.771386253704172,
+ "target_s": 32.3300961376432,
+ "target_xy": [
+  10.708779117196112,
+  -37.54022927781993
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  1.504930936552568,
+  -30.394166162603337,
+  -0.7384326096646548
+ ],
+ "ball_xy": [
+  1.8806833469685797,
+  -30.736183320164997
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "box",
+   "x": 2.9527621107808093,
+   "y": -31.819702800260927,
+   "radius": 0.15,
+   "hx": 0.1466037661100445,
+   "hy": 0.16462117912498525,
+   "yaw": -0.8823498345989776,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 4.925476676288122,
+   "y": -33.25301232981538,
+   "radius": 0.15,
+   "hx": 0.1426978312245411,
+   "hy": 0.19608610200970716,
+   "yaw": -1.1134873780031342,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 6.6464490253517345,
+   "y": -35.17234704256373,
+   "radius": 0.15,
+   "hx": 0.17748825329550266,
+   "hy": 0.10681680908816225,
+   "yaw": -0.8918054056557632,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 8.677671440532436,
+   "y": -37.120190265098046,
+   "radius": 0.10451493077065394,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 72.8,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.2975,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 74,
+  "kin_path_len": 12.08,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 4,
+  "redraws": 0
+ }
+}

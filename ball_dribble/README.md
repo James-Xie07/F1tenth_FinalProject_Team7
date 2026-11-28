@@ -31,4 +31,23 @@ Build on the car/VM:      cd ~/roboracer_ws && colcon build --packages-select ba
 Run:                      ros2 run ball_dribble ball_push_node --ros-args -p push_controller:=mpc -p waypoint_file:=ball_path.csv -p max_speed:=0.5
 
 Work on a feature branch and open a PR; do not push to main.
-Status: sim-only so far. Never run on ROS or hardware. See the parameters in ball_dribble/ball_control.py (Config).
+Status: sim-only so far (stage 1 + obstacle stage). Not run on hardware. See the parameters in ball_dribble/ball_control.py (Config).
+
+## Obstacle-aware dribbling (stage 2)
+
+Opt-in: `obstacle_mode: true` plus the settings in `config/sim_obstacles_levine2nd.yaml` (sim) / `config/car_obstacles.yaml`
+(car) = `benchmark.IMPROVED`. With `obstacle_mode: false` (default) the controller is the original one. How it works,
+results and limits: `../FINAL_ENGINEERING_REPORT.md`; parameters: `../PARAMETER_TUNING_GUIDE.md` §G; history:
+`../EXPERIMENT_LOG.md`; state and next steps: `../HANDOFF.md`. Needs CVXPY + Clarabel in the Python that runs the node.
+
+    New modules   obstacles.py (shapes, SDF, footprint)  avoid_planner.py (ball-path planner)  scenarios.py (seeded suites)
+                  episode.py (instrumented runner)  benchmark.py / report.py / plotting.py  kick.py (released-ball prediction)
+    Benchmark     python3 -m ball_dribble.benchmark --controller improved --levels 0 1 2 3 4 --seeds 0-9 --out results/x --jobs 3
+                  python3 -m ball_dribble.report compare results/baseline_v2 results/x
+    ROS sim       ros2 launch $PWD/launch/sim_obstacles.launch.py scenario:=$PWD/results/l3.json    (HANDOFF.md §4)
+    Real car      ros2 launch ball_dribble car.launch.py obstacles:=true obstacle_file:=/abs/path/obstacles.yaml
+                  (obstacles you placed, map frame: see config/obstacles_example.yaml; the car does not detect obstacles)
+    Calibration   scripts/calibrate_ball.py (rolling deceleration)   scripts/calibrate_wall.py (wall restitution)
+
+Simulation results (0.5 m/s, 95 static-obstacle scenarios): 85 successes, 0 collisions (original: 29, 62 collision runs);
+held-out seeds 25/29, 0 collisions. Not yet run on the real car.

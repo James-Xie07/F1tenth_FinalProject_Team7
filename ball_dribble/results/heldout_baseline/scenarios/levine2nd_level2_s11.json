@@ -1,0 +1,104 @@
+{
+ "name": "levine2nd_level2_s11",
+ "level": 2,
+ "family": "level2",
+ "seed": 11,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 40.1194271397246,
+ "target_s": 55.826954838787444,
+ "target_xy": [
+  4.0816775957940665,
+  -20.878467294409152
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  15.345159279197713,
+  -32.15802100508584,
+  1.6592024203564357
+ ],
+ "ball_xy": [
+  15.300298632144512,
+  -31.651905274895633
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "circle",
+   "x": 14.161440599590584,
+   "y": -29.57983056511867,
+   "radius": 0.15370548821235225,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 10.274691365118265,
+   "y": -25.929874841982343,
+   "radius": 0.15,
+   "hx": 0.08594824878245934,
+   "hy": 0.14828735953563718,
+   "yaw": 2.1528330977655377,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 5.282598164250077,
+   "y": -22.300437166779652,
+   "radius": 0.08294256777940136,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 11.93715556304481,
+   "y": -28.359582944299774,
+   "radius": 0.15,
+   "hx": 0.1916307498492394,
+   "hy": 0.16218366889821773,
+   "yaw": 3.135177899440092,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 93.5,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.3798,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 86,
+  "kin_path_len": 16.07,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 3,
+  "redraws": 0
+ }
+}

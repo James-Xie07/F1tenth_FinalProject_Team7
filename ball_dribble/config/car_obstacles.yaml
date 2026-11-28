@@ -1,0 +1,18 @@
+# Real car, obstacle-aware dribbling: loaded ON TOP of ball.yaml by
+#   ros2 launch ball_dribble car.launch.py obstacles:=true obstacle_file:=/abs/path/obstacles.yaml
+# Same values as benchmark.IMPROVED / sim_obstacles_levine2nd.yaml (the configuration validated in simulation).
+ball_push_node:
+  ros__parameters:
+    obstacle_mode: true
+    mpc_dt: 0.1
+    mpc_horizon_s: 2.0
+    mpc_n_obs: 3
+    mpc_obs_margin: 0.03
+    mpc_ball_hold: true
+    mpc_solver: "CLARABEL"
+    avoid_margin: 0.05
+    search_unseen_speed: 0.4
+    unstick_time: 2.0          # back up when wedged (the car reverses at unstick_speed 0.3 m/s for unstick_dist 0.7 m)
+    safety_margin_free: 0.02
+    safety_governor: true
+    # target_x / target_y (map frame) make the car stop the ball on a target; leave unset to dribble round the loop.

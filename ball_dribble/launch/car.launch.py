@@ -1,13 +1,36 @@
-"""Real car: detector + controller. Start the RealSense (align_depth.enable:=true), the particle filter and the VESC first."""
+"""Real car: detector + controller (two nodes).  Start the RealSense (align_depth.enable:=true), the LiDAR, the map
+server, the particle filter and the VESC / teleop stack first.
+
+    ros2 launch ball_dribble car.launch.py                                     # original controller (no obstacles)
+    ros2 launch ball_dribble car.launch.py obstacles:=true obstacle_file:=/abs/path/obstacles.yaml
+"""
 import os
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch_ros.actions import Node
 
 
-def generate_launch_description():
-    cfg = os.path.join(get_package_share_directory('ball_dribble'), 'config', 'ball.yaml')
-    return LaunchDescription([
+def _nodes(context):
+    share = get_package_share_directory('ball_dribble')
+    cfg = os.path.join(share, 'config', 'ball.yaml')
+    push_params = [cfg]
+    if context.launch_configurations['obstacles'].lower() in ('true', '1', 'yes'):
+        push_params.append(os.path.join(share, 'config', 'car_obstacles.yaml'))
+        f = context.launch_configurations['obstacle_file']
+        if f:
+            push_params.append({'obstacle_file': f})
+    return [
         Node(package='ball_dribble', executable='ball_detector_node', output='screen', parameters=[cfg]),
-        Node(package='ball_dribble', executable='ball_push_node', output='screen', parameters=[cfg]),
+        Node(package='ball_dribble', executable='ball_push_node', output='screen', parameters=push_params),
+    ]
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('obstacles', default_value='false', description='obstacle-aware dribbling (car_obstacles.yaml)'),
+        DeclareLaunchArgument('obstacle_file', default_value='',
+                              description='YAML/JSON list of obstacles in the map frame (see ros_obstacles.load_obstacles)'),
+        OpaqueFunction(function=_nodes),
     ])

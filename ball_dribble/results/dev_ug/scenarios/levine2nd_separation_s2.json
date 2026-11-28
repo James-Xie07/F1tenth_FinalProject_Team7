@@ -1,0 +1,115 @@
+{
+ "name": "levine2nd_separation_s2",
+ "level": 0,
+ "family": "separation",
+ "seed": 2,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 36.282511595490675,
+ "target_s": 50.56463464195511,
+ "target_xy": [
+  7.997568264221072,
+  -24.39382119960027
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  12.685031350013023,
+  -34.85061087797522,
+  0.6933162542121355
+ ],
+ "ball_xy": [
+  13.075826739396334,
+  -34.5258885756356
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "box",
+   "x": 14.310585605587194,
+   "y": -33.625265321590575,
+   "radius": 0.15,
+   "hx": 0.11228606994849438,
+   "hy": 0.19537497592531727,
+   "yaw": 0.5478781180513267,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 13.063710115649727,
+   "y": -28.551638007174045,
+   "radius": 0.1451832377518438,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 15.034617849268914,
+   "y": -31.376751358456787,
+   "radius": 0.12406965185546667,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 14.684365085433496,
+   "y": -29.784356538217224,
+   "radius": 0.17333848954771994,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [
+  [
+   6.956296744306522,
+   0.760217387679335,
+   0.2208122287322934
+  ],
+  [
+   19.562928944743668,
+   0.08520384295705297,
+   -0.05310839081417207
+  ]
+ ],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 86.4,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.2847,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 152,
+  "kin_path_len": 14.53,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 3,
+  "redraws": 0
+ }
+}

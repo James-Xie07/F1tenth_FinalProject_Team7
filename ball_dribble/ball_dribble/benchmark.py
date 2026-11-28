@@ -55,7 +55,8 @@ def controller_config(name, scn, overrides=None):
 # was chosen).  Every key is a ball_control.Config field, so the same values work as ROS parameters.
 IMPROVED = dict(obstacle_mode=True, mpc_dt=0.1, mpc_horizon_s=2.0, mpc_n_obs=3, mpc_obs_margin=0.03, mpc_ball_hold=True,
                 mpc_q_terminal=0.0, avoid_margin=0.05, mpc_solver='CLARABEL',
-                search_unseen_speed=0.4)
+                search_unseen_speed=0.4,
+                unstick_time=2.0, safety_margin_free=0.02, safety_governor=True)   # E11a + E11d (EXPERIMENT_LOG)
 
 
 def _job(args):
