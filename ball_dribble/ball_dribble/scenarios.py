@@ -35,9 +35,12 @@ from scipy.spatial import cKDTree
 from .obstacles import Obstacle, ObstacleSet, car_outline, exact_clearance
 from .physics import HALF_WIDTH, make_scoop, rider_x
 
-PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PKG = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))   # realpath: the source tree also via a colcon symlink build
 MAPS = {
     'levine2nd': dict(yaml=os.path.join(PKG, 'maps', 'levine_2nd.yaml'), path=os.path.join(PKG, 'paths', 'ball_path_levine2nd.csv')),
+    # the same loop with the side corridors / junction closed (as for the real-car tests): scripts/close_levine_map.py
+    'levineclosed': dict(yaml=os.path.join(PKG, 'maps', 'levine_2nd_closed.yaml'),
+                         path=os.path.join(PKG, 'paths', 'ball_path_levine2nd.csv')),
     'race2': dict(yaml=None, path=os.path.join(PKG, 'paths', 'ball_path.csv')),
 }
 _WALLS = {}

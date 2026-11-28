@@ -24,7 +24,7 @@ from .physics import (BallParams, Camera, CameraParams, Car, CarParams, ball_ste
                       footprint_points, make_scoop, rider_x, wall_clearance)
 from .scenarios import base_path, load_walls
 
-MODES = ('SEARCH', 'PUSH', 'APPROACH', 'CHASE', 'BLOCKED', 'REVERSE')
+MODES = ('SEARCH', 'PUSH', 'APPROACH', 'CHASE', 'BLOCKED', 'REVERSE', 'KICK')
 INFEASIBLE = ('infeasible', 'infeasible_inaccurate', 'unbounded', 'unbounded_inaccurate')
 
 
@@ -126,7 +126,11 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
     set_target = getattr(pusher, 'set_target', None)
     if set_target is not None:
         set_target(np.array(scn.target_xy, float), scn.target_radius)
-    percep = ObstaclePerception(obstacles, walls, seed=seed + 2, **scn.obstacle_sensing) if perception else None
+    if perception == 'lidar':                            # simulated 2D LiDAR + LidarObstacleDetector (lidar_obstacles.py)
+        from .lidar_obstacles import LidarParams, SimLidarPerception
+        percep = SimLidarPerception(obstacles, walls, seed=seed + 2, lidar=LidarParams(rate=20.0))
+    else:
+        percep = ObstaclePerception(obstacles, walls, seed=seed + 2, **scn.obstacle_sensing) if perception else None
     mstats = dict(times=[], failures=0, infeasible=0, soft_violations=0, slack_max=0.0, slack_tol=0.02, statuses={})
     instrument_mpc(pusher, mstats)
     ctrl_errors = 0
@@ -189,7 +193,11 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
             _, x, y, yaw, vv = pose_hist[i] if pose_hist else (0, *car.pose, car.v)
             pm = (x + rng.normal(0, pose_noise[0]), y + rng.normal(0, pose_noise[0]), yaw + rng.normal(0, pose_noise[1]))
             if set_obs is not None and percep is not None:
-                set_obs(percep.perceive(car.pose, t), t)
+                if perception == 'lidar':
+                    ball_est = pusher.tracker.p if pusher.tracker.has else None
+                    set_obs(percep.perceive(car.pose, t, ball_xy=ball_est, pose_est=pm), t)
+                else:
+                    set_obs(percep.perceive(car.pose, t), t)
             try:
                 vc, sc = pusher.update(t, pm, vv + rng.normal(0, 0.02), car.yaw_rate, t_pose=tp)
             except Exception as exc:                        # what ball_push_node does: publish zero, keep going

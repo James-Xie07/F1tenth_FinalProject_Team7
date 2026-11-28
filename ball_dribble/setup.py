@@ -18,5 +18,6 @@ setup(
         'ball_detector_node = ball_dribble.ball_detector_node:main',
         'ball_sim_node = ball_dribble.ball_sim_node:main',
         'ball_viz_node = ball_dribble.ball_viz_node:main',
+        'lidar_obstacle_node = ball_dribble.lidar_obstacle_node:main',
     ]},
 )

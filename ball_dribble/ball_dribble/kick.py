@@ -76,3 +76,171 @@ def predict_robust(p0, speed, heading, walls=None, obstacles=(), prm=None, speed
 def roll_distance(speed, roll_decel):
     """Free-roll distance on a flat floor without contacts [m]."""
     return speed * speed / (2.0 * roll_decel)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Kick decision: J = min(J_dribble, J_kick), both as the time to bring the ball to a common point on the path
+# ---------------------------------------------------------------------------------------------------------------------
+def travel_time(path, s_from, s_to, v0, profile, accel, ds=0.1, return_v=False):
+    """Time to go from s_from to s_to (forward, along the loop) starting at speed v0, following the speed profile
+    (array over path.s: v_ref = ball held, v_free = car only) with forward acceleration `accel`.  The profile already
+    contains the braking before corners."""
+    d = (s_to - s_from) % path.length
+    if d <= 1e-6:
+        return (0.0, v0) if return_v else 0.0
+    n = max(1, int(math.ceil(d / ds)))
+    h = d / n
+    s = s_from + h * (np.arange(n) + 0.5)
+    vp = np.interp(s % path.length, path.s, profile, period=path.length)
+    t, v = 0.0, max(v0, 0.05)
+    for k in range(n):
+        v_next = min(vp[k], math.sqrt(v * v + 2.0 * accel * h))
+        v_next = max(v_next, 0.05)
+        t += 2.0 * h / (v + v_next)
+        v = v_next
+    return (t, v) if return_v else t
+
+
+def _progress(path, s0, s):
+    """Signed forward progress from s0 to s along the loop (-L/2 .. L/2)."""
+    d = (s - s0) % path.length
+    return d - path.length if d > path.length / 2 else d
+
+
+def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), prm=None, e_walls=(0.45, 0.85),
+                  target=None, target_s=None, accel=1.0, reacquire_overhead=0.5, stage_dist=0.6, min_gain_dist=1.5,
+                  wall_min=0.10, beyond=2.0, t0=0.0, margin=0.5, release_loss=0.4, t_catch_min=1.0):
+    """Should the ball be released now?
+
+    path: PathRef of the current (planned) ball path, with v_ref (ball-held profile) and v_free (car-only profile).
+    ball_p, ball_v: ball position / velocity if released now (world).  car_s, car_v: car progress on the path and speed.
+    Returns dict(kick, J_dribble, J_kick, reason, preds) - J are times to bring the ball to s_cmp = rest point + `beyond`
+    (or into the target if the predicted roll ends in it).  The worst case over `e_walls` is used.
+
+    Re-acquisition model: after the release (the car slows by `release_loss` to let the ball go) the car follows the path
+    with its car-only profile (v_free) and re-catches the ball - rolling or at rest - when it has caught up with it, but
+    not before `t_catch_min`; then `reacquire_overhead` for the final alignment and touch, then dribbling (v_ref) from the
+    ball's speed at that moment.  kick = eligible and J_kick + margin < J_dribble."""
+    prm = prm or BallParams()
+    s_b = float(path.project(np.asarray(ball_p, float))[0])
+    preds, worst = [], None
+    for ew in e_walls:
+        r = predict_roll(ball_p, ball_v, walls, obstacles, replace(prm, e_wall=ew), t0=t0, target=target, dt=0.01, t_max=15.0)
+        s_traj = np.array([path.project(q)[0] for q in r['traj'][::10]] + [path.project(r['rest'])[0]])
+        prog = np.array([_progress(path, s_b, s) for s in s_traj])
+        r['gain'] = float(prog[-1])
+        r['backwards'] = bool(np.max(prog) - prog[-1] > 0.5 or np.min(prog) < -0.3)
+        r['rest_wall'] = float(walls.dist(*r['rest'])) if walls is not None else math.inf
+        preds.append(r)
+        if worst is None or r['gain'] < worst['gain']:
+            worst = r
+    out = dict(kick=False, J_dribble=math.nan, J_kick=math.nan, reason='', preds=preds)
+    for r in preds:
+        if r['obstacle_hits']:
+            out['reason'] = 'ball would hit an obstacle'
+            return out
+        if r['backwards']:
+            out['reason'] = 'ball would roll back'
+            return out
+        if r['rest_wall'] < prm.radius + wall_min:
+            out['reason'] = 'ball would stop against a wall'
+            return out
+    if worst['gain'] < min_gain_dist:
+        out['reason'] = 'gain %.1f m too small' % worst['gain']
+        return out
+    s_rest = (s_b + worst['gain']) % path.length
+    finishes = target is not None and all(r['rest_in_target'] for r in preds)
+    if target_s is not None and not finishes:
+        d_target = _progress(path, s_b, target_s)
+        if 0 < d_target < worst['gain'] + beyond:
+            out['reason'] = 'would roll past the target'
+            return out
+    if finishes:
+        s_cmp = target_s if target_s is not None else s_rest
+        J_kick = max(r['t_rest'] for r in preds)
+    else:
+        s_cmp = (s_rest + beyond) % path.length
+        J_kick = max(_catch_time(path, r, s_b, car_s, car_v, s_cmp, accel, reacquire_overhead, stage_dist, release_loss,
+                                 t_catch_min) for r in preds)
+    J_dribble = travel_time(path, s_b, s_cmp, car_v, path.v_ref, accel)
+    out.update(J_dribble=J_dribble, J_kick=J_kick, s_cmp=s_cmp, finishes=finishes, gain=worst['gain'])
+    out['kick'] = bool(J_kick + margin < J_dribble)
+    out['reason'] = 'ok' if out['kick'] else 'dribbling is faster'
+    return out
+
+
+def _catch_time(path, r, s_b, car_s, car_v, s_cmp, accel, overhead, stage_dist, release_loss, t_catch_min, dt=0.05):
+    """Time from the release until the ball is back in the scoop and pushed on to s_cmp (see kick_decision)."""
+    traj, dt_traj = r['traj'], 0.01
+    t_rest = r['t_rest']
+    v, s_car, t = max(car_v - release_loss, 0.1), 0.0, 0.0       # car progress relative to car_s
+    gap0 = _progress(path, car_s, s_b)                             # ball ahead of the car's path position
+    L = path.length
+    while t < 30.0:
+        t += dt
+        vp = float(np.interp((car_s + s_car) % L, path.s, path.v_free, period=L))
+        v = min(vp, v + accel * dt) if v < vp else vp
+        s_car += v * dt
+        k = min(len(traj) - 1, int(round(t / dt_traj)))
+        prog_ball = gap0 + _progress(path, s_b, float(path.project(traj[k])[0]))
+        if s_car + stage_dist > prog_ball:                         # the car cannot pass the ball: it waits behind it
+            s_car = prog_ball - stage_dist
+            v = min(v, max(prog_ball - s_car, 0.0) / dt)
+        if t < t_catch_min or s_car + stage_dist < prog_ball - 0.05:
+            continue
+        # caught up: take the ball back only once it has slowed to the dribbling speed there (letting a faster ball roll
+        # on is free progress), or when it has stopped
+        v_ball = 0.0 if t >= t_rest else float(np.linalg.norm(traj[min(k + 1, len(traj) - 1)] - traj[k]) / dt_traj)
+        s_catch = (s_b + prog_ball - gap0) % L
+        v_ref_here = float(np.interp(s_catch, path.s, path.v_ref, period=L))
+        if v_ball <= v_ref_here + 0.15 or t >= t_rest:
+            return t + overhead + travel_time(path, s_catch, s_cmp, v_ball, path.v_ref, accel)
+    return math.inf
+
+
+def _runup(path, s_from, s_release, v_from, accel, max_speed=None, ds=0.1):
+    """Time and speed at s_release when the ball stays held until there: the ball-hold limits (steady-turn yaw rate,
+    braking within the budget) apply to every curve BEFORE the release, the braking for what comes after does not."""
+    d = (s_release - s_from) % path.length
+    if d <= 1e-6:
+        return 0.0, v_from
+    n = max(1, int(math.ceil(d / ds)))
+    h = d / n
+    s = (s_from + h * np.arange(n + 1)) % path.length
+    kap = np.interp(s, path.s, path.kappa, period=path.length)
+    kr = np.abs(path.rear_curvature(kap))
+    mu = path.budget()
+    vmax = np.minimum(np.interp(s, path.s, path.v_free, period=path.length),
+                      np.sqrt(mu / path.x_b) / np.maximum(kr, 1e-6))
+    if max_speed is not None:
+        vmax = np.minimum(vmax, max_speed)
+    v = vmax.copy()
+    for i in range(n - 1, -1, -1):                                  # braking with the ball held, up to the release
+        v[i] = min(v[i], math.sqrt((v[i + 1] ** 2 + 2 * h * mu) / (1 + 2 * h * kr[i] ** 2 * path.x_b)))
+    v[0] = min(v[0], max(v_from, 0.05)) if v_from < v[0] else v[0]
+    t = 0.0
+    for i in range(n):                                              # forward: acceleration
+        v[i + 1] = min(v[i + 1], math.sqrt(v[i] ** 2 + 2 * accel * h))
+        t += 2 * h / max(v[i] + v[i + 1], 1e-3)
+    return t, float(v[-1])
+
+
+def plan_release(path, s_from, v_from, s_release, walls=None, obstacles=(), prm=None, e_walls=(0.45, 0.85), accel=1.0,
+                 max_speed=None, margin=0.5, **kw):
+    """Planned kick: from the decision point (s_from, speed v_from, ball held) the car dribbles WITHOUT the ball-hold
+    braking up to s_release (it only accelerates, up to max_speed / its car-only profile), releases the ball there along
+    the path heading, then follows and re-catches it (kick_decision's model).  Compared with dribbling from s_from under
+    the ball-hold profile.  Returns kick_decision's dict plus t_to_release, v_release, J_dribble_total, J_kick_total."""
+    t_r, v_r = _runup(path, s_from, s_release, v_from, accel, max_speed)
+    xy, yaw = path.at(s_release)[:2]
+    d = kick_decision(path, xy, (v_r * math.cos(yaw), v_r * math.sin(yaw)), (s_release - 0.5) % path.length, v_r,
+                      walls=walls, obstacles=obstacles, prm=prm, e_walls=e_walls, accel=accel, margin=0.0, **kw)
+    d.update(t_to_release=t_r, v_release=v_r)
+    if not math.isfinite(d['J_kick']):
+        d['kick'] = False
+        return d
+    d['J_kick_total'] = t_r + d['J_kick']
+    d['J_dribble_total'] = travel_time(path, s_from, d['s_cmp'], v_from, path.v_ref, accel)
+    d['kick'] = bool(d['J_kick_total'] + margin < d['J_dribble_total'])
+    d['reason'] = 'ok' if d['kick'] else 'dribbling is faster'
+    return d

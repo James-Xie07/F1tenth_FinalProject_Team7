@@ -102,6 +102,10 @@ def scenario_from_name(name):
     """'levine2nd_level4_s3' -> generate(4, 3); 'levine2nd_near_ball_s1' -> generate(0, 1, family='near_ball')."""
     map_name, rest = name.split('_', 1)
     fam, seed = rest.rsplit('_s', 1)
+    if fam.startswith('lap') and 'x' in fam:                  # lap scenarios: levine2nd_lap5x2_s0 (laps.py)
+        from .laps import generate_lap
+        nl, ns = fam[3:].split('x')
+        return generate_lap(int(nl), int(ns), int(seed), map_name)
     if fam.startswith('level') and fam[5:].isdigit():
         return generate(int(fam[5:]), int(seed), map_name)
     return generate(0, int(seed), map_name, family=fam)
@@ -224,6 +228,10 @@ def main(argv=None):
     ap.add_argument('--traces', action='store_true')
     ap.add_argument('--set', action='append', help='Config override key=value (JSON value)')
     ap.add_argument('--no-stop', action='store_true', help='keep running after the target is reached')
+    ap.add_argument('--sim-roll-decel', type=float, default=None,
+                    help='rolling deceleration of the SIMULATED ball (default BallParams 0.35); set ball_roll_decel too')
+    ap.add_argument('--perception', default='ideal', choices=('ideal', 'lidar'),
+                    help="obstacle perception: 'ideal' (range + line of sight) or 'lidar' (simulated scan + detector)")
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--scenarios', nargs='*', default=[], help='explicit names, e.g. levine2nd_level4_s3 levine2nd_near_ball_s1')
     a = ap.parse_args(argv)
@@ -234,7 +242,11 @@ def main(argv=None):
     scns = build_suite(levels, fams, seeds, fseeds, a.map)
     scns += [scenario_from_name(n) for n in a.scenarios]
     print('%d scenarios, controller %s, overrides %s' % (len(scns), a.controller, parse_overrides(a.set)), flush=True)
-    run_suite(scns, a.controller, parse_overrides(a.set), a.out, a.jobs, a.traces, dict(stop_on_reach=not a.no_stop), quiet=a.quiet)
+    run_kw = dict(stop_on_reach=not a.no_stop, perception='lidar' if a.perception == 'lidar' else True)
+    if a.sim_roll_decel is not None:
+        from .physics import BallParams
+        run_kw['ball_prm'] = BallParams(roll_decel=a.sim_roll_decel)
+    run_suite(scns, a.controller, parse_overrides(a.set), a.out, a.jobs, a.traces, run_kw, quiet=a.quiet)
 
 
 if __name__ == '__main__':

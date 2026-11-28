@@ -1,0 +1,10 @@
+# levine_2nd.yaml with the side corridors closed (scripts/close_levine_map.py --max-dist 1.25)
+image: levine_2nd_closed.png
+resolution: 0.05
+origin:
+- -15.174
+- -43.331
+- 0.0
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

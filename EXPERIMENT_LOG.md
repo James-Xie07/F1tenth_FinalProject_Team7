@@ -256,3 +256,52 @@ Changes (all opt-in `Config` fields, defaults = previous behaviour):
   2 m/s.
 * `scripts/calibrate_wall.py`: wall restitution from camera data; self-test on simulated bounces: median of 3 bounces within
   0.02 of the true e (0.45–0.85).
+
+## E15 — MPC speed set-point ignores the speed-loop lag (`mpc_lag_comp`)
+
+* **Finding (2 m/s laps):** every dribble-only lap at 2 m/s lost the ball at the first corner. The speed profile and the
+  MPC plan were right (planned −0.26 m/s², the ball-hold limit), but the MPC sent `v_pred + a0·0.05 s` as the speed
+  set-point; the car's speed loop is a 0.25 s first-order lag, so a set-point 1.3 cm/s below the speed gives only
+  ~0.05–0.08 m/s² of braking. The car reached the corner too fast; once turning, the `x_b·ω²` term uses up the whole hold
+  budget and braking becomes forbidden (`amin = 0`).
+* **Fix:** `out_time = control_period + speed_tau` (`mpc_lag_comp`). Obstacle-free Levine lap at 2 m/s: ball lost →
+  **38.2 s, 100 % contact** (profile estimate 37.2 s). A profile braking margin (`profile_brake_scale` 0.8) is not
+  needed (39.2 s).
+* **Consequence:** the E14 speed-study numbers at ≥ 1 m/s were obtained without the fix (they hold for that controller).
+  Not yet in `IMPROVED`; needs the 0.5 m/s regression check first.
+
+## Closed map (`levineclosed`)
+
+* Owner: the real track is a closed rectangle. `scripts/close_levine_map.py` turns free space farther than 1.25 m from the
+  ball path into wall. A first version at 1.6 m left pockets at the old openings into which kicked balls rolled and got
+  stuck (both kicks of the first closed-loop kick run) → 1.25 m (trims the widest corners by ≤ 0.3 m).
+
+## LiDAR obstacle detection (`lidar_obstacles.py`, `lidar_obstacle_node.py`, `benchmark --perception lidar`)
+
+* Owner: obstacles must be found by the car, not given. Scan → map points (localisation pose) → drop mapped walls
+  (12 cm), far points, ball, car → clusters → circles; tracks confirmed after 3 hits, kept when out of view, dropped after
+  15 scans in which they should be visible but are not; stable ids (the controller's tracker estimates velocities per id).
+* Fit: a single scan sees one face of a box → radius underestimated (outline up to 16 cm outside the circle). Tracks keep
+  their points from all viewpoints and fit the enclosing circle, unioned with the single-scan estimate. Evaluated on 4 lap
+  layouts × 14 obstacles at the moment the car is 1.5 m before each obstacle: with `radius_scale` 1.3: outline outside
+  ≤ 3.8 cm, radius +9.6 cm over the bounding radius; 1.15 (kept): ≤ ~5 cm, ≈ +8 cm; multi-view fit alone: up to 9 cm out.
+* Static dev set (12, 0.5 m/s, `results/lidar_dev_v0.5`, radius_scale 1.3): 8/12 vs 12/12 ideal, **0 collisions**; the
+  failures are blocked stops at gates (level 3, `narrow`, `near_target`): inflated circles make 0.55–0.75 m gates look
+  shut. Re-run with 1.15 in `results/lidar_dev2_v0.5`.
+* ROS node smoke test with real ROS 2 (`test/ros_lidar_node_smoke.py`): one obstacle published at 1 cm error.
+* Not covered: the f1tenth_gym ROS simulator's scan does not contain the simulated obstacles.
+
+## Kick planner (`kick.py`, `kick_mode`)
+
+* "Release now at the current speed" never wins (≈ −0.5 s everywhere): the dribble speed near a corner is already low.
+  The gain is skipping the held-ball braking before a corner, so the kick is a **plan**: dribble at full speed to a
+  release point, let the ball go, re-catch it while it rolls once it has slowed to the dribble speed (`plan_release`).
+* First plan model let the run-up pass through an earlier corner with the ball held at full speed (ball lost at that
+  corner). Fixed: the run-up keeps the ball-hold limits for every curve before the release; only the NEXT corner is
+  planned.
+* Planned saving per lap (obstacle-free loop, analysis only), vs rolling deceleration of the ball:
+  0.35 m/s² (current placeholder): ≈ 0 at 1–2 m/s, ~3.5 s at 3 m/s; 0.20: ~4.7 s of 45 s at 2 m/s; 0.10: ~5.6 s of 62 s
+  at 2 m/s. **The rolling deceleration decides whether kicking is worth it — measure it.**
+* Closed loop, 2 m/s, roll 0.35: the planner evaluates every corner and correctly never kicks (38.2 s, same as dribbling).
+  Roll 0.20: kicks were executed but the balls rolled into the 1.6 m-closing pockets (see Closed map). Re-run in
+  `results/lapc_kick*`.

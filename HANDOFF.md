@@ -16,18 +16,27 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 1. What is running / latest state (2026-11-28)
+## 1. What is running / latest state (2026-11-28, kick phase in progress)
 
-* Nothing is running.
-* **Obstacle-avoidance phase finished.** Final configuration = `benchmark.IMPROVED` (adds the reverse manoeuvre and the
-  safety governor, E11/E12). Results: static 85/95, 0 collisions; held-out 25/29, 0 collisions; speed study up to 2 m/s
-  (FINAL_ENGINEERING_REPORT.md §3). The owner set the bar at ≥ 85 % static with 0 collisions and asked to stop chasing the
-  remaining stalls.
-* **Next: the hybrid dribble/kick controller** — design in `HYBRID_KICK_DESIGN.md` (owner input: lap time is the main metric;
-  obstacles sparse, ≤ 5 per long side / ≤ 2 per short side, never just after a corner; use wall bounces to aim the kick;
-  plan over e_wall 0.45–0.85 until measured). First block done: `kick.py` (released-ball prediction).
-* Real-car launch: `ros2 launch ball_dribble car.launch.py obstacles:=true obstacle_file:=...` (config/car_obstacles.yaml);
-  the owner may run it; obstacles come only from the file.
+* Obstacle-avoidance phase finished and committed (`792849f`): static 85/95, 0 collisions; held-out 25/29
+  (FINAL_ENGINEERING_REPORT.md).
+* **Since then (uncommitted at the time of writing, see EXPERIMENT_LOG "Kick phase"):**
+  * **Closed map `levineclosed`** (`maps/levine_2nd_closed.*`, `scripts/close_levine_map.py`): the Levine loop with the
+    side corridors / junction closed, as it will be for the real tests (owner, 2026-11-28). **Use it for all lap / kick
+    work.** The original `levine2nd` map has open side corridors where a kicked or lost ball can roll away for good.
+  * **LiDAR obstacle detection** (owner wants obstacles found, not given): `lidar_obstacles.py` (detector, simulated
+    scan), `lidar_obstacle_node.py` (ROS, publishes `/lidar_obstacles`), `car.launch.py lidar_obstacles:=true`, offline
+    `benchmark --perception lidar`. Obstacles must cross the LiDAR scan plane. The ROS-simulator (f1tenth_gym) scan does
+    not contain the simulated obstacles; only the offline simulator tests the full chain.
+  * **MPC speed-lag bug** (`mpc_lag_comp`): the MPC sent `v + a0·0.05 s` as the speed set-point; the car's first-order
+    speed loop (0.25 s) then realised ~1/5 of the planned braking. Harmless at 0.5 m/s, fatal at 2 m/s (ball lost at the
+    first corner of every lap). With the fix the obstacle-free 2 m/s lap takes 38.2 s, 100 % contact. **All earlier 2 m/s
+    numbers (speed study) were obtained without it.** Not yet in `IMPROVED` (needs the 0.5 m/s regression check).
+  * Kick planner: `kick.py` (`plan_release`, `kick_decision`), controller `kick_mode` (KICK mode). See §9 and
+    HYBRID_KICK_DESIGN.md. Lap scenarios: `laps.py` (`levineclosed_lap5x2_s0` = ≤ 5 obstacles per long side, ≤ 2 per
+    short side).
+* Owner decisions: ≥ 85 % static with 0 collisions is enough; lap time at a decent speed is the main metric; obstacles
+  sparse, never right after a corner; obstacles should be detected by the LiDAR; the real track is a closed rectangle.
 
 ## 2. State of the code
 
@@ -73,7 +82,6 @@ level 2, `direct`, `near_ball`, `sudden` (1 each). Per group: `python3 -m ball_d
 | `r2_improved_e10/` | current controller, full suite | valid; same scenario set the next baseline run will use |
 | `iter0_improved/` | E1, first obstacle-aware version | superseded (77 % reported, 61 % with walls counted) |
 | `dev_e7d/` | 41-run dev sample after E7d | historical |
-| `iter1_improved_aborted/` | aborted run | ignore / delete |
 | `ros_live/` | one live ROS-simulator run (f1tenth_gym dynamics), level 2 s0 | success, 29.8 s, 0 collisions. The `ball_sim_node` traceback in the log is an `ExternalShutdownException` at SIGINT after the run |
 | `figures/baseline_examples.png` | baseline trajectories | |
 
@@ -187,7 +195,7 @@ To try higher speeds (in this order):
 
 ## 8. Next steps (in order) — items 1–5 and 7 done 2026-11-28 (sweeps cut short by decision, see FINAL_ENGINEERING_REPORT §3.8)
 
-1. Run `baseline_v2` (commands in `results/run_queue_1.sh`) for a fair comparison and as the regression check that
+1. Run `baseline_v2` (done 2026-11-28, `results/baseline_v2`) for a fair comparison and as the regression check that
    `obstacle_mode=false` reproduces `baseline/` apart from the corrected metrics; commit `r2_improved_e10` and it.
 2. Fix the static-obstacle stalls (§7); E8 (`avoid_dp_order=2`) is one candidate (`r3_improved_dp2` run in the queue file).
 3. Held-out validation (levels with seeds 10–19, families 5–9), baseline and final.
