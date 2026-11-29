@@ -251,6 +251,8 @@ def main(argv=None):
     ap.add_argument('--cam', action='append', default=[],
                     help='simulated camera override CameraParams key=value (angles in degrees with a _deg suffix), '
                          'e.g. --cam pitch_deg=18')
+    ap.add_argument('--obs-range', type=float, default=None,
+                    help="ideal perception: report obstacles this far ahead (scenario default 4 m; the LiDAR detector: 8 m)")
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--scenarios', nargs='*', default=[], help='explicit names, e.g. levine2nd_level4_s3 levine2nd_near_ball_s1')
     a = ap.parse_args(argv)
@@ -260,6 +262,9 @@ def main(argv=None):
     levels = list(LEVELS) if a.levels == [-1] else a.levels
     scns = build_suite(levels, fams, seeds, fseeds, a.map)
     scns += [scenario_from_name(n) for n in a.scenarios]
+    if a.obs_range is not None:
+        for sc in scns:
+            sc.obstacle_sensing = dict(sc.obstacle_sensing or {}, range=a.obs_range)
     print('%d scenarios, controller %s, overrides %s' % (len(scns), a.controller, parse_overrides(a.set)), flush=True)
     run_kw = dict(stop_on_reach=not a.no_stop, perception='lidar' if a.perception == 'lidar' else True)
     from .physics import BallParams, CameraParams, CarParams, LEGACY_BALL, LEGACY_CAMERA, LEGACY_CAR, LEGACY_SCOOP_APEX_X

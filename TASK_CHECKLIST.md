@@ -92,7 +92,10 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Foxglove: car body + scoop + ball (`/ball_sim_node/scene`); gym map with obstacles (its LiDAR sees them);
       `lidar_obstacles:=true` launch option
 - [ ] Live ROS: ball lost beside the scoop -> long SEARCH; scored live runs per level (IMPROVED, FAST 1 m/s, LiDAR)
-- [ ] Measured-plant closed-lap set re-run (E21b)
-- [ ] LiDAR at 1.5-2 m/s (S-bend loss, target miss after a corner)
-- [ ] Kick: early release check (E17d), robust kicks at 5 m/s
-- [ ] FAST with moving obstacles; phantom-ball check
+- [x] Measured-plant lap set (E24): held-ball budget 0.11 m/s^2 limits dribbling; best: 8 m look-ahead + hold_margin 0.9
+      (53.7-56.5 s, one 1 mm graze left)
+- [x] Kick: E17d fixed (`kick_commit`), wall-aware tracker (`track_walls`), release-position tolerance (`kick_pos_tol`):
+      safe, no lap gain yet (E25)
+- [ ] Kick lap gain: control the release state (ball centred, heading), corner-61 release
+- [ ] Dribble: fix the 1 mm graze at 1.3 m/s; validate 8 m range with --perception lidar; then a preset
+- [-] Moving obstacles, dense/slalom layouts: dropped (owner, 2026-11-29)

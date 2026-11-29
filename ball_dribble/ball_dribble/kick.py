@@ -109,7 +109,8 @@ def _progress(path, s0, s):
 
 def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), prm=None, e_walls=(0.45, 0.85),
                   target=None, target_s=None, accel=1.0, reacquire_overhead=0.5, stage_dist=0.6, min_gain_dist=1.5,
-                  wall_min=0.10, beyond=2.0, t0=0.0, margin=0.5, release_loss=0.4, t_catch_min=1.0, heading_tol=0.0):
+                  wall_min=0.10, beyond=2.0, t0=0.0, margin=0.5, release_loss=0.4, t_catch_min=1.0, heading_tol=0.0,
+                  pos_tol=0.0):
     """Should the ball be released now?
 
     path: PathRef of the current (planned) ball path, with v_ref (ball-held profile) and v_free (car-only profile).
@@ -126,9 +127,11 @@ def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), 
     preds, worst = [], None
     sp, hd = float(np.hypot(*ball_v)), math.atan2(ball_v[1], ball_v[0])
     headings = (0.0,) if heading_tol <= 0 else (-heading_tol, 0.0, heading_tol)   # robust to the release direction
-    for ew, dh in [(ew, dh) for ew in e_walls for dh in headings]:
+    shifts = (0.0,) if pos_tol <= 0 else (-pos_tol, 0.0, pos_tol)                  # ... and to where it happens
+    for ew, dh, ds in [(ew, dh, ds) for ew in e_walls for dh in headings for ds in shifts]:
         vv = (sp * math.cos(hd + dh), sp * math.sin(hd + dh))
-        r = predict_roll(ball_p, vv, walls, obstacles, replace(prm, e_wall=ew), t0=t0, target=target, dt=0.01, t_max=15.0)
+        p0 = np.asarray(ball_p, float) + ds * np.array([math.cos(hd), math.sin(hd)])
+        r = predict_roll(p0, vv, walls, obstacles, replace(prm, e_wall=ew), t0=t0, target=target, dt=0.01, t_max=15.0)
         s_traj = np.array([path.project(q)[0] for q in r['traj'][::10]] + [path.project(r['rest'])[0]])
         prog = np.array([_progress(path, s_b, s) for s in s_traj])
         r['gain'] = float(prog[-1])

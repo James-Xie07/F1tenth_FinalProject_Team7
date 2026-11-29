@@ -39,6 +39,8 @@ class Config:
     hold_margin: float = 0.75          # fraction of the ball's rolling decel the pusher may use (see PathRef._profile)
     profile_brake_scale: float = 1.0   # the speed profile brakes at this fraction of the ball-hold budget, so the car (which
                                        # lags the profile and may not brake harder with the ball held) can catch up; 1 = original
+    profile_turn_scale: float = 1.0    # steady turns may use this fraction of the ball-hold budget (the rest stays available
+                                       # for braking in the curve; 1 = original)
     lat_accel_limit: float = 0.0       # [m/s^2] lateral acceleration cap in turns, v <= sqrt(limit / curvature): slows the corners so max_speed can be
                                        # raised for the straights.  0 = off (only the ball-hold limit of PathRef._profile applies)
     # ---- car ----
@@ -77,6 +79,7 @@ class Config:
     meas_sigma: float = 0.015
     accel_sigma: float = 0.5
     gate: float = 25.0
+    track_walls: bool = False          # the tracker's free-ball prediction bounces off the map walls (needs the map)
     lost_time: float = 1.2             # not seen for this long and not in contact -> lost [s]
     # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
     obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
@@ -122,6 +125,7 @@ class Config:
     safety_hard_brake: float = 1.5     # deceleration assumed for a hard stop (car-only) [m/s^2]
     safety_stop_slack: float = 0.05    # (safety_speed_aware) hard stop when the ball-pace stopping distance reaches the first
                                        # predicted penetration minus this [m]; negative = stop that far before it
+    safety_latch: bool = False         # (safety_speed_aware) after a hard stop, stay stopped while the MPC plan still penetrates
     safety_penetration: float = 0.03   # a predicted penetration deeper than this (not a graze) can trigger the hard stop [m]
     safety_margin_free: float = 0.0    # safety filter margin floor outside MPC PUSH (Stanley-driven APPROACH/CHASE/SEARCH) [m]
     safety_governor: bool = False      # safety filter outside MPC PUSH: cap the speed so the car can stop (chase_brake) before
@@ -152,6 +156,10 @@ class Config:
     kick_corner_kappa: float = 0.25    # base-path curvature that marks a corner [1/m]
     kick_target: bool = True           # (with kick_mode) finish with a release that rolls the ball onto the target
     kick_roll_tol: float = 0.15        # the target release must land for a rolling deceleration +- this fraction
+    kick_commit: bool = False          # E17d fix: re-check the release with the predicted release state at the commit point
+                                       # (last point where the run-up is still slow enough to brake for the corner with the
+                                       # ball held); cancel there if needed, otherwise release at the release point for sure
+    kick_pos_tol: float = 0.0          # the plan must also work for a release this far earlier / later along the heading [m]
     kick_heading_tol: float = 0.25     # the plan must work for release headings +- this (the car may already be turning) [rad]
 
     def __post_init__(self):
@@ -289,7 +297,7 @@ class PathRef:
         kr = np.abs(self.rear_curvature(self.kappa))
         n = len(kr)
         v = np.full(n, cfg.max_speed)
-        v = np.minimum(v, np.sqrt(mu / self.x_b) / np.maximum(kr, 1e-6))          # steady turn: w^2 x_b <= mu
+        v = np.minimum(v, np.sqrt(mu * cfg.profile_turn_scale / self.x_b) / np.maximum(kr, 1e-6))   # steady turn: w^2 x_b <= mu (x scale)
         if cfg.lat_accel_limit > 0:
             v = np.minimum(v, np.sqrt(cfg.lat_accel_limit / np.maximum(kr, 1e-6)))
         v = np.maximum(v, cfg.v_min)
@@ -413,7 +421,8 @@ class BallTracker:
             px, py, pyaw, pv, pw = self.pose_at(ta)
             scoop_w = car_to_world((px, py, pyaw), self.scoop)
             vel_at = car_velocity_field((px, py, pyaw), pv, pw)
-            self.p, self.v, touching = ball_step(self.p, self.v, dt, self.prm, scoop_w, vel_at, None)
+            self.p, self.v, touching = ball_step(self.p, self.v, dt, self.prm, scoop_w, vel_at,
+                                                 getattr(self, 'walls', None) if self.cfg.track_walls else None)
             F = np.eye(4)
             F[0, 2] = F[1, 3] = dt
             Q = np.diag([1e-6, 1e-6, q * dt, q * dt])
@@ -754,7 +763,11 @@ class BallPusher:
             horizon = max(cfg.safety_time, v0 / cfg.safety_hard_brake + delay + 0.4)
             budget = self.path.budget()
             hit = self._mpc_first_penetration(t, horizon, -cfg.safety_penetration)
-            if hit is not None and v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - cfg.safety_stop_slack:
+            if hit is None:
+                self._hard_stop = False
+            if hit is not None and (v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - cfg.safety_stop_slack
+                                    or (cfg.safety_latch and getattr(self, '_hard_stop', False))):
+                self._hard_stop = True                                 # (safety_latch: stay stopped while it persists)
                 return 0.0, steer_cmd, True                            # real penetration ahead, too close for the ball's pace
             graze = self._mpc_first_penetration(t, min(horizon, cfg.safety_time), cfg.safety_margin + 0.01)
             if hit is None and graze is None:
@@ -1004,7 +1017,7 @@ class BallPusher:
                 continue
             d = plan_release(self.base_path, s_bb, v, s_r, walls=self.walls, obstacles=self.obstacles, prm=prm,
                              e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), max_speed=v_cap, margin=cfg.kick_margin,
-                             target=target, target_s=self.target_s, heading_tol=cfg.kick_heading_tol)
+                             target=target, target_s=self.target_s, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol)
             if 'J_kick_total' not in d:
                 continue
             saving = d['J_dribble_total'] - d['J_kick_total']
@@ -1015,6 +1028,47 @@ class BallPusher:
         if best is not None and best[0] > cfg.kick_margin:
             self.kick_plan = dict(s_release=best[1], v_release=float(best[2]['v_release']), corner=a, saving=best[0])
             rec['s_release'] = best[1]
+            if cfg.kick_commit:
+                self.kick_plan['s_commit'] = self._kick_commit_point(s_bb, v, best[1], float(best[2]['v_release']))
+                rec['s_commit'] = self.kick_plan['s_commit']
+
+    def _kick_commit_point(self, s_bb, v, s_release, v_release):
+        """Last base-path position before s_release where the run-up (accelerating towards v_release, no ball-hold
+        braking) is still at or below the held-ball profile, i.e. where the kick can still be called off."""
+        bp = self.base_path
+        acc = self.push_mpc.cfg.max_accel if self.push_mpc is not None else self.cfg.speed_up
+        d_rel = self._dist_ahead(s_bb, s_release)
+        s_c = s_bb
+        for d in np.arange(0.0, max(d_rel, 0.0), 0.1):
+            v_run = min(v_release, math.sqrt(max(v, 0.0) ** 2 + 2.0 * acc * d))
+            s_d = (s_bb + d) % bp.length
+            if v_run > float(np.interp(s_d, bp.s, bp.v_ref, period=bp.length)) + 0.05:
+                break
+            s_c = s_d
+        return s_c
+
+    def _kick_commit_ok(self, t, pc, v):
+        """At the commit point: predict the release with the ball's current lateral offset and the car's heading error
+        carried to the release point (speed v_release, heading tolerance kick_heading_tol)."""
+        from .kick import kick_decision
+        cfg, tr, kp, bp = self.cfg, self.tracker, self.kick_plan, self.base_path
+        if not tr.has:
+            return False
+        e_b = float(bp.project(tr.p)[1])
+        s_car = bp.project(np.array(pc[:2]))[0]
+        herr = wrap(pc[2] - float(bp.at(s_car)[1]))
+        xy, yaw = bp.at(kp['s_release'])[:2]
+        p_rel = np.asarray(xy) + e_b * np.array([-math.sin(yaw), math.cos(yaw)])     # same lateral offset (left +)
+        hd = float(yaw) + herr
+        vb = kp['v_release'] * np.array([math.cos(hd), math.sin(hd)])
+        prm = BallParams(radius=cfg.ball_radius, e_wall=cfg.ball_e_wall, wall_tangential=cfg.ball_wall_tangential,
+                         roll_decel=cfg.ball_roll_decel)
+        d = kick_decision(bp, p_rel, vb, (kp['s_release'] - 0.5) % bp.length, kp['v_release'], walls=self.walls,
+                          obstacles=self.obstacles, prm=prm, e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi),
+                          target=self.target, target_s=self.target_s, margin=-1e9, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol)
+        self.kick_log.append(dict(t=t, commit_check=d['reason'], herr=herr, e_ball=e_b, p=p_rel.round(3).tolist(), hd=hd,
+                                  v=kp['v_release'], rest=[r['rest'].round(2).tolist() for r in d['preds']]))
+        return bool(d['kick'])
 
     def _kick_consider_target(self, t, s_bb, v):
         """Finish with a release: arrive at v_r and let the ball roll v_r^2 / (2 roll_decel) onto the target, instead of
@@ -1090,7 +1144,8 @@ class BallPusher:
         d = kick_decision(self.base_path, tr.p, vb, s_car, v, walls=self.walls, obstacles=self.obstacles, prm=prm,
                           e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), target=self.target, target_s=self.target_s,
                           margin=-1e9, heading_tol=0.5 * cfg.kick_heading_tol)
-        self.kick_log.append(dict(t=t, release_check=d['reason'], gain=d.get('gain')))
+        self.kick_log.append(dict(t=t, release_check=d['reason'], gain=d.get('gain'), p=np.round(tr.p, 3).tolist(), hd=hd, v=v,
+                                  rest=[r['rest'].round(2).tolist() for r in d['preds']]))
         return bool(d['kick'])
 
     def _kick_step(self, t, pc, v, dt, F):
@@ -1192,6 +1247,7 @@ class BallPusher:
         dt = 0.05 if self.last_t is None else max(1e-3, t - self.last_t)
         self.last_t = t
         tr.add_pose(t_pose, pose, v, yaw_rate)
+        tr.walls = self.walls
         tr.predict_to(t)
         pc, predicted_speed = self.act.predict(pose, v, t_pose, t + cfg.lead, (self.v_cmd, self.steer_cmd))
         in_contact = tr.contact(t)
@@ -1265,9 +1321,20 @@ class BallPusher:
                     self.kick_plan = None
                 if cfg.kick_mode:
                     self._kick_consider(t, s_bb, v)
+                    if (self.kick_plan is not None and 's_commit' in self.kick_plan and not self.kick_plan.get('committed')
+                            and self._dist_ahead(s_bb, self.kick_plan['s_commit']) <= 0.0):
+                        if self._kick_commit_ok(t, pc, v):
+                            self.kick_plan['committed'] = True
+                        else:
+                            self.kick_plan = None                              # called off while it is still safe
                     if self.kick_plan is not None:
                         d_rel = self._dist_ahead(s_bb, self.kick_plan['s_release'])
-                        if d_rel <= 0.0 and not self._kick_release_ok(t, pc, v):
+                        if d_rel <= 0.0 and self.kick_plan.get('committed'):
+                            self._kick_release_ok(t, pc, v)                    # logged only: past the commit point
+                            ok_release = True
+                        else:
+                            ok_release = d_rel > 0.0 or self._kick_release_ok(t, pc, v)
+                        if d_rel <= 0.0 and not ok_release:
                             self.kick_plan = None                              # actual release would be bad: keep dribbling
                         elif d_rel <= 0.0:                                     # release point reached: let the ball go
                             self.kick = dict(t0=t, v_release=max(v, 0.0), kind=self.kick_plan.get('kind', 'corner'))

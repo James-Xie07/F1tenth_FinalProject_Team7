@@ -1,0 +1,91 @@
+{
+ "name": "levine2nd_near_target_s1",
+ "level": 0,
+ "family": "near_target",
+ "seed": 1,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 32.89165275004351,
+ "target_s": 46.91086198507516,
+ "target_xy": [
+  10.67264631074458,
+  -26.882391284360796
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  10.787268898049737,
+  -37.57257525492714,
+  0.5852064254804051
+ ],
+ "ball_xy": [
+  11.210820082549674,
+  -37.29191531102936
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "circle",
+   "x": 11.627576501339998,
+   "y": -27.50824830408804,
+   "radius": 0.09146217680484733,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 11.412545985980396,
+   "y": -27.974716574307976,
+   "radius": 0.15,
+   "hx": 0.08923594217013227,
+   "hy": 0.12194535652220628,
+   "yaw": 2.302545099810345,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 10.248389465497116,
+   "y": -27.316796489417452,
+   "radius": 0.11770178672046294,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 85.1,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.2971,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 132,
+  "kin_path_len": 14.18,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 2,
+  "redraws": 0
+ }
+}

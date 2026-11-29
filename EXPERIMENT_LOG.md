@@ -541,3 +541,76 @@ speed kept in a bounce 0.598; camera mount/pitch as configured.
   REAL_CAR_GUIDE §5d: how to set and check it (`scripts/check_ball_visibility.py`).
 * The failures left at every pitch: `separation` 4/4 lost (the freer-rolling measured ball rolls ~6.5 m after a knock),
   `approach_angle_s1` (the ball starts at 41° bearing, outside the colour FOV, never seen). → E23.
+
+## E23 — Recovery when the ball is lost close by (opt-in `recover_reverse`), `safety_latch`
+
+* Cause of the old live "48 s in SEARCH" (`results/ros_live2/fix_l4_1`) and of the `separation` failures: the ball comes
+  to rest 0.3–0.7 m from the car beside the scoop. The camera loses it at that range/bearing, and after `lost_time` SEARCH
+  drives on along the path although the tracker still knows where the ball is (11 cm error). A forward-only car then
+  needs a lap to see it again.
+* `recover_reverse`: in SEARCH with an estimate within `recover_dist` (1.5 m) of the scoop, last seen < 10 s ago → back up
+  (the existing unstick manoeuvre, steering chosen to point the scoop at the path ahead of the ball), at most 2 times per
+  loss. Never seen at all (e.g. `approach_angle_s1`, ball at 41° bearing, outside the ±34.7° colour FOV): sweep the camera
+  by backing up on a full-lock arc to the left, then to the right.
+* 24-scenario static dev set (IMPROVED, measured plant, 19°): base 19/24, 45 losses; + recover_reverse 20/24;
+  **+ recover_reverse + safety_speed_aware 22/24, 12 losses, 30.0 s vs 31.1 s on the common successes**, but 1 collision
+  run (`level4_s2`, a dense level-4 stall case): after a hard stop the car crept on at ball-pace braking into a 1.4 cm
+  graze. `safety_latch` (after a hard stop, stay stopped while the plan still penetrates) does not catch it (the
+  penetration is below `safety_penetration`). Stopping hard for grazes too brought back the 0.5 m/s losses → reverted.
+  `safety_stop_slack` −0.05: no change. Owner (2026-11-29): dense layouts / slaloms are not needed; IMPROVED left
+  unchanged, the flags stay opt-in.
+
+## E24 — Lap time with the measured plant (FAST, dribble only, closed 4-lap set)
+
+* Speed caps (`results/lapv_*`, profile_brake_scale 0.7, ideal perception 4 m):
+
+  | cap | empty lap | 3 laps × 14 obstacles |
+  |---|---|---|
+  | 1.5 | 60.0 s | 136.6–143.7 s, 3–5 losses each |
+  | 2.0 | 59.2 s | 0/3 (balls lost / stall) |
+  | 3.0 / 5.0 | 56.6 s | 0/3 |
+
+  (Legacy plant: 44.5 s at 1.5, 39 s at 2.0.) The held-ball budget 0.11 m/s² is the limit. With obstacles, the car meets
+  an obstacle reported 4 m ahead at a speed it cannot slow down from with the ball held; the speed-aware safety filter
+  stops hard, the ball is lost and rolls on (the freer ball rolls ~2× as far), up to 75 s in SEARCH.
+* Levers at 1.5 m/s (`results/e24_*`): obstacle range 8 m (what the LiDAR detector reports) alone: s1 55.9 s, others no
+  better. `hold_margin` 0.9 (0.15 already is 0.8 × the measured 0.187) alone: 1 loss per lap, still ~140 s. **Both:**
+  empty 56.5 s, s0 **55.4 s**, s1 **53.7 s**, 0 losses; s2: a 1 mm graze of an obstacle at 1.3 m/s in a curve — the
+  yaw-rate term x_b·w² used the whole budget, so the MPC could not brake at all. → `profile_turn_scale` (steady turns
+  use only this fraction of the budget).
+* `profile_turn_scale` 0.7 (steady turns use 70 % of the budget) with range 8 + hold 0.9: worse (s0 lost, s1/s2 139–143 s;
+  2.0 m/s: 142–153 s or lost) → stays 1.0 (off).
+* Best dribble-only setting found: FAST + `--obs-range 8` (LiDAR range) + `hold_margin` 0.9, 1.5 m/s: 53.7–56.5 s,
+  0 losses, but 1 of 3 obstacle laps with a 1 mm graze. Not yet a preset (needs the graze fixed and a LiDAR check).
+  Empty loop, cap 5 m/s: 56.6 s (hold 0.75) / **52.75 s (hold 0.9)**.
+* Clips: `videos/20_measured_plant_obstacle_lap_53.7s.gif`, `videos/21_measured_plant_FAIL_hardstop_before_dodge.gif`.
+
+## E25 — Kicking with the measured ball (E17d fix, robustness)
+
+* Planning model (`scripts/kick_potential.py`, empty closed loop, 5 m/s cap, hold 0.9): best release per corner saves
+  **24 s per lap with the exact release state**; robust to ±0.1 rad heading and the e_wall range: 9.3 s; also robust to
+  ±0.25 m release position: **5.9 s** (mostly the corner at s = 61, +4.2 s). (E19 with the legacy ball: ~7 s exact, 0
+  robust.)
+* **E17d fix, `kick_commit`:** at planning time the commit point is computed (the last point where the run-up, which
+  has no held-ball braking, is still at or below the held-ball profile, i.e. the kick can still be called off). There
+  `_kick_commit_ok` re-predicts the release with the ball's current lateral offset and the car's heading error. It calls
+  the kick off if needed. Otherwise it commits, and the release happens at the release point without the late
+  cancellation that left the car too fast with the ball (E17d). (A first version had an AttributeError in the commit
+  check: 30 controller errors, ball lost. Fixed.)
+* **`track_walls`:** the tracker's free-ball prediction ignored walls. After a kicked ball bounced out of view the
+  estimate rolled on through the wall, 2+ m off, and recovery searched in the wrong place. Now opt-in: bounces off the
+  map walls.
+* Closed loop (empty loop, 5 m/s, hold 0.9, recover_reverse; dribble-only 52.75 s):
+  - kick_commit, ±0.1 rad: commits the corner-29.7 kick; the actual release is 0.2 m earlier and 0.09 rad off the
+    commit-time prediction, the ball comes to rest against the wall in the corner pocket, and the car cannot get behind it
+    (also with track_walls: it stays next to the ball but loops PUSH/APPROACH/REVERSE) → lost. The release-time check
+    had predicted exactly that.
+  - + `kick_pos_tol` 0.25 (robust to the release position as well): the planner declines corner 29.7 (robust saving
+    0.4 s < margin); for corner 61 the commit check calls the kick off ("would stop against a wall": the ball sat 9 cm
+    off-centre in the scoop). **52.75 s, identical to dribbling, 0 losses.**
+* Conclusion so far: kicking is now safe (it plans, commits or calls off in time, never leaves the car too fast with the
+  ball), but on this 1.5–2 m corridor loop the kicked ball's outcome is chaotic: ±10 cm or ±0.1 rad at release decides
+  between "rolls on into the next leg" and "rests in the corner pocket". To gain the planned ~4–6 s per lap, the release
+  state must be controlled: centre the ball laterally before the release (the MPC's ball-lateral goal), hold the heading
+  on the straight, or pick releases whose rest points stay clear of the pockets over a wider set (the corner-61 release
+  at offset −1 m is the candidate). Next round.

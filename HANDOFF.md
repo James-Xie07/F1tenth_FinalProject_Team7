@@ -16,26 +16,37 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 1. What is running / latest state (2026-11-28, evening)
+## 1. What is running / latest state (2026-11-29)
 
-* Nothing is running.
-* Commits: `792849f` (obstacle phase), `97605c2` (LiDAR, closed map, kick planner, videos), then the commit with this
-  file (FAST preset, kick evaluation, ROS node fix).
-* **Presets:** `benchmark.IMPROVED` (= `config/sim_obstacles_levine2nd.yaml` / `config/car_obstacles.yaml`) is the
-  validated default at 0.5 m/s and with moving obstacles. **`benchmark.FAST`** (mpc_lag_comp, safety_speed_aware,
-  avoid_kappa_speed, car limits) is for higher speeds with static obstacles: closed laps with 14 obstacles, 0 collisions
-  in 24 laps; ideal perception 1–2 m/s all succeed; LiDAR 1 m/s 4/4, 1.5 m/s 2/4, 2 m/s 3/4 (EXPERIMENT_LOG E16b,
-  E18). With the LiDAR also set avoid_margin 0.02 and mpc_obs_margin 0.01.
-* **Kicking** is implemented (`kick_mode`, off) and evaluated: no lap-time gain on this rectangle (E17c).
-* **Live ROS:** ball_push_node's obstacle subscription starved under load (E18) — fixed; live level 3/4 runs now 0
-  collisions. Remaining live issue: the ball is sometimes not seen at the start (long SEARCH).
-* **Map:** use `levineclosed` (closed rectangle, like the real setup) for lap / kick work.
-* **Owner to measure:** `ball_roll_decel` (`scripts/calibrate_ball.py`), wall restitution (`scripts/calibrate_wall.py`),
-  camera pitch. Obstacles must cross the LiDAR scan plane.
-* Videos: `videos/` (19 clips incl. failures and two kicks), `scripts/make_video.py`.
-* **Real car:** REAL_CAR_GUIDE.md (launch order, `car.launch.py obstacles:=true lidar_obstacles:=true [params:=car_fast.yaml]`,
-  calibrations); tuning priorities: PARAMETER_TUNING_GUIDE.md "★ Real car"; architecture: REPOSITORY_ARCHITECTURE.md §0.
-* **Next:** prompt.txt (start a new conversation with it). Known kick flaw: EXPERIMENT_LOG E17d.
+* Owner's direction (2026-11-29): **lap time on the closed loop with sparse static obstacles, and making kicking pay
+  off.** Moving obstacles, dense / slalom layouts: not needed (owner places sparse static obstacles).
+* **Real time (E20):** ball_push_node uses rclpy's EventsExecutor (`executor` parameter), faster MPC parameter
+  updates, and the planner in a background thread (`avoid_async: 1` in the ROS configs). Live /drive 9.7 → 20.0 Hz,
+  tick p95 16 ms. The node logs tick timing every 5 s.
+* **Measured real-car values everywhere (E21):** wheelbase 0.33, scoop apex 0.52, LiDAR offset 0.275, ball rolling decel
+  0.187 (controller 0.15), e_wall 0.563 (0.547–0.609), along-wall speed kept 0.598. `benchmark --legacy` reproduces
+  every result before E21 (verified against r3_final). Scenario generation keeps its old geometry;
+  `scenarios.start_pose` puts the ball in the real scoop.
+* **Camera (E22):** the colour FOV and the mount are modelled. 30° pitch saw the ball only up to ~1 m; **19°
+  recommended** and now the default everywhere (REAL_CAR_GUIDE §5d). Owner to re-mount and check.
+* **Consequence of the measured ball:** held-ball braking budget 0.75 × 0.15 = 0.11 m/s² (was 0.26). Dribbling is much
+  slower: empty closed lap ~60 s at 1.5–2 m/s caps (was 44.5 / 39 s). With 14 obstacles at 1.5 m/s: 137–144 s, 3–5 losses
+  (hard stops before dodges the held ball cannot make; obstacles reported 4 m ahead). E24 in progress.
+* **Kicking (E25, in progress):** with the measured ball the planning model gives ~9 s robust saving per lap
+  (±0.1 rad heading, e_wall range), 24 s with an exact heading (`scripts/kick_potential.py`). `kick_commit` (opt-in)
+  fixes E17d: commit point where the run-up can still be called off, then a release without late cancellation.
+* Recovery (E23, opt-in): `recover_reverse` backs up when the ball is lost close by and out of view, and sweeps the camera
+  when the ball was never seen. `safety_latch` (opt-in). Not in a preset yet.
+* New tools: `scripts/profile_tick.py`, `identify_actuators.py` (owner: cmd_delay / lags), `camera_pitch_study.py`,
+  `check_ball_visibility.py`, `kick_potential.py`, `map_with_obstacles.py`. Foxglove: `/ball_sim_node/scene` (car, scoop,
+  ball). `sim_obstacles.launch.py`: the gym's LiDAR now sees the obstacles; `lidar_obstacles:=true` runs
+  lidar_obstacle_node in the loop.
+* E24 result: best dribble-only = FAST + 8 m obstacle look-ahead + hold_margin 0.9: 53.7–56.5 s laps with obstacles, 0
+  losses, but one 1 mm graze. E25: kicking is safe now (commit point, wall-aware tracker, position tolerance) but gives
+  no gain yet: the kicked ball's outcome is very sensitive to the release state on this narrow loop.
+* **Next (in order):** (1) kick gain: centre the ball and hold the heading before the release, re-test the corner-61
+  release; (2) fix the dribble graze, validate with `--perception lidar`, make a preset; (3) live ROS runs with the new
+  settings, incl. `lidar_obstacles:=true`; (4) owner: re-mount the camera at ~19°, run identify_actuators.py.
 
 ## 2. State of the code
 
