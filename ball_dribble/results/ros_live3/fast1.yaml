@@ -1,0 +1,12 @@
+ball_push_node:
+  ros__parameters:
+    max_speed: 1.0
+    mpc_max_speed: 1.0
+    chase_speed: 1.6
+    mpc_lag_comp: true
+    safety_speed_aware: true
+    avoid_kappa_speed: true
+    mpc_max_accel: 1.0
+    mpc_max_brake: 1.0
+    lat_accel_limit: 3.0
+    chase_lat_accel: 3.0

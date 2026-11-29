@@ -44,6 +44,10 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
 * E24 result: best dribble-only = FAST + 8 m obstacle look-ahead + hold_margin 0.9: 53.7–56.5 s laps with obstacles, 0
   losses, but one 1 mm graze. E25: kicking is safe now (commit point, wall-aware tracker, position tolerance) but gives
   no gain yet: the kicked ball's outcome is very sensitive to the release state on this narrow loop.
+* **Live (E26, results/ros_live3):** IMPROVED 5/5 live successes (levels 0–4, 0 contacts, ~20 Hz). Closed lap with 14
+  obstacles, FAST 1 m/s: with the LiDAR in the loop success 67.3 s, 0 contacts; with ground-truth obstacles 67.2 s but 1
+  obstacle contact (the E24 curve graze). `lidar_obstacles:=true` works (runs the node as a module).
+* Results cleaned up 2026-11-29: see `ball_dribble/results/README.md`. Clips 20–23 (videos/README.md).
 * **Next (in order):** (1) kick gain: centre the ball and hold the heading before the release, re-test the corner-61
   release; (2) fix the dribble graze, validate with `--perception lidar`, make a preset; (3) live ROS runs with the new
   settings, incl. `lidar_obstacles:=true`; (4) owner: re-mount the camera at ~19°, run identify_actuators.py.

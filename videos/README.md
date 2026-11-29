@@ -64,6 +64,8 @@ The fixes (EXPERIMENT_LOG E15b–E16b):
 | `19_kick_corner_FAIL_rolls_back.gif` | **Why corner kicks don't pay here, real time.** An early version released the ball before a 90° corner; it hit the outer wall almost head-on and rolled back behind the car. The current controller re-predicts at the release point and cancels such kicks. |
 | `20_measured_plant_obstacle_lap_53.7s.gif` | measured ball (E21–E24): FAST 1.5 m/s, 8 m obstacle look-ahead, hold_margin 0.9: closed lap with 14 obstacles in 53.7 s, 0 losses |
 | `21_measured_plant_FAIL_hardstop_before_dodge.gif` | FAILURE (E24): measured ball, obstacles reported only 4 m ahead: the car cannot slow down with the ball held, hard stop before the dodge, ball lost |
+| `22_measured_plant_empty_lap_52.8s.gif` | measured ball (E24/E25): dribble only, 5 m/s cap, hold_margin 0.9: empty closed lap in 52.8 s (the held-ball limits keep it at ~2-3 m/s) |
+| `23_kick_corner_FAIL_ball_in_corner_pocket.gif` | **FAILURE (E25/E26)**: a committed corner kick; the actual release is 0.2 m / 0.09 rad off the prediction and the ball comes to rest in the corner pocket, where the car cannot get behind it. Why kicks on this loop need a precisely controlled release. No successful corner kick with the measured ball yet |
 
 With the `FAST` preset, 24 laps (`results/lapf_*`) had 0 collisions. Ideal perception: 4/4 laps at 1.0, 1.5 and
 2.0 m/s. LiDAR: 4/4 at 1.0, 2/4 at 1.5 and 3/4 at 2.0 m/s.

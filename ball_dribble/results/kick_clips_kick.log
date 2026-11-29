@@ -1,0 +1,1 @@
+10 scenarios, controller fast, overrides {'max_speed': 2.0, 'mpc_max_speed': 2.0, 'chase_speed': 2.0, 'hold_margin': 0.9, 'recover_reverse': True, 'track_walls': True, 'kick_mode': True, 'kick_commit': True, 'kick_heading_tol': 0.1, 'kick_pos_tol': 0.25}

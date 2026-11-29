@@ -66,7 +66,7 @@ def setup(context):
     with open(gym_file, 'w') as f:
         yaml.safe_dump(gym_cfg, f, sort_keys=False)
     sim_cfg = os.path.join(pkg, 'config', 'sim_obstacles_levine2nd.yaml')
-    max_speed = float(LaunchConfiguration('max_speed').perform(context))
+    max_speed = LaunchConfiguration('max_speed').perform(context).strip()       # '' = from the parameter files
     py = LaunchConfiguration('python').perform(context).strip()
     prefix = {'prefix': py} if py else {}
     if py:
@@ -90,10 +90,17 @@ def setup(context):
     push_over = {}
     if lidar:
         # LiDAR in the loop: obstacles detected in the gym scan (which contains them, gym_obstacles) against the clean /map
-        extra.append(Node(package='ball_dribble', executable='lidar_obstacle_node', name='lidar_obstacle_node',
-                          output='screen', **prefix,
-                          parameters=[{'scan_topic': '/scan', 'odom_topic': '/ego_racecar/odom', 'odom_is_laser_pose': False,
-                                       'lidar_offset_x': 0.275, 'max_scan_rate': 20.0}]))
+        lid_par = {'scan_topic': '/scan', 'odom_topic': '/ego_racecar/odom', 'odom_is_laser_pose': False,
+                   'lidar_offset_x': 0.275, 'max_scan_rate': 20.0}
+        if py:      # run the module from this tree (works without a rebuild that installs the lidar_obstacle_node entry point)
+            from launch.actions import ExecuteProcess
+            args = [py, '-m', 'ball_dribble.lidar_obstacle_node', '--ros-args', '-r', '__node:=lidar_obstacle_node']
+            for k, v in lid_par.items():
+                args += ['-p', '%s:=%s' % (k, str(v).lower() if isinstance(v, bool) else v)]
+            extra.append(ExecuteProcess(cmd=args, cwd=pkg, output='screen'))
+        else:
+            extra.append(Node(package='ball_dribble', executable='lidar_obstacle_node', name='lidar_obstacle_node',
+                              output='screen', parameters=[lid_par]))
         # the LiDAR circles are already inflated: the smaller margins (EXPERIMENT_LOG E16)
         push_over = {'obstacle_topic': '/lidar_obstacles', 'avoid_margin': 0.02, 'mpc_obs_margin': 0.01}
     return sim + extra + [
@@ -102,7 +109,8 @@ def setup(context):
                                    'ball_y': float(scn['ball_xy'][1])}]),
         Node(package='ball_dribble', executable='ball_push_node', name='ball_push_node', output='screen', **prefix,
              parameters=[sim_cfg, {'target_x': float(scn['target_xy'][0]), 'target_y': float(scn['target_xy'][1]),
-                                   'target_radius': float(scn['target_radius']), 'max_speed': max_speed,
+                                   'target_radius': float(scn['target_radius']),
+                                   **({'max_speed': float(max_speed)} if max_speed else {}),
                                    'obstacle_mode': LaunchConfiguration('obstacle_mode').perform(context) == 'true',
                                    **push_over}]
              + ([LaunchConfiguration('params').perform(context)] if LaunchConfiguration('params').perform(context) else [])),
@@ -117,7 +125,8 @@ def generate_launch_description():
         DeclareLaunchArgument('python', default_value=(os.path.join(os.environ['VIRTUAL_ENV'], 'bin', 'python3')
                                                        if os.environ.get('VIRTUAL_ENV') else ''),
                               description="interpreter for the Python nodes ('' = the entry points' own)"),
-        DeclareLaunchArgument('max_speed', default_value='0.5'),
+        DeclareLaunchArgument('max_speed', default_value='',
+                              description="speed cap; '' = from the config (0.5 in sim_obstacles_levine2nd.yaml) or params:="),
         DeclareLaunchArgument('obstacle_mode', default_value='true', description='false = the original controller'),
         DeclareLaunchArgument('gym_obstacles', default_value='true',
                               description="draw the scenario's static obstacles into the gym's map (its LiDAR sees them)"),

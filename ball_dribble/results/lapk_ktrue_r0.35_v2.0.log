@@ -1,1 +1,0 @@
-4 scenarios, controller fast, overrides {'max_speed': 2.0, 'mpc_max_speed': 2.0, 'chase_speed': 2.0, 'ball_roll_decel': 0.35, 'kick_mode': True}

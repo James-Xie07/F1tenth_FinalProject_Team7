@@ -91,7 +91,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Actuator identification script (scripts/identify_actuators.py, REAL_CAR_GUIDE §5c)
 - [x] Foxglove: car body + scoop + ball (`/ball_sim_node/scene`); gym map with obstacles (its LiDAR sees them);
       `lidar_obstacles:=true` launch option
-- [ ] Live ROS: ball lost beside the scoop -> long SEARCH; scored live runs per level (IMPROVED, FAST 1 m/s, LiDAR)
+- [x] Live ROS: ball lost beside the scoop -> long SEARCH explained + recover_reverse (E23); live runs E26: IMPROVED 5/5,
+      FAST 1 m/s lap with LiDAR in the loop success (67.3 s), with ground truth 1 contact (graze, task 1 next round)
+- [x] Old results cleaned up (results/README.md); prompt.txt for the next round
 - [x] Measured-plant lap set (E24): held-ball budget 0.11 m/s^2 limits dribbling; best: 8 m look-ahead + hold_margin 0.9
       (53.7-56.5 s, one 1 mm graze left)
 - [x] Kick: E17d fixed (`kick_commit`), wall-aware tracker (`track_walls`), release-position tolerance (`kick_pos_tol`):

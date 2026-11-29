@@ -1,0 +1,24 @@
+{
+ "scenario": "levineclosed_lap5x2_s0",
+ "reached": true,
+ "time_to_target": 127.41399192810059,
+ "car_obstacle_collisions": 0,
+ "car_wall_collisions": 0,
+ "min_wall_clearance": 0.02190109702324572,
+ "ball_in_scoop_share": 0.997842913335871,
+ "modes": {
+  "SEARCH": 1,
+  "PUSH": 2540
+ },
+ "duration": 127.41399192810059,
+ "samples": 31524,
+ "first_mode_t": {
+  "SEARCH": 0.45833325386047363,
+  "PUSH": 0.4876430034637451
+ },
+ "drive_hz": 20.00141189393303,
+ "drive_dt_p95": 0.05331636769624311,
+ "drive_dt_max": 0.15932796499691904,
+ "drive_gaps_over_0p1": 1,
+ "success": true
+}

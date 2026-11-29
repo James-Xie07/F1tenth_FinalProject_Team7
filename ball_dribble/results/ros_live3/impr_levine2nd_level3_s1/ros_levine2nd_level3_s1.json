@@ -1,0 +1,26 @@
+{
+ "scenario": "levine2nd_level3_s1",
+ "reached": true,
+ "time_to_target": 30.901459455490112,
+ "car_obstacle_collisions": 0,
+ "car_wall_collisions": 0,
+ "min_wall_clearance": 0.07649628419164381,
+ "ball_in_scoop_share": 0.9791910902696366,
+ "modes": {
+  "SEARCH": 1,
+  "PUSH": 589,
+  "APPROACH": 1
+ },
+ "duration": 30.901459455490112,
+ "samples": 6824,
+ "first_mode_t": {
+  "SEARCH": 0.46271276473999023,
+  "PUSH": 0.49020814895629883,
+  "APPROACH": 6.666167736053467
+ },
+ "drive_hz": 19.614615379943828,
+ "drive_dt_p95": 0.05937700544382099,
+ "drive_dt_max": 0.23740052199718775,
+ "drive_gaps_over_0p1": 7,
+ "success": true
+}

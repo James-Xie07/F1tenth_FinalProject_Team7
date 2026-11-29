@@ -1077,12 +1077,14 @@ class BallPusher:
         cfg = self.cfg
         if not cfg.kick_target or self.target_s is None or 'target' in self.kick_done_corners:
             return False
+        if t - getattr(self, '_target_eval_t', -1e9) < 1.0:              # re-evaluated every second while approaching
+            return True
         d_t = self._dist_ahead(s_bb, self.target_s)
         if not (1.0 < d_t <= cfg.kick_plan_ahead):
             return False
         if any(0.0 < self._dist_ahead(s_bb, a) < d_t for a in self._corner_starts()):
             return False                                               # a corner in between: not a straight finish
-        self.kick_done_corners.add('target')
+        self._target_eval_t = t
         from .kick import travel_time
         mu, rd, L = self.base_path.budget(), cfg.ball_roll_decel, self.base_path.length
         r_ok = self.target[1] * 0.8
@@ -1100,6 +1102,7 @@ class BallPusher:
         rec = dict(t=t, corner='target', s_from=s_bb, v=v, saving=None if best is None else t_drib - best[0])
         self.kick_log.append(rec)
         if best is not None and t_drib - best[0] > cfg.kick_margin:
+            self.kick_done_corners.add('target')                     # committed: not re-planned
             self.kick_plan = dict(kind='target', s_release=(self.target_s - best[2]) % L, v_release=float(best[1]),
                                   corner='target', saving=t_drib - best[0])
             rec['s_release'] = self.kick_plan['s_release']

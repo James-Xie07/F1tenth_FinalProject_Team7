@@ -1,1 +1,0 @@
-12 scenarios, controller improved, overrides {'max_speed': 0.5, 'mpc_max_speed': 0.5, 'mpc_max_accel': 1.0, 'mpc_max_brake': 1.0, 'lat_accel_limit': 3.0}

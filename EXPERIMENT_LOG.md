@@ -614,3 +614,33 @@ speed kept in a bounce 0.598; camera mount/pitch as configured.
   state must be controlled: centre the ball laterally before the release (the MPC's ball-lateral goal), hold the heading
   on the straight, or pick releases whose rest points stay clear of the pockets over a wider set (the corner-61 release
   at offset −1 m is the candidate). Next round.
+
+## E26 — Live ROS runs after E20–E25; finish release with the measured ball
+
+* Live ROS simulator (`results/ros_live3`, `run_ros_live3*.sh`; measured ball in ball_sim_node, 19° camera, EventsExecutor
+  + async planner):
+
+  | run | result | time | car–obstacle / wall | ball held | /drive |
+  |---|---|---|---|---|---|
+  | IMPROVED level 0 / 2 / 3 s0 / 3 s1 / 4 s0 | **5/5 success** | 26.1 / 26.4 / 27.6 / 30.9 / 26.3 s | 0 / 0 | 98–100 % | 19.6–20.1 Hz |
+  | closed lap 14 obstacles, FAST, cap 0.5 (see below) | success | 126.5 s | 0 / 0 | 100 % | 20.0 Hz |
+  | same, LiDAR in the loop (`lidar_obstacles:=true`) | success | 127.4 s | 0 / 0 | 99.8 % | 20.0 Hz |
+  | same, FAST 1.0 m/s, ground-truth obstacles | target reached, **1 obstacle contact** | 67.2 s | 1 / 0 | 79 % | 20.0 Hz |
+  | same, FAST 1.0 m/s, **LiDAR in the loop** | **success** | 67.3 s | 0 / 0 | 73 % | 20.0 Hz |
+  | IMPROVED level 3 s0, LiDAR in the loop | no success (BLOCKED most of the run), 0 contacts | — | 0 / 0 | — | 20.0 Hz |
+
+  Notes: the "FAST 1 m/s" laps first ran at 0.5 m/s: the launch's `max_speed` argument (default 0.5) overrode the params
+  file. Fixed: `max_speed` now defaults to '' (= from the config files). `lidar_obstacle_node` was not an installed
+  entry point (no rebuild since it was added); the launch now runs it as a module with the venv Python. The level 3 / 4
+  LiDAR failures also happen offline with `--perception lidar` (dense obstacle pairs: not needed, owner). The 1 m/s
+  ground-truth contact is the curve/dodge graze of E24 (task 1 of the next round).
+* Finish release (`kick_target`) with the measured ball: it was evaluated only once, 14 m ahead at low speed. Now
+  re-evaluated every second until a plan commits (kick_mode only). Still no gain: a release must be slow (≲ 0.75 m/s) to
+  land inside the target for a ±15 % rolling-decel error with this free-rolling ball, so the saving stays < 0.5 s
+  (`kick_margin`). With `kick_margin` 0.05 plans are made but the held ball enters the target circle (the benchmark's
+  success) before the release point, so no KICK happens (`results/kick_clips_*`). A finish release only pays if the
+  ball has to come to REST on the target.
+* Corner-kick variants on the empty loop (5 m/s cap, hold 0.9): heading ±0.05 rad / no position tolerance: declines
+  everything, 52.75 s; ±0.1 rad without (or ±0.1 m) position tolerance: commits the corner-29.7 kick, ball rests in the
+  corner pocket, stall (`videos/23_kick_corner_FAIL_ball_in_corner_pocket.gif`).
+* Clips: 22 (empty lap 52.8 s), 23 (corner-kick failure). There is no successful-kick clip with the measured ball yet.

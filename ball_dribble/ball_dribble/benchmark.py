@@ -253,6 +253,7 @@ def main(argv=None):
                          'e.g. --cam pitch_deg=18')
     ap.add_argument('--obs-range', type=float, default=None,
                     help="ideal perception: report obstacles this far ahead (scenario default 4 m; the LiDAR detector: 8 m)")
+    ap.add_argument('--t-max', type=float, default=None, help='cap every scenario at this simulated time [s]')
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--scenarios', nargs='*', default=[], help='explicit names, e.g. levine2nd_level4_s3 levine2nd_near_ball_s1')
     a = ap.parse_args(argv)
@@ -262,6 +263,9 @@ def main(argv=None):
     levels = list(LEVELS) if a.levels == [-1] else a.levels
     scns = build_suite(levels, fams, seeds, fseeds, a.map)
     scns += [scenario_from_name(n) for n in a.scenarios]
+    if a.t_max is not None:
+        for sc in scns:
+            sc.t_max = min(sc.t_max, a.t_max)
     if a.obs_range is not None:
         for sc in scns:
             sc.obstacle_sensing = dict(sc.obstacle_sensing or {}, range=a.obs_range)
