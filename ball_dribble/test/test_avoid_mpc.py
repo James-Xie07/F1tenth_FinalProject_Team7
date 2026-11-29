@@ -85,7 +85,8 @@ def test_default_mpc_is_the_original_problem():
 @needs_solver
 def test_mpc_steers_around_an_obstacle_and_respects_ball_hold():
     from ball_dribble.push_mpc import MPCConfig, TrackingMPC
-    xs, rs = footprint_discs(make_scoop('channel'))
+    from ball_dribble.physics import LEGACY_SCOOP_APEX_X
+    xs, rs = footprint_discs(make_scoop('channel', apex_x=LEGACY_SCOOP_APEX_X))    # geometry the test was laid out for
     cfg = MPCConfig(dt=0.1, horizon=20, n_obs=2, disc_x=tuple(xs), disc_r=tuple(rs), ball_hold=True, first_step=0.05)
     ref = np.zeros((4, 21))
     ref[0] = 0.3 * 0.1 * np.arange(21)

@@ -5,17 +5,21 @@ ball_push_node:
     odom_topic: "/pf/pose/odom"
     speed_topic: "/odom"
     odom_is_laser_pose: true
-    lidar_offset_x: 0.27
+    lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR (scan origin)
+    wheelbase: 0.33            # measured
     waypoint_file: "levine_ball_path.csv"   # built from levine2.yaml
-    scoop_apex_x: 0.507        # measured: ball touching the claw reads 29 cm from the camera -> ball centre 0.54 m ahead of the rear axle
+    scoop_apex_x: 0.52         # measured: back of the scoop 0.52 m ahead of the rear axle -> ball centre ~0.553 m
     max_speed: 0.5
-    ball_roll_decel: 0.30      # PLACEHOLDER: measure with scripts/calibrate_ball.py, use ~0.8 x the result
+    ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
+    ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce
+    kick_e_wall_lo: 0.547      # measured wall restitution: min 0.547, median 0.563, max 0.609
+    kick_e_wall_hi: 0.609
 ball_detector_node:
   ros__parameters:
     cam_x: 0.29                # measured: camera 29 cm ahead of the rear axle
     cam_y: 0.0
     cam_z: 0.18                # measured: 18 cm above the floor
-    cam_pitch_deg: 30.0        # GUESS: must be measured (see the XYZ check) - it matters for every ball position
+    cam_pitch_deg: 19.0        # recommended mount (E22): 30 deg saw the ball only up to ~1 m; MEASURE the actual tilt (REAL_CAR_GUIDE 5d)
     h_min: 20                  # from the team's HSV sliders
     h_max: 48
     s_min: 58
@@ -25,6 +29,7 @@ lidar_obstacle_node:
     scan_topic: "/scan"
     odom_topic: "/pf/pose/odom"
     odom_is_laser_pose: true   # the particle filter gives the LiDAR pose
+    lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR
     wall_reject: 0.12          # scan points closer than this to a mapped wall are wall (> localisation error) [m]
     max_range: 8.0             # ignore points farther than this [m]
     confirm: 3                 # scans before an obstacle is reported

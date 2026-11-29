@@ -67,6 +67,11 @@ FAST = dict(IMPROVED, mpc_lag_comp=True, safety_speed_aware=True, avoid_kappa_sp
             lat_accel_limit=3.0, chase_lat_accel=3.0)
 
 
+# Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
+LEGACY_CFG = dict(wheelbase=0.46, scoop_apex_x=0.1651 + 0.58 / 2 + 0.02, ball_roll_decel=0.35, ball_e_wall=0.45, ball_wall_tangential=1.0,
+                  kick_e_wall_lo=0.45, kick_e_wall_hi=0.85)
+
+
 def _job(args):
     scn_dict, controller, overrides, trace_dir, run_kw = args
     scn = Scenario.from_dict(scn_dict)
@@ -237,9 +242,15 @@ def main(argv=None):
     ap.add_argument('--set', action='append', help='Config override key=value (JSON value)')
     ap.add_argument('--no-stop', action='store_true', help='keep running after the target is reached')
     ap.add_argument('--sim-roll-decel', type=float, default=None,
-                    help='rolling deceleration of the SIMULATED ball (default BallParams 0.35); set ball_roll_decel too')
+                    help='rolling deceleration of the SIMULATED ball (default BallParams: measured 0.187); set ball_roll_decel too')
     ap.add_argument('--perception', default='ideal', choices=('ideal', 'lidar'),
                     help="obstacle perception: 'ideal' (range + line of sight) or 'lidar' (simulated scan + detector)")
+    ap.add_argument('--legacy', action='store_true',
+                    help='plant and controller values used before the real-car measurements (roll 0.35, e_wall 0.45, '
+                         'wheelbase 0.46, scoop apex 0.475): reproduces results from before 2026-11-29')
+    ap.add_argument('--cam', action='append', default=[],
+                    help='simulated camera override CameraParams key=value (angles in degrees with a _deg suffix), '
+                         'e.g. --cam pitch_deg=18')
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--scenarios', nargs='*', default=[], help='explicit names, e.g. levine2nd_level4_s3 levine2nd_near_ball_s1')
     a = ap.parse_args(argv)
@@ -251,10 +262,27 @@ def main(argv=None):
     scns += [scenario_from_name(n) for n in a.scenarios]
     print('%d scenarios, controller %s, overrides %s' % (len(scns), a.controller, parse_overrides(a.set)), flush=True)
     run_kw = dict(stop_on_reach=not a.no_stop, perception='lidar' if a.perception == 'lidar' else True)
+    from .physics import BallParams, CameraParams, CarParams, LEGACY_BALL, LEGACY_CAMERA, LEGACY_CAR, LEGACY_SCOOP_APEX_X
+    overrides = parse_overrides(a.set)
+    ball_kw = {}
+    if a.legacy:
+        overrides = {**LEGACY_CFG, **overrides}
+        ball_kw = dict(LEGACY_BALL)
+        run_kw.update(car_prm=CarParams(**LEGACY_CAR), scoop_apex=LEGACY_SCOOP_APEX_X, cam_prm=CameraParams(**LEGACY_CAMERA))
     if a.sim_roll_decel is not None:
-        from .physics import BallParams
-        run_kw['ball_prm'] = BallParams(roll_decel=a.sim_roll_decel)
-    run_suite(scns, a.controller, parse_overrides(a.set), a.out, a.jobs, a.traces, run_kw, quiet=a.quiet)
+        ball_kw['roll_decel'] = a.sim_roll_decel
+    if ball_kw:
+        run_kw['ball_prm'] = BallParams(**ball_kw)
+    if a.cam:
+        import math
+        cam_kw = dict(run_kw['cam_prm'].__dict__) if 'cam_prm' in run_kw else {}
+        for it in a.cam:
+            k, v = it.split('=', 1)
+            if k.endswith('_deg'):
+                k, v = k[:-4], math.radians(float(v))
+            cam_kw[k] = float(v)
+        run_kw['cam_prm'] = CameraParams(**cam_kw)
+    run_suite(scns, a.controller, overrides, a.out, a.jobs, a.traces, run_kw, quiet=a.quiet)
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ ball_push_node:
     mpc_ball_hold: true
     mpc_solver: "CLARABEL"
     avoid_margin: 0.05
+    avoid_async: 1             # planner in a background thread: the 20 Hz control tick never waits for a replan
     search_unseen_speed: 0.4
     unstick_time: 2.0          # back up when wedged (the car reverses at unstick_speed 0.3 m/s for unstick_dist 0.7 m)
     safety_margin_free: 0.02

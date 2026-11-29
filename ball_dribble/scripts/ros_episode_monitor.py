@@ -48,6 +48,10 @@ class Monitor(Node):
         self.create_subscription(PointStamped, '/ball_sim_node/truth', self.truth, 10)
         self.create_subscription(Bool, '/ball_sim_node/car_collision', self.coll, 10)
         self.create_subscription(String, '/ball_push_node/mode', self.mode_cb, 10)
+        from ackermann_msgs.msg import AckermannDriveStamped
+        self.drive_t = []                                   # wall-clock arrival times of /drive (rate check)
+        self.create_subscription(AckermannDriveStamped, '/drive', self.drive_cb, 10)
+        self.first_mode_t = {}                              # mode -> first time (s since t0) it was published
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -78,8 +82,13 @@ class Monitor(Node):
             self.collision_events += 1
         self.in_coll = bool(msg.data)
 
+    def drive_cb(self, msg):
+        self.drive_t.append(time.monotonic())
+
     def mode_cb(self, msg):
         self.mode = msg.data
+        if self.t0 is not None and msg.data not in self.first_mode_t:
+            self.first_mode_t[msg.data] = self.now() - self.t0
         self.modes[msg.data] = self.modes.get(msg.data, 0) + 1
 
 
@@ -104,7 +113,11 @@ def main():
     res = dict(scenario=scn['name'], reached=node.reached_t is not None, time_to_target=node.reached_t,
                car_obstacle_collisions=node.collision_events, car_wall_collisions=node.wall_events,
                min_wall_clearance=node.min_wall, ball_in_scoop_share=contact, modes=node.modes,
-               duration=(rows[-1][0] if rows else 0.0), samples=len(rows))
+               duration=(rows[-1][0] if rows else 0.0), samples=len(rows), first_mode_t=node.first_mode_t)
+    dt = np.diff(node.drive_t) if len(node.drive_t) > 2 else np.zeros(0)
+    if len(dt):
+        res.update(drive_hz=float(1.0 / np.mean(dt)), drive_dt_p95=float(np.percentile(dt, 95)),
+                   drive_dt_max=float(np.max(dt)), drive_gaps_over_0p1=int((dt > 0.1).sum()))
     res['success'] = bool(res['reached'] and res['car_obstacle_collisions'] == 0 and res['car_wall_collisions'] == 0)
     with open(a.out, 'w') as f:
         json.dump(res, f, indent=1, default=float)

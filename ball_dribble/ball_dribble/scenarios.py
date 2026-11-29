@@ -33,7 +33,23 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from .obstacles import Obstacle, ObstacleSet, car_outline, exact_clearance
-from .physics import HALF_WIDTH, make_scoop, rider_x
+from .physics import HALF_WIDTH, LEGACY_SCOOP_APEX_X, make_scoop, rider_x
+
+# Scenario generation keeps the car geometry it was written with (scoop apex 0.475, kinematic check wheelbase 0.46), so
+# scenario sets stay identical across plant / controller parameter changes (E21).
+GEN_APEX_X = LEGACY_SCOOP_APEX_X
+
+
+def start_pose(car_pose, ball_xy, apex_x=None, scoop='channel'):
+    """The scenario's car start pose for the actual scoop geometry: a scenario that starts with the ball in the scoop
+    (generated with GEN_APEX_X) gets the car moved back/forward along its heading so the ball sits in the real scoop."""
+    x, y, yaw = (float(v) for v in car_pose)
+    xb_gen = rider_x(make_scoop(scoop, apex_x=GEN_APEX_X), 0.033)
+    c, s_ = math.cos(yaw), math.sin(yaw)
+    if math.hypot(ball_xy[0] - (x + xb_gen * c), ball_xy[1] - (y + xb_gen * s_)) > 0.03:
+        return [x, y, yaw]                                   # ball not in the scoop at the start: keep the pose
+    shift = rider_x(make_scoop(scoop, apex_x=apex_x), 0.033) - xb_gen
+    return [x - shift * c, y - shift * s_, yaw]
 
 PKG = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))   # realpath: the source tree also via a colcon symlink build
 MAPS = {
@@ -212,7 +228,7 @@ def kinematic_feasibility(walls, path, obstacles, car_pose, target_xy, target_r,
     Returns dict(kinematic=bool, expanded=int, path_len=float or None)."""
     import heapq
     from .obstacles import footprint_discs
-    xs, rs = footprint_discs(scoop if scoop is not None else make_scoop('channel'))
+    xs, rs = footprint_discs(scoop if scoop is not None else make_scoop('channel', apex_x=GEN_APEX_X))
     static = [o for o in obstacles if not o.dynamic]
     f = walls.sdist if hasattr(walls, 'sdist') else walls.dist
     kmax = math.tan(max_steer) / wheelbase
@@ -297,7 +313,7 @@ class _Gen:
         self.map, self.seed = map_name, seed
         self.rng = np.random.default_rng(seed)
         self.walls, self.path = load_walls(map_name), base_path(map_name)
-        self.scoop = make_scoop(scoop)
+        self.scoop = make_scoop(scoop, apex_x=GEN_APEX_X)
         self.x_b = rider_x(self.scoop, 0.033)
         self.outline = car_outline(self.scoop)
         self.obs = []

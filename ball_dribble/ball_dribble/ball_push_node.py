@@ -74,9 +74,9 @@ class BallPushNode(Node):
         ros_defaults = dict(waypoint_file='ball_path.csv', odom_is_laser_pose=True, global_frame='map',
                             odom_topic='/pf/pose/odom', speed_topic='/odom', drive_topic='/drive',
                             ball_topic='/ball/position', map_topic='/map', ball_frame='rear_axle',
-                            lidar_offset_x=0.27, lidar_offset_y=0.0, lidar_yaw=0.0,
+                            lidar_offset_x=0.275, lidar_offset_y=0.0, lidar_yaw=0.0,
                             control_period=0.05, odom_timeout=0.5, vesc_timeout=0.3, enable=True,
-                            obstacle_file='', obstacle_topic='', obstacle_timeout=1.0)
+                            obstacle_file='', obstacle_topic='', obstacle_timeout=1.0, executor='events')
         for name, value in {**defaults, **ros_defaults}.items():
             self.declare_parameter(name, value)
         p = {name: self.get_parameter(name).value for name in {**defaults, **ros_defaults}}
@@ -86,6 +86,10 @@ class BallPushNode(Node):
         self.cfg = Config(**kw)
         self.pusher = BallPusher(self.cfg, control_period=float(p['control_period']))
         self.p = p
+        self._parts = {}                                    # tick breakdown (ms lists): mpc, replan
+        self._time_part(self.pusher, '_replan', 'replan')
+        if self.pusher.push_mpc is not None:
+            self._time_part(self.pusher.push_mpc, 'solve', 'mpc')
         self.enabled = bool(p['enable'])
         self.lock = RLock()
         self.pose = None            # (x, y, yaw) of the rear axle
@@ -217,6 +221,44 @@ class BallPushNode(Node):
         self.publish_drive(0.0, 0.0)
 
     def control_callback(self):
+        t_start = time.monotonic()
+        try:
+            self._control_tick()
+        finally:
+            self._tick_stats(t_start, time.monotonic())
+
+    def _time_part(self, obj, name, key):
+        orig = getattr(obj, name)
+        acc = self._parts.setdefault(key, [])
+
+        def w(*a, **k):
+            t0 = time.perf_counter()
+            try:
+                return orig(*a, **k)
+            finally:
+                acc.append(time.perf_counter() - t0)
+        setattr(obj, name, w)
+
+    def _tick_stats(self, t0, t1):
+        """Timing of the control loop: tick duration and period between ticks, logged every 5 s."""
+        st = getattr(self, '_ticks', None)
+        if st is None:
+            st = self._ticks = dict(dur=[], per=[], last=None, t_log=t1)
+        st['dur'].append(t1 - t0)
+        if st['last'] is not None:
+            st['per'].append(t0 - st['last'])
+        st['last'] = t0
+        if t1 - st['t_log'] >= 5.0 and st['per']:
+            d, q = np.array(st['dur']) * 1e3, np.array(st['per']) * 1e3
+            parts = ''.join('; %s mean %.1f / max %.1f' % (k, 1e3 * np.mean(v), 1e3 * np.max(v))
+                            for k, v in self._parts.items() if v)
+            self.get_logger().info('tick: %.1f Hz, period mean %.1f / max %.1f ms; duration mean %.1f / p95 %.1f / max %.1f ms%s'
+                                   % (1e3 / q.mean(), q.mean(), q.max(), d.mean(), np.percentile(d, 95), d.max(), parts))
+            for v in self._parts.values():
+                v.clear()
+            st['dur'], st['per'], st['t_log'] = [], [], t1
+
+    def _control_tick(self):
         if not self.enabled:
             self.stop()
             return
@@ -283,24 +325,49 @@ class BallPushNode(Node):
         self.marker_pub.publish(m)
 
 
+def make_executor(kind, logger=None):
+    """'events' (default): rclpy's C++ EventsExecutor -- little Python overhead per message, which matters when a
+    topic arrives fast (the gym publishes odom at 250 Hz; with the Python MultiThreadedExecutor the executor's own
+    bookkeeping took the GIL from the control tick and /drive dropped to ~10 Hz).  'multi': MultiThreadedExecutor(4),
+    the previous behaviour.  'single': SingleThreadedExecutor."""
+    from rclpy.executors import MultiThreadedExecutor, SingleThreadedExecutor
+    if kind == 'events':
+        try:
+            from rclpy.experimental import EventsExecutor
+            return EventsExecutor()
+        except Exception as exc:                                  # older rclpy: fall back
+            if logger is not None:
+                logger.warning(f'EventsExecutor unavailable ({exc!r}), using MultiThreadedExecutor')
+            kind = 'multi'
+    if kind == 'single':
+        return SingleThreadedExecutor()
+    return MultiThreadedExecutor(num_threads=4)
+
+
 def main(args=None):
     rclpy.init(args=args)
     node = BallPushNode()
-    from rclpy.executors import MultiThreadedExecutor
-    executor = MultiThreadedExecutor(num_threads=4)
+    executor = make_executor(str(node.p.get('executor', 'events')), node.get_logger())
+    node.get_logger().info(f'executor: {type(executor).__name__}')
     executor.add_node(node)
     try:
         executor.spin()
     except (KeyboardInterrupt, ExternalShutdownException):     # Ctrl-C / launch shutdown: not an error
         pass
+    except Exception as exc:                                    # e.g. "destruction was requested" during shutdown
+        if rclpy.ok():
+            raise
+        node.get_logger().info(f'shutdown: {exc!r}')
     finally:
         try:
             node.stop()
         except Exception:
             pass
-        node.destroy_node()
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
         rclpy.try_shutdown()
-
 
 if __name__ == '__main__':
     main()

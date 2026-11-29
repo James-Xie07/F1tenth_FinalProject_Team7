@@ -98,6 +98,15 @@ def bicycle_step(state, control, dt, wheelbase):
     ])
 
 
+def _set(param, val):
+    """param.value = val without CVXPY's attribute validation (projection + allclose per assignment, ~4 ms per solve
+    over the ~75 assignments).  Only for plain Parameters (no sign / PSD attributes), which all of ours are."""
+    arr = np.asarray(val, dtype=float)
+    if arr.shape != param.shape:
+        raise ValueError('Invalid dimensions %s for Parameter value %s' % (arr.shape, param.shape))
+    param._value = arr
+
+
 def linearize(state, control, dt, wheelbase):
     h = 1e-5
     A = np.column_stack([
@@ -277,13 +286,13 @@ class TrackingMPC:
         if not np.isfinite(nominal).all() or not np.isfinite(reference).all() or not math.isfinite(ball_lateral):
             raise ValueError('nonfinite PUSH MPC input')
         nominal[2] = np.clip(nominal[2], 0.0, cfg.max_speed)
-        self.initial.value = nominal
-        self.reference.value = reference
-        self.last_steer.value = float(np.clip(steer_previous, -cfg.max_steer, cfg.max_steer))
+        _set(self.initial, nominal)
+        _set(self.reference, reference)
+        _set(self.last_steer, float(np.clip(steer_previous, -cfg.max_steer, cfg.max_steer)))
         headings = reference[3]
         normal = np.vstack((-np.sin(headings), np.cos(headings)))
-        self.ball_normal.value = normal
-        self.ball_goal.value = np.sum(normal * reference[:2], axis=0) + np.clip(ball_lateral, -0.06, 0.06)
+        _set(self.ball_normal, normal)
+        _set(self.ball_goal, np.sum(normal * reference[:2], axis=0) + np.clip(ball_lateral, -0.06, 0.06))
 
         if self.last_plan is None:
             controls = np.vstack((np.zeros(cfg.horizon), np.full(cfg.horizon, self.last_steer.value)))
@@ -294,17 +303,20 @@ class TrackingMPC:
         for k, control in enumerate(controls.T):
             lin_state = nominal.copy()
             lin_state[2] = max(0.12, lin_state[2])
-            self.A[k].value, self.B[k].value, self.C[k].value = linearize(lin_state, control, cfg.dt, cfg.wheelbase)
+            Ak, Bk, Ck = linearize(lin_state, control, cfg.dt, cfg.wheelbase)
+            _set(self.A[k], Ak)
+            _set(self.B[k], Bk)
+            _set(self.C[k], Ck)
             nominal = bicycle_step(nominal, control, cfg.dt, cfg.wheelbase)
             traj[:, k + 1] = nominal
         if cfg.ball_hold:
             v_nom = np.maximum(traj[2, :-1], 0.0)
             tan_d = np.tan(controls[1])
             w_nom = v_nom * tan_d / cfg.wheelbase
-            self.amin.value = np.maximum(-cfg.max_brake, np.minimum(0.0, -cfg.hold_decel + cfg.x_b * w_nom ** 2))
-            self.Wv.value = tan_d / cfg.wheelbase
-            self.Wd.value = v_nom / (cfg.wheelbase * np.cos(controls[1]) ** 2)
-            self.W0.value = w_nom - self.Wv.value * v_nom - self.Wd.value * controls[1]
+            _set(self.amin, np.maximum(-cfg.max_brake, np.minimum(0.0, -cfg.hold_decel + cfg.x_b * w_nom ** 2)))
+            _set(self.Wv, tan_d / cfg.wheelbase)
+            _set(self.Wd, v_nom / (cfg.wheelbase * np.cos(controls[1]) ** 2))
+            _set(self.W0, w_nom - self.Wv.value * v_nom - self.Wd.value * controls[1])
         closest = math.inf
         wall_closest = math.inf
         if self.n_rows > 0:
@@ -317,7 +329,8 @@ class TrackingMPC:
                     nd = len(cfg.disc_x)
                     W = (np.zeros((nd, cfg.horizon)),) * 3 + (-np.ones((nd, cfg.horizon)),)
                 Gx, Gy, Gp, H = (np.vstack([a, b]) for a, b in zip((Gx, Gy, Gp, H), W[:4]))
-            self.Gx.value, self.Gy.value, self.Gp.value, self.H.value = Gx, Gy, Gp, H
+            for par, val in ((self.Gx, Gx), (self.Gy, Gy), (self.Gp, Gp), (self.H, H)):
+                _set(par, val)
 
         # Match main's simulator setting. The numeric Jacobian can change the
         # sparsity of the QP, so rebuild OSQP's workspace every cycle.

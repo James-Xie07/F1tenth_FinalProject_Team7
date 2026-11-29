@@ -5,13 +5,17 @@ ball_push_node:
     odom_topic: "/pf/pose/odom"
     speed_topic: "/odom"
     odom_is_laser_pose: true
-    lidar_offset_x: 0.27
+    lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR (scan origin)
+    wheelbase: 0.33            # measured
     waypoint_file: "ball_path_levine2nd.csv"   # centred in the corridor (levine_ball_path.csv hugs a wall: 2 cm at the closest point)
     scoop_kind: "vnarrow"
     scoop_apex_x: 0.510        # V tip = measured ball centre 0.585 m (rear axle to ball centre, ball seated in V) minus 0.075
     max_speed: 0.3
     search_speed: 0.0          # do not drive on when the ball is not seen
-    ball_roll_decel: 0.30      # PLACEHOLDER: measure with scripts/calibrate_ball.py, use ~0.8 x the result
+    ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
+    ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce
+    kick_e_wall_lo: 0.547      # measured wall restitution: min 0.547, median 0.563, max 0.609
+    kick_e_wall_hi: 0.609
 ball_detector_node:
   ros__parameters:
     cam_x: 0.39                # measured: lens 39 cm ahead of the rear axle

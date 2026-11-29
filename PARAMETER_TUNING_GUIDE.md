@@ -26,13 +26,13 @@ anything below it pointless.
 
 | # | What | Parameter(s) | Now | How to get it |
 |---|---|---|---|---|
-| 1 | **Localisation**: particle-filter pose of the LiDAR, and the LiDAR position on the car | PF tuning; `lidar_offset_x` (0.27), `odom_is_laser_pose` (true) | measured? | Drive slowly by hand; the PF pose must not jump. Every obstacle and path position depends on it. Measure the LiDAR → rear-axle distance with a tape measure. |
-| 2 | **Camera mount**: position and tilt of the RealSense relative to the rear axle | `cam_x` 0.29, `cam_y` 0.0, `cam_z` 0.18, **`cam_pitch_deg` 30 (a GUESS)** | x, z measured; pitch guessed | Put the ball at known spots on the floor (0.5 / 1 / 2 m ahead, ±0.3 m sideways), `ros2 topic echo /ball/position`, adjust `cam_pitch_deg` (then `cam_z`) until the reported x / y match within ~2 cm. One degree of pitch ≈ 2–3 cm of error at 1 m. |
+| 1 | **Localisation**: particle-filter pose of the LiDAR, and the LiDAR position on the car | PF tuning; `lidar_offset_x` (**0.275, measured** to the middle of the LiDAR), `odom_is_laser_pose` (true) | offset measured | Drive slowly by hand; the PF pose must not jump. Every obstacle and path position depends on it. Measure the LiDAR → rear-axle distance with a tape measure. |
+| 2 | **Camera mount**: position and tilt of the RealSense relative to the rear axle | `cam_x` 0.29, `cam_y` 0.0, `cam_z` 0.18, `cam_pitch_deg` 30 (checked) | measured (to the RGB lens, REAL_CAR_GUIDE §5b) | Put the ball at known spots on the floor (0.5 / 1 / 2 m ahead, ±0.3 m sideways), `ros2 topic echo /ball/position`, adjust `cam_pitch_deg` (then `cam_z`) until the reported x / y match within ~2 cm. One degree of pitch ≈ 2–3 cm of error at 1 m. |
 | 3 | **Ball colour detection** | `h_min/h_max/s_min/v_min` (20/48/58/23), `min_area`, `min_radius` | team's sliders | View `/ball_detector_node/debug_image` under the real lighting. The ball must be detected 0.3–4 m away, with nothing else in the scene detected. |
-| 4 | **Where the ball sits in the scoop** | `scoop_apex_x` (0.507) | measured | Ball centre = apex + ball radius ≈ 0.54 m ahead of the rear axle. Check with the ball resting in the scoop: `/ball/position` x should be ≈ 0.54. |
-| 5 | **Ball rolling deceleration**: the single most important physics number | `ball_roll_decel` (**0.30, a PLACEHOLDER**) | not measured | `scripts/calibrate_ball.py` (REAL_CAR_GUIDE §4). Set it to ~0.8 × the measured median. It decides how hard the car may brake and turn with the ball, so it sets every safe speed. |
-| 6 | **Command latency and actuator lags** | `cmd_delay` 0.10, `steer_tau` 0.08, `speed_tau` 0.25 | "identify on the car" | Log `/drive` and `/odom`: send a speed step and a steering step with the car on blocks or on the floor at low speed. `speed_tau` matters most for `mpc_lag_comp` (FAST preset). |
-| 7 | **Steering calibration / effective wheelbase** | VESC servo offset and gain; `wheelbase` 0.46 | measured? | With a fixed steering command, the turning radius driven must match `wheelbase / tan(steer)`. A biased servo makes every dodge drift. |
+| 4 | **Where the ball sits in the scoop** | `scoop_apex_x` (**0.52**) | measured | Ball centre = apex + ball radius ≈ 0.553 m ahead of the rear axle. Check with the ball resting in the scoop: `/ball/position` x should be ≈ 0.55. |
+| 5 | **Ball rolling deceleration**: the single most important physics number | `ball_roll_decel` (**0.15** = 0.8 × measured median 0.187) | measured | `scripts/calibrate_ball.py` (REAL_CAR_GUIDE §4). Set it to ~0.8 × the measured median. It decides how hard the car may brake and turn with the ball, so it sets every safe speed. |
+| 6 | **Command latency and actuator lags** | `cmd_delay` 0.10, `steer_tau` 0.08, `speed_tau` 0.25 | defaults | `scripts/identify_actuators.py record` (REAL_CAR_GUIDE §5c): hold the deadman, it sends speed / steering steps and fits all three. `speed_tau` matters most for `mpc_lag_comp` (FAST preset). |
+| 7 | **Steering calibration / effective wheelbase** | VESC servo offset and gain; `wheelbase` (**0.33, measured**) | measured; identify the effective value with `identify_actuators.py` | With a fixed steering command, the turning radius driven must match `wheelbase / tan(steer)`. A biased servo makes every dodge drift. |
 
 ### Tier 2: before obstacles (wrong = collisions or needless stops)
 
@@ -57,7 +57,7 @@ anything below it pointless.
 
 | What | Parameter(s) | Note |
 |---|---|---|
-| Kicking | `kick_mode` (false), `kick_e_wall_lo/hi` (0.45/0.85), `kick_margin` 0.5 | No gain measured on this track. If you try it, first measure the wall restitution with `scripts/calibrate_wall.py` and set both bounds around it. |
+| Kicking | `kick_mode` (false), `kick_e_wall_lo/hi` (0.547/0.609, measured min/max), `ball_wall_tangential` 0.598, `kick_margin` 0.5 | Off by default; see EXPERIMENT_LOG E19+ for the high-speed evaluation. |
 | Target stop | `target_x`, `target_y`, `target_radius` | Leave unset to dribble round the loop. |
 | Moving obstacles | (IMPROVED preset) | The FAST preset is worse with crossing obstacles (EXPERIMENT_LOG E18). |
 

@@ -453,3 +453,91 @@ use the same rolling deceleration.
   (a) release-heading precision of a few degrees (= a car that holds its heading exactly at release) or a different kick
   (e.g. a straight release well before the corner plus a planned bank shot), and (b) the early-abort fix of E17d. Next
   round, task 4 in prompt.txt.
+
+## E20 — Real-time readiness of ball_push_node (/drive at 10 Hz in the ROS simulator)
+
+* **Profile** (`scripts/profile_tick.py`, offline, level 4 s0, IMPROVED): one `update()` 16–17 ms mean, p95 31 ms; MPC
+  solve 11.4 ms mean; planner replan 9.7 ms per plan (every 0.25 s), first plan ~80 ms (planner construction); safety
+  filter 0.7 ms; kick logic ≈ 0 when off. The tick fits 50 ms offline, so the live 10 Hz was not the controller alone.
+* **Live, before** (`results/ros_rt/before_l4`, level 4 s0): /drive 9.7 Hz, 124 gaps > 0.1 s; the node's own tick log:
+  duration 75–128 ms mean. Cause: the gym bridge publishes odom (and scan) at **250 Hz**; with rclpy's Python
+  `MultiThreadedExecutor` (4 threads) the executor's per-message bookkeeping took the GIL from the control tick
+  (ball_push_node at ~98 % of one core). The machine itself is also ~1.7× slower while the ROS sim runs (offline profile
+  run concurrently with a launch: update 19.8 → 34.3 ms) — a 4-vCPU VM.
+* **Fixes** (each measured):
+  1. `executor` node parameter, default `events`: rclpy's C++ `EventsExecutor` (Jazzy, `rclpy.experimental`), single
+     thread, so the E18 callback-group starvation cannot happen either (callbacks run between ticks). `multi` = before.
+  2. MPC: CVXPY's `Parameter.value` setter validates every assignment (projection + `allclose`, ~75 per solve, 22 k calls
+     per run = 17 % of the tick). `push_mpc._set` assigns with a shape check only: solve 11.4 → 8.5 ms, results
+     identical (`results/rt_check_sync` = `r3_final` on 4 scenarios, bit for bit in the reported metrics).
+  3. `avoid_async` (Config, default 0 = in the tick as before): 1 = the planner runs in a background thread and the tick
+     keeps the last plan until the new one is installed (ROS configs set 1); 2 = computed in the tick, installed one
+     tick later (deterministic offline model of 1). Offline with 2: same outcomes on the 4 scenarios (time ±0.02 s).
+* **Live, after** (clean machine, same scenario; `results/ros_rt/clean_*`):
+
+  | executor / planner | /drive Hz | gaps > 0.1 s | tick mean / p95 / max | result |
+  |---|---|---|---|---|
+  | multi, in tick (before) | 12.8 | 82 | 44–89 / 89–188 / 105–266 ms | success 28.6 s |
+  | events, in tick | 19.9 | 2 | 16–18 / 30–31 / 36–61 ms | success 26.5 s |
+  | **events, avoid_async 1** | **20.0** | 1 | **14–15 / 16–17 / 28–45 ms** | success 26.1 s |
+
+  (An earlier set of "events" runs was discarded: a stray launch of mine was still running and loaded the machine.)
+* The node logs `tick: … Hz, period …, duration …; replan …; mpc …` every 5 s; `ros_episode_monitor.py` now records
+  `drive_hz`, `drive_dt_p95/max`, gaps and the first time each mode was seen.
+* Real car: no 250 Hz gym topics there, but the same node; `car_obstacles.yaml` sets `avoid_async: 1`.
+
+## E21 — Real-car measured values everywhere (owner's measurements, 2026-11-29)
+
+Measured: wheelbase 0.33 m; scoop apex 0.52 m (ball centre ~0.553 m); LiDAR 0.275 m ahead of the rear axle; ball rolling
+deceleration median 0.187 m/s² (→ controller 0.15 = 0.8 × median); wall restitution median 0.563 (0.547–0.609); along-wall
+speed kept in a bounce 0.598; camera mount/pitch as configured.
+
+* **Simulator plant** (`physics.py`): `BallParams.roll_decel` 0.35 → 0.187, `e_wall` 0.45 → 0.563, new
+  `wall_tangential` 0.598 (applied on wall impacts above `e_speed`), `CarParams.wheelbase` 0.46 → 0.33, true scoop apex
+  `SCOOP_APEX_X` 0.475 → 0.52. ROS sim (`ball_sim_node`, `sim_obstacles_levine2nd.yaml`): same ball values (the gym car
+  keeps its own 0.3302 wheelbase).
+* **Controller** (`Config` defaults and the real-car YAMLs `ball.yaml`, `car.yaml`): `wheelbase` 0.33, `scoop_apex_x`
+  0.52, `ball_roll_decel` 0.15, `ball_wall_tangential` 0.598 (kick prediction), `kick_e_wall_lo/hi` 0.547 / 0.609,
+  `lidar_offset_x` 0.275 (ball_push_node and lidar_obstacle_node).
+* **Reproducing older results:** `benchmark --legacy` (physics.LEGACY_*, benchmark.LEGACY_CFG). Every result before E21
+  used the legacy values.
+* Consequence to keep in mind: the ball-hold budget is now `hold_margin · ball_roll_decel` = 0.75 × 0.15 = **0.11 m/s²**
+  (was 0.26): held-ball stopping from 1 m/s takes 4.4 m (was 1.9 m), from 2 m/s 17.8 m. 0.15 already carries a 20 %
+  margin below the measured 0.187, so `hold_margin` 0.75 on top is a double margin (effective 0.6 × measured).
+* Tests: four tests encoded the legacy plant (lap-time bound, a kick target distance, a scoop-geometry MPC test, the sim
+  node's settle time); pinned to legacy values where they test logic, or the bound relaxed (lap < 40 s).
+* Closed-lap re-run: see E21b.
+* Also part of E21: scenario generation keeps the geometry it was written with (`scenarios.GEN_APEX_X` 0.475), so scenario
+  sets are identical across parameter changes; `scenarios.start_pose()` moves the car back by the scoop difference when a
+  scenario starts with the ball in the scoop (offline and in the ROS launch). Before that fix the ball started 4.5 cm
+  *behind* the new scoop's back wall. `--legacy` now reproduces `r3_final` exactly (level 2 s0 27.57 s, level 3 s1 31.04 s).
+* Effect of the measured plant on IMPROVED at 0.5 m/s (ablation, `levine2nd_level2_s0` / `level3_s1`): ball values alone
+  fewer losses (0 / 0), geometry alone +2 losses each, together with the camera 5–6 losses: every loss is a full stop of
+  the IMPROVED PUSH safety branch ("plan within 1 cm and car within 5 cm → v = 0"), which the longer scoop triggers more
+  often. With `safety_speed_aware` (FAST's branch): 0 losses on 7 of 8 dev scenarios, but one collision in
+  `level4_s2` (a stall case): after the hard stop the car crept on at ball-pace braking. → E23.
+
+## E22 — Camera model and pitch
+
+* The detector uses depth aligned to colour and the colour `camera_info`, so the **colour** field of view applies
+  (D435 ≈ 69.4° × 42.5°), not the 87° depth FOV the simulator assumed. With the lens at cam_x 0.29 / cam_z 0.18 m and
+  the configured **30° pitch**, the whole ball is in the image only from 0.46 to **~1.0 m** ahead of the rear axle
+  (it agrees with the config note "ball in the claw reads 29 cm from the camera": slant 0.30 m at this geometry).
+* `physics.CameraParams` now models x, z, pitch, horizontal and vertical FOV (whole ball inside the image); `ball_sim_node`
+  has the same parameters; `LEGACY_CAMERA` (+ `--legacy`) = the old model. `benchmark --cam pitch_deg=…`.
+* Geometry (`scripts/camera_pitch_study.py`): the ball in the scoop is visible from 15° up (margin +0.8° at 15°, +4.8° at
+  19°); the far limit is the 4 m depth limit up to ~22°, then 2.0 m at 25°, 1.0 m at 30°.
+* Closed loop (IMPROVED, measured plant, 12 recovery-heavy scenarios, `results/pitch_p*`):
+
+  | pitch | success | collision runs | time in SEARCH (sum) |
+  |---|---|---|---|
+  | 15° | 7/12 | 0 | 281 s |
+  | 19° | 7/12 | 0 | 281 s |
+  | 25° | 7/12 | 0 | 381 s |
+  | 30° | 5/12 | 0 | 543 s |
+
+  15° and 19° are identical (both see out to 4 m). **Recommendation: 19°** (17–21° all fine; margin both ways for the
+  mount). Now the default in the simulator, `ball_sim_node`, `ball.yaml`, `car.yaml` and the detector's default.
+  REAL_CAR_GUIDE §5d: how to set and check it (`scripts/check_ball_visibility.py`).
+* The failures left at every pitch: `separation` 4/4 lost (the freer-rolling measured ball rolls ~6.5 m after a knock),
+  `approach_angle_s1` (the ball starts at 41° bearing, outside the colour FOV, never seen). → E23.

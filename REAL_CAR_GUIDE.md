@@ -146,6 +146,78 @@ Only needed for the kicking feature (or a more accurate simulator).
    the min / max printed to set `kick_e_wall_lo` / `kick_e_wall_hi`.
 6. Self-check of the method (no hardware): `python3 scripts/calibrate_wall.py --selftest`.
 
+## 5b. Where each mount value is measured to
+
+All mount values are measured **from the rear axle centre** (x forward, y left, z up from the floor):
+
+| Value | Measure to | Why |
+|---|---|---|
+| `lidar_offset_x` (0.275, measured) | the **middle of the LiDAR** (the spin axis of the scan head) | the particle filter reports the pose of the scan origin, which is the centre of the rotating head |
+| `cam_x`, `cam_y`, `cam_z` | the **RGB (colour) lens** of the RealSense, not the middle of the camera housing | `ball_detector_node` uses the colour image, the depth image *aligned to colour* (`align_depth.enable:=true`) and the colour `camera_info`, so every 3D point is in the colour camera's optical frame. On a D435 the RGB lens is ~1.5–3 cm sideways from the housing centre: that offset goes into `cam_y` (an error there shifts every ball position sideways by the same amount). The lens front vs. the optical centre differ by a few mm: negligible. |
+| `cam_pitch_deg` | tilt of the camera's optical axis below horizontal | 30° is too steep (sees only ~1 m): set ~19°, §5d |
+| `scoop_apex_x` (0.52, measured) | the back wall of the scoop where the pushed ball touches it | ball centre = apex + ball radius ≈ 0.553 m |
+| `wheelbase` (0.33, measured) | rear axle to front axle | see §5c: if the identified *effective* wheelbase differs by > 10 %, the servo gain is off |
+
+**HSV thresholds** (`h_min/h_max/s_min/v_min`) only decide which pixels are "ball"; they can be changed at any time
+without touching the control logic (they are `ball_detector_node` parameters; re-check `debug_image` after a change).
+
+## 5c. Calibration 3: command delay and actuator lags (`scripts/identify_actuators.py`)
+
+Identifies `cmd_delay`, `speed_tau`, `steer_tau` and the effective wheelbase from one ~16 s run. They matter mostly
+above ~1 m/s (`mpc_lag_comp` leads the speed loop by `speed_tau`); the defaults (0.10 / 0.25 / 0.08) are reasonable, so
+this is a check, not a blocker.
+
+1. Car base, VESC, joystick, particle filter running (as for a normal run; our controller NOT running). ~8 m of clear,
+   straight floor ahead; the car swerves ~0.3 m sideways during the steering steps.
+2. `python3 scripts/identify_actuators.py record --out act1.csv` and **hold the deadman for the whole run**. Sequence:
+   speed steps 0 → 1.0 → 0.5 m/s, steering steps ±0.15 rad at 0.6 m/s, stop. `--speed`, `--steer`, `--v-steer` scale it.
+3. It fits and prints `cmd_delay`, `speed_tau`, `steer_tau`, `lead` and the effective wheelbase. Repeat 2–3 times;
+   `python3 scripts/identify_actuators.py fit act*.csv` gives the medians. Put them into `config/ball.yaml`.
+4. No hardware: `python3 scripts/identify_actuators.py selftest` checks the fit on a simulated car (recovers the delay to
+   0.01 s, the lags to ~0.01 s, the wheelbase to ~3 %).
+
+## 5d. Camera pitch: set ~19°, then check what the camera sees
+
+**Why:** the detector uses depth aligned to the colour image, so the colour field of view applies (D435: ~69° × 42°).
+With the lens 0.18 m above the floor:
+
+| pitch | ball in the scoop visible | ball visible on the centre line (m ahead of the rear axle) |
+|---|---|---|
+| 30° (old) | yes | 0.46 – **1.0** |
+| 25° | yes | 0.48 – 2.0 |
+| 22° | yes | 0.50 – 4 (depth limit) |
+| **19° (recommended)** | yes (4.8° margin) | 0.52 – 4 (depth limit) |
+| 15° | just (0.8° margin) | 0.55 – 4 |
+| ≤ 14° | no | 0.56 – 4 |
+
+Anything between ~17° and ~21° works; 19° leaves a few degrees of mounting tolerance on both sides
+(`python3 scripts/camera_pitch_study.py` reproduces the table; EXPERIMENT_LOG E22 has the closed-loop comparison).
+
+**Steps:**
+1. Tilt the camera to ~19° down. Measure it with a phone inclinometer on the camera's flat top (parallel to the
+   optical axis). Put the value into `cam_pitch_deg` in `config/ball.yaml`.
+2. Check the real vertical field of view at the resolution you stream (it depends on the colour resolution):
+   `ros2 topic echo --once /camera/camera/color/camera_info`, then VFOV = 2·atan(height / (2·k[4])) in degrees
+   (k[4] = fy). If it is not ~42°, rerun `python3 scripts/camera_pitch_study.py --vfov <value>` and pick the pitch
+   in the middle of the window where both "ball in scoop" is True and the far limit is the depth limit.
+3. **Visibility and accuracy check** (car parked, motors off; camera + `ball_detector_node` running as in §4 step 1).
+   Mark spots on the floor, measured from the rear axle, and for each one run
+   `python3 scripts/check_ball_visibility.py <x> <y>` (or run it without arguments and type the spots one by one).
+   Suggested spots:
+   - in the scoop (x ≈ 0.55, y 0);
+   - centre line: 0.75, 1.0, 1.5, 2.0, 3.0, 4.0 m;
+   - sideways: (1.0, ±0.3), (2.0, ±0.6), (3.0, ±1.0).
+
+   Expect a detection rate ≥ 80 % everywhere except at the very edges of the image. Expected errors are |dx|, |dy|
+   ≲ 2 cm at 1 m and ≲ 5–8 cm at 3–4 m.
+   - A constant `dx` growing with distance means the pitch is off: about 1° ≈ 2–3 cm at 1 m. Adjust `cam_pitch_deg`.
+   - A constant `dy` means `cam_y` is off: measure to the RGB lens, §5b.
+4. **False detections at the new range:** with the camera looking further, more of the room is in the image. Watch
+   `/ball_detector_node/debug_image` while you walk around the track with the ball out of view: nothing may be
+   detected. If something is, tighten `s_min` / `v_min` or raise `min_area`. (HSV changes do not affect the control
+   logic.)
+5. Send back the measured pitch, the VFOV and the table printed by `check_ball_visibility.py`.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

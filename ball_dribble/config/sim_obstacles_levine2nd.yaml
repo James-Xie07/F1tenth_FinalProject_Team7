@@ -4,7 +4,9 @@
 ball_sim_node:
   ros__parameters:
     odom_offset_x: 0.0         # bridge odom is already the rear axle
-    ball_roll_decel: 0.35      # TRUE rolling deceleration of the simulated ball [m/s^2]
+    ball_roll_decel: 0.187     # TRUE rolling deceleration of the simulated ball [m/s^2] (measured median on the real floor)
+    ball_e_wall: 0.563         # measured wall restitution (median)
+    ball_wall_tangential: 0.598   # measured share of the along-wall speed kept in a bounce
     scoop_kind: "channel"
     start_ahead: 0.0
 ball_push_node:
@@ -16,7 +18,7 @@ ball_push_node:
     wheelbase: 0.3302          # f1tenth_gym default car
     waypoint_file: "ball_path_levine2nd.csv"
     max_speed: 0.5
-    ball_roll_decel: 0.35
+    ball_roll_decel: 0.15      # controller value: 0.8 x the measured median 0.187
     # ---- obstacle-aware dribbling ----
     obstacle_mode: true
     obstacle_topic: "/ball_sim_node/obstacles"
@@ -26,6 +28,7 @@ ball_push_node:
     mpc_obs_margin: 0.03
     mpc_solver: "CLARABEL"
     avoid_margin: 0.05
+    avoid_async: 1             # planner in a background thread (keeps the control tick ~15 ms; EXPERIMENT_LOG E20)
     search_unseen_speed: 0.4
     unstick_time: 2.0          # E11a: back up when wedged
     safety_margin_free: 0.02   # E11d

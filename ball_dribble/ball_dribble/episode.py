@@ -22,7 +22,7 @@ from .ball_control import BallPusher, Config
 from .obstacles import ObstacleSet, Obstacle, World, ball_obstacle_contact, car_outline, exact_clearance
 from .physics import (BallParams, Camera, CameraParams, Car, CarParams, ball_step, car_to_world, car_velocity_field,
                       footprint_points, make_scoop, rider_x, wall_clearance)
-from .scenarios import base_path, load_walls
+from .scenarios import base_path, load_walls, start_pose
 
 MODES = ('SEARCH', 'PUSH', 'APPROACH', 'CHASE', 'BLOCKED', 'REVERSE', 'KICK')
 INFEASIBLE = ('infeasible', 'infeasible_inaccurate', 'unbounded', 'unbounded_inaccurate')
@@ -107,7 +107,7 @@ def baseline_config(scn, **kw):
 
 
 def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=None, ball_prm=None, cam_prm=None,
-        scoop='channel', stop_on_reach=True, perception=True, wall_time_limit=None, hook=None):
+        scoop='channel', stop_on_reach=True, perception=True, wall_time_limit=None, hook=None, scoop_apex=None):
     """Run one scenario.  Returns (metrics dict, trace dict).  hook(t, pusher, car, ball_xy) is called after every
     controller tick (debugging)."""
     walls = load_walls(scn.map)
@@ -144,12 +144,12 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
     cam = Camera(CameraParams(**cam_kw), seed=seed + 1)
     pose_noise = tuple(sens.get('pose_noise', (0.01, 0.005)))
     pose_latency = float(sens.get('pose_latency', 0.03))
-    scoop_pts = make_scoop(scoop)
+    scoop_pts = make_scoop(scoop, apex_x=scoop_apex)       # the true scoop (default: measured SCOOP_APEX_X)
     foot_wall = footprint_points(scoop_pts)                  # 4 cm outline, as sim.run
     outline = car_outline(scoop_pts)                      # exact car outline for obstacle collisions
     x_b = rider_x(scoop_pts, ball_prm.radius)
 
-    car = Car(tuple(scn.car_pose), car_prm or CarParams())
+    car = Car(tuple(start_pose(scn.car_pose, scn.ball_xy, scoop_apex, scoop)), car_prm or CarParams())
     ball_p, ball_v = np.array(scn.ball_xy, float), np.array(scn.ball_v, float)
     target = np.array(scn.target_xy, float)
     s_ball0 = float(bpath.to_frenet(ball_p)[0][0])

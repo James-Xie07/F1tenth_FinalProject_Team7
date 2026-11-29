@@ -43,12 +43,25 @@ def setup(context):
     scenario = LaunchConfiguration('scenario').perform(context)
     with open(scenario) as f:
         scn = json.load(f)
-    x, y, yaw = scn['car_pose']
+    import sys
+    sys.path.insert(0, pkg)
+    from ball_dribble.scenarios import start_pose                 # ball in the (real) scoop at the start
+    x, y, yaw = start_pose(scn['car_pose'], scn['ball_xy'])
+    tmp = tempfile.mkdtemp(prefix='ball_obstacles_', dir=os.environ.get('TMPDIR'))
+    # the scenario's own map (levine2nd / levineclosed): map_server publishes it CLEAN as /map; the gym ray-casts its
+    # LiDAR against a copy with the static obstacles drawn in (gym_obstacles:=true), so /scan sees them
+    map_yaml = os.path.join(pkg, 'maps', {'levineclosed': 'levine_2nd_closed.yaml'}.get(scn.get('map'), 'levine_2nd.yaml'))
+    gym_map_yaml = map_yaml
+    if LaunchConfiguration('gym_obstacles').perform(context) == 'true' and scn.get('obstacles'):
+        import sys
+        sys.path.insert(0, os.path.join(pkg, 'scripts'))
+        from map_with_obstacles import write_map_with_obstacles
+        gym_map_yaml = write_map_with_obstacles(map_yaml, scn['obstacles'], tmp)
+    gym_map = os.path.splitext(gym_map_yaml)[0]
     gym_cfg = yaml.safe_load(open(os.path.join(pkg, 'config', 'gym_levine2nd.yaml')))
     gym_cfg['bridge']['ros__parameters'].update(sx=float(x), sy=float(y), stheta=float(yaw), num_agents=1,
-                                                map_path=os.path.join(pkg, 'maps', 'levine_2nd'),
+                                                map_path=gym_map,
                                                 kb_teleop=LaunchConfiguration('kb_teleop').perform(context) == 'true')
-    tmp = tempfile.mkdtemp(prefix='ball_obstacles_', dir=os.environ.get('TMPDIR'))
     gym_file = os.path.join(tmp, 'gym.yaml')
     with open(gym_file, 'w') as f:
         yaml.safe_dump(gym_cfg, f, sort_keys=False)
@@ -56,11 +69,10 @@ def setup(context):
     max_speed = float(LaunchConfiguration('max_speed').perform(context))
     py = LaunchConfiguration('python').perform(context).strip()
     prefix = {'prefix': py} if py else {}
-    map_yaml = os.path.join(pkg, 'maps', 'levine_2nd.yaml')
     if py:
         sim = [
             Node(package='f1tenth_gym_ros', executable='gym_bridge', name='bridge', output='screen', **prefix,
-                 parameters=[gym_file, {'num_agents': 1, 'map_path': os.path.join(pkg, 'maps', 'levine_2nd'),
+                 parameters=[gym_file, {'num_agents': 1, 'map_path': gym_map,
                                         'use_sim_time': False, 'use_sim_time_bridge': False}],
                  on_exit=[Shutdown(reason='gym bridge exited')]),
             Node(package='nav2_map_server', executable='map_server',
@@ -71,16 +83,28 @@ def setup(context):
     else:
         sim = [IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(gym, 'launch', 'gym_bridge_launch.py')),
-            launch_arguments={'config': gym_file, 'map_path': os.path.join(pkg, 'maps', 'levine_2nd'),
+            launch_arguments={'config': gym_file, 'map_path': gym_map,
                               'open_foxglove': LaunchConfiguration('open_foxglove')}.items())]
-    return sim + [
+    lidar = LaunchConfiguration('lidar_obstacles').perform(context) == 'true'
+    extra = []
+    push_over = {}
+    if lidar:
+        # LiDAR in the loop: obstacles detected in the gym scan (which contains them, gym_obstacles) against the clean /map
+        extra.append(Node(package='ball_dribble', executable='lidar_obstacle_node', name='lidar_obstacle_node',
+                          output='screen', **prefix,
+                          parameters=[{'scan_topic': '/scan', 'odom_topic': '/ego_racecar/odom', 'odom_is_laser_pose': False,
+                                       'lidar_offset_x': 0.275, 'max_scan_rate': 20.0}]))
+        # the LiDAR circles are already inflated: the smaller margins (EXPERIMENT_LOG E16)
+        push_over = {'obstacle_topic': '/lidar_obstacles', 'avoid_margin': 0.02, 'mpc_obs_margin': 0.01}
+    return sim + extra + [
         Node(package='ball_dribble', executable='ball_sim_node', name='ball_sim_node', output='screen', **prefix,
              parameters=[sim_cfg, {'obstacle_file': scenario, 'ball_x': float(scn['ball_xy'][0]),
                                    'ball_y': float(scn['ball_xy'][1])}]),
         Node(package='ball_dribble', executable='ball_push_node', name='ball_push_node', output='screen', **prefix,
              parameters=[sim_cfg, {'target_x': float(scn['target_xy'][0]), 'target_y': float(scn['target_xy'][1]),
                                    'target_radius': float(scn['target_radius']), 'max_speed': max_speed,
-                                   'obstacle_mode': LaunchConfiguration('obstacle_mode').perform(context) == 'true'}]
+                                   'obstacle_mode': LaunchConfiguration('obstacle_mode').perform(context) == 'true',
+                                   **push_over}]
              + ([LaunchConfiguration('params').perform(context)] if LaunchConfiguration('params').perform(context) else [])),
     ]
 
@@ -95,6 +119,11 @@ def generate_launch_description():
                               description="interpreter for the Python nodes ('' = the entry points' own)"),
         DeclareLaunchArgument('max_speed', default_value='0.5'),
         DeclareLaunchArgument('obstacle_mode', default_value='true', description='false = the original controller'),
+        DeclareLaunchArgument('gym_obstacles', default_value='true',
+                              description="draw the scenario's static obstacles into the gym's map (its LiDAR sees them)"),
+        DeclareLaunchArgument('lidar_obstacles', default_value='false',
+                              description='obstacles for ball_push_node from lidar_obstacle_node (/scan vs the clean /map) '
+                                          "instead of ball_sim_node's ground truth"),
         DeclareLaunchArgument('params', default_value='', description='extra ball_push_node parameter file (overrides)'),
         OpaqueFunction(function=setup),
     ])

@@ -43,8 +43,9 @@ class LidarObstacleNode(Node):
         super().__init__('lidar_obstacle_node')
         det_defaults = {f.name: f.default for f in fields(DetectorParams)}
         ros_defaults = dict(scan_topic='/scan', odom_topic='/pf/pose/odom', map_topic='/map', ball_topic='/ball_push_node/ball',
-                            output_topic='/lidar_obstacles', global_frame='map', odom_is_laser_pose=True, lidar_offset_x=0.27,
-                            lidar_offset_y=0.0, lidar_yaw=0.0, pose_timeout=0.3)
+                            output_topic='/lidar_obstacles', global_frame='map', odom_is_laser_pose=True, lidar_offset_x=0.275,
+                            lidar_offset_y=0.0, lidar_yaw=0.0, pose_timeout=0.3,
+                            max_scan_rate=0.0)   # process at most this many scans per second (0 = all; the gym sends 250 Hz)
         for k, v in {**det_defaults, **ros_defaults}.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in {**det_defaults, **ros_defaults}}
@@ -86,6 +87,11 @@ class LidarObstacleNode(Node):
         if self.detector is None or self.pose is None:
             return
         t_scan = self.stamp_to_s(msg.header.stamp)
+        rate = float(self.p['max_scan_rate'])
+        if rate > 0:
+            if t_scan < getattr(self, '_t_next', -1e18):
+                return
+            self._t_next = t_scan + 1.0 / rate - 1e-3
         if abs(t_scan - self.pose[0]) > self.p['pose_timeout'] and t_scan > 0 and self.pose[0] > 0:
             self.get_logger().warning('scan and pose are %.2f s apart: skipped' % (t_scan - self.pose[0]),
                                       throttle_duration_sec=2.0)

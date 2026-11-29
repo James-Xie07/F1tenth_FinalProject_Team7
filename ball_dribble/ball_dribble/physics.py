@@ -17,13 +17,18 @@ def wrap(a):
 # ---------------------------------------------------------------------------------------------
 BODY_FRONT = 0.1651 + 0.58 / 2          # front edge of the body, ahead of the rear axle [m]
 BODY_REAR = 0.1651 - 0.58 / 2
+SCOOP_APEX_X = 0.52                      # back of the scoop ahead of the rear axle, measured on the real car (ball centre ~0.553)
+LEGACY_SCOOP_APEX_X = BODY_FRONT + 0.02  # value used before the measurement (0.475)
+# plant values used for every result before the real-car measurements (2026-11-29); benchmark --legacy reproduces them
+LEGACY_BALL = dict(roll_decel=0.35, e_wall=0.45, wall_tangential=1.0)
+LEGACY_CAR = dict(wheelbase=0.46)
 HALF_WIDTH = 0.155
 
 
 EXTRA_SCOOPS = {}      # name -> f(apex_x) -> polyline; lets experiments try other shapes without editing make_scoop
 
 
-def make_scoop(kind='v', apex_x=BODY_FRONT + 0.02, depth=0.14, half_width=0.15, claw_in=0.05):
+def make_scoop(kind='v', apex_x=None, depth=0.14, half_width=0.15, claw_in=0.05):
     """Polyline of points in the car frame (x forward, y left).
 
     'v'    : two straight arms, apex on the centre line, opening forward (self-centring pusher).
@@ -31,6 +36,8 @@ def make_scoop(kind='v', apex_x=BODY_FRONT + 0.02, depth=0.14, half_width=0.15, 
     'flat' : a plain bumper (for comparison; the ball slides off sideways).
     'arc'  : the real printed pusher: a shallow concave arc, R = 160 mm (see below).
     """
+    if apex_x is None:
+        apex_x = SCOOP_APEX_X
     if kind in EXTRA_SCOOPS:
         return EXTRA_SCOOPS[kind](apex_x)
     if kind == 'v':
@@ -92,9 +99,10 @@ def world_to_car(pose, pts):
 @dataclass
 class BallParams:
     radius: float = 0.033          # tennis-ball size
-    roll_decel: float = 0.35       # constant rolling-resistance deceleration [m/s^2] (must be measured on the real floor)
+    roll_decel: float = 0.187      # constant rolling-resistance deceleration [m/s^2] (measured on the real floor: median 0.187)
     e_scoop: float = 0.35          # restitution against the scoop (only above `e_speed`)
-    e_wall: float = 0.45           # restitution against walls
+    e_wall: float = 0.563          # restitution against walls (measured median 0.563, range 0.547-0.609)
+    wall_tangential: float = 0.598  # share of the along-wall speed kept in a wall impact (measured median 0.598)
     e_speed: float = 0.25          # slower impacts are inelastic, so a pushed ball stays in contact
     stop_speed: float = 0.015      # below this the ball is at rest
 
@@ -143,8 +151,12 @@ def ball_step(p, v, dt, prm, scoop_world=None, car_vel_at=None, track=None):
                 p = p + n * (prm.radius - w)
                 vn = float(np.dot(v, n))
                 if vn < 0.0:
-                    e = prm.e_wall if -vn > prm.e_speed else 0.0
+                    impact = -vn > prm.e_speed
+                    e = prm.e_wall if impact else 0.0
                     v = v - (1.0 + e) * vn * n
+                    if impact and prm.wall_tangential != 1.0:      # friction during the bounce slows the along-wall part
+                        vt = v - float(np.dot(v, n)) * n
+                        v = v - (1.0 - prm.wall_tangential) * vt
     return p, v, touching
 
 
@@ -189,7 +201,7 @@ def wall_clearance(track, pose, foot):
 # ---------------------------------------------------------------------------------------------
 @dataclass
 class CarParams:
-    wheelbase: float = 0.46        # effective wheelbase (steering response measured on the real car)
+    wheelbase: float = 0.33        # measured on the real car (was 0.46, an earlier 'effective' value)
     max_steer: float = 0.4189
     steer_tau: float = 0.08        # servo lag [s]
     steer_rate: float = 4.0        # servo rate limit [rad/s]
@@ -240,16 +252,25 @@ class Car:
 # ---------------------------------------------------------------------------------------------
 @dataclass
 class CameraParams:
-    x: float = 0.15                # mounting position ahead of the rear axle [m] (0.30 puts the scoop inside the blind zone)
-    fov: float = math.radians(43.5)   # half field of view (87 deg horizontal)
-    min_range: float = 0.28        # depth blind zone
+    # Defaults = the real mount (config/ball.yaml: cam_x 0.29, cam_z 0.18, cam_pitch_deg 19 = the recommended tilt, E22)
+    # and the RealSense D435 COLOUR field of view (the detector uses depth aligned to colour: 69.4 x 42.5 deg).  At 19 deg
+    # the ball is visible from in the scoop out to the 4 m depth limit; at the earlier 30 deg only up to ~1 m.  LEGACY_CAMERA = the model used before E21.
+    x: float = 0.29                # mounting position ahead of the rear axle [m] (measured, to the RGB lens)
+    fov: float = math.radians(34.7)   # half horizontal field of view
+    min_range: float = 0.20        # depth blind zone (slant distance to the ball centre) [m]
     max_range: float = 4.0
+    z: float = 0.18                # lens height above the floor [m]
+    pitch: float = math.radians(19.0)   # tilt of the optical axis below horizontal (recommended mount, E22; 30 saw only ~1 m)
+    vfov: float = math.radians(21.25)   # half vertical field of view; 0 = no vertical limit (legacy model)
     p_detect: float = 0.97
     bearing_sigma: float = 0.008   # [rad]
     range_sigma0: float = 0.004
     range_sigma2: float = 0.004    # sigma_r = s0 + s2 * r^2
     latency: float = 0.07          # image -> detection available [s]
     rate: float = 30.0
+
+
+LEGACY_CAMERA = dict(x=0.15, fov=math.radians(43.5), min_range=0.28, vfov=0.0)
 
 
 class Camera:
@@ -265,7 +286,16 @@ class Camera:
         d = ball - cam
         rng_ = math.hypot(*d)
         bearing = wrap(math.atan2(d[1], d[0]) - yaw)
-        if rng_ < p.min_range or rng_ > p.max_range or abs(bearing) > p.fov:
+        if p.vfov > 0:                                      # pitched camera: the whole ball must be inside the image
+            dz = p.z - radius
+            slant = math.hypot(rng_, dz)
+            ang_r = math.asin(min(1.0, radius / max(slant, radius)))
+            dep = math.atan2(dz, max(rng_, 1e-6))           # depression angle of the ball centre
+            if slant < p.min_range or slant > p.max_range or abs(bearing) > p.fov - ang_r:
+                return None
+            if not (p.pitch - p.vfov + ang_r <= dep <= p.pitch + p.vfov - ang_r):
+                return None
+        elif rng_ < p.min_range or rng_ > p.max_range or abs(bearing) > p.fov:
             return None
         if self.rng.random() > p.p_detect:
             return None

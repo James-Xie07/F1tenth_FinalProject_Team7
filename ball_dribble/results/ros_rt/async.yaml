@@ -1,0 +1,3 @@
+ball_push_node:
+  ros__parameters:
+    avoid_async: 1

@@ -24,7 +24,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .obstacles import World, footprint_discs
-from .physics import (BODY_FRONT, BallParams, ball_step, car_to_world, car_velocity_field, make_scoop, rider_x, world_to_car, wrap)
+from .physics import (BODY_FRONT, SCOOP_APEX_X, BallParams, ball_step, car_to_world, car_velocity_field, make_scoop, rider_x, world_to_car, wrap)
 from .push_mpc import MPCConfig, TrackingMPC, bicycle_step, push_reference
 
 
@@ -42,10 +42,10 @@ class Config:
     lat_accel_limit: float = 0.0       # [m/s^2] lateral acceleration cap in turns, v <= sqrt(limit / curvature): slows the corners so max_speed can be
                                        # raised for the straights.  0 = off (only the ball-hold limit of PathRef._profile applies)
     # ---- car ----
-    wheelbase: float = 0.46
+    wheelbase: float = 0.33            # measured on the real car (0.46 before: an older 'effective' value)
     max_steer: float = 0.4189
     scoop_kind: str = 'channel'        # 'channel' (recommended), 'v', 'claw', 'flat'
-    scoop_apex_x: float = BODY_FRONT + 0.02   # back of the scoop (where a pushed ball touches it) ahead of the rear axle [m]; ball centre = this + ball_radius
+    scoop_apex_x: float = SCOOP_APEX_X    # measured 0.52; back of the scoop (where a pushed ball touches it) ahead of the rear axle [m]; ball centre = this + ball_radius
     # ---- steering ----
     k_cross: float = 2.0               # Stanley cross-track gain (push)
     k_line: float = 2.5                # Stanley gain onto the approach line
@@ -71,7 +71,9 @@ class Config:
     stage_speed: float = 0.7
     # ---- ball model used by the estimator ----
     ball_radius: float = 0.033
-    ball_roll_decel: float = 0.35      # MEASURE THIS: roll the ball on the real floor and fit v(t); everything below scales with it
+    ball_roll_decel: float = 0.15      # measured median 0.187 on the real floor, x 0.8 (scripts/calibrate_ball.py); everything below scales with it
+    ball_e_wall: float = 0.563         # measured wall restitution (median) used by the tracker's ball model
+    ball_wall_tangential: float = 0.598   # measured: share of the along-wall speed a bouncing ball keeps (kick prediction)
     meas_sigma: float = 0.015
     accel_sigma: float = 0.5
     gate: float = 25.0
@@ -82,6 +84,9 @@ class Config:
     avoid_margin: float = 0.05         # planner: clearance beyond the car's half width (0.17 m) [m]
     avoid_window: float = 7.0          # planner look-ahead along the path [m]
     avoid_period: float = 0.25         # replanning period [s]
+    avoid_async: int = 0               # 0 = replan inside the control tick (original); 1 = in a background thread, the
+                                       # tick keeps the last plan until the new one is ready (ROS node, real time);
+                                       # 2 = computed in the tick but installed one tick later (offline model of 1)
     avoid_kappa: float = 0.75          # planner: ball-path curvature cap [1/m] (steering limit is ~0.87 at wheelbase 0.46)
     avoid_prox: float = 40.0           # planner: weight of passing closer than margin + 0.10 m to an obstacle
     avoid_wall_margin: float = 0.04    # planner: clearance between the car footprint and the walls [m]
@@ -115,6 +120,8 @@ class Config:
     safety_speed_aware: bool = False   # PUSH: look ahead as far as a hard stop needs; brake hard (ball let go) when braking at
                                        # the ball's pace would not stop before the MPC plan's first penetration
     safety_hard_brake: float = 1.5     # deceleration assumed for a hard stop (car-only) [m/s^2]
+    safety_stop_slack: float = 0.05    # (safety_speed_aware) hard stop when the ball-pace stopping distance reaches the first
+                                       # predicted penetration minus this [m]; negative = stop that far before it
     safety_penetration: float = 0.03   # a predicted penetration deeper than this (not a graze) can trigger the hard stop [m]
     safety_margin_free: float = 0.0    # safety filter margin floor outside MPC PUSH (Stanley-driven APPROACH/CHASE/SEARCH) [m]
     safety_governor: bool = False      # safety filter outside MPC PUSH: cap the speed so the car can stop (chase_brake) before
@@ -127,11 +134,17 @@ class Config:
     unstick_dist: float = 0.7          # how far to back up [m]
     unstick_speed: float = 0.3         # reverse speed [m/s]
     unstick_margin: float = 0.03       # footprint clearance kept while reversing [m]
+    recover_reverse: bool = False      # (obstacle_mode, unstick_* settings) a ball lost from view while its estimate is close
+                                       # (beside the scoop, out of the camera's view) -> back up to see it again instead of
+                                       # SEARCHing forward along the path (a forward-only car then needs a lap)
+    recover_dist: float = 1.5          # estimate within this of the scoop [m]
+    recover_window: float = 10.0       # last seen at most this long ago [s]
+    recover_max: int = 2               # reverse attempts per loss (reset when the ball is seen again)
     # ---- hybrid dribble / kick (HYBRID_KICK_DESIGN.md; needs obstacle_mode).  kick_mode = False: dribble only ----
     kick_mode: bool = False            # plan a release before corners when it saves time (J = min(J_dribble, J_kick))
     kick_margin: float = 0.5           # kick only if it is predicted to save more than this [s]
-    kick_e_wall_lo: float = 0.45       # wall restitution range the kicked ball is predicted over (worst case is used)
-    kick_e_wall_hi: float = 0.85
+    kick_e_wall_lo: float = 0.547      # measured wall restitution range (median 0.563) the kicked ball is predicted over (worst case is used)
+    kick_e_wall_hi: float = 0.609
     kick_plan_ahead: float = 14.0      # corners starting within this distance ahead are considered [m]
     kick_decel: float = 2.0            # braking that lets the ball go (car-only limit) [m/s^2]
     kick_speed_drop: float = 0.8       # the car slows by this much below the release speed while the ball leaves [m/s]
@@ -347,7 +360,7 @@ class PathRef:
 class BallTracker:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.prm = BallParams(radius=cfg.ball_radius, roll_decel=cfg.ball_roll_decel)
+        self.prm = BallParams(radius=cfg.ball_radius, e_wall=cfg.ball_e_wall, wall_tangential=cfg.ball_wall_tangential, roll_decel=cfg.ball_roll_decel)
         self.scoop = make_scoop(cfg.scoop_kind, apex_x=cfg.scoop_apex_x)
         self.hist = collections.deque(maxlen=800)
         self.reset()
@@ -536,6 +549,9 @@ class BallPusher:
         self.plan = None
         self.plan_t = -1e9
         self.plan_key = None
+        self._plan_pool = None             # avoid_async = 1: worker thread
+        self._plan_job = None
+        self._plan_pending = None          # avoid_async = 2: plan to install at the next tick
         self.blocked_s = None              # base-path position the ball must stop before, or None
         self.target = None                 # (xy, radius)
         self.target_s = None               # target position on the base path
@@ -612,6 +628,7 @@ class BallPusher:
     def _replan(self, t, pc, v, anchor_xy):
         """Replan the ball path around the known obstacles from anchor_xy (the ball, or the scoop when the ball is far)."""
         cfg = self.cfg
+        self._install_plan()
         relevant = []
         if self.obstacles:
             s_a = self.base_path.project(anchor_xy)[0]
@@ -625,19 +642,58 @@ class BallPusher:
         due = (t - self.plan_t) >= cfg.avoid_period or key != self.plan_key
         if not due:
             return
+        if cfg.avoid_async == 1 and self._plan_job is not None and not self._plan_job.done():
+            return                                                  # previous plan still computing: keep the last one
         self.plan_t, self.plan_key = t, key
         if not relevant:
+            self._plan_pending = None
             self.path, self.plan, self.blocked_s = self.base_path, None, None
             return
         pl = self._ensure_planner()
         s_a, e_a = pl.base.to_frenet(anchor_xy)
         s_a, e_a = float(s_a[0]), float(e_a[0])
         hdg = wrap(pc[2] - float(pl.base.at(s_a)[1]))
-        plan = pl.plan(s_a, e_a, hdg, relevant, t, v=max(v, 0.3), s_target=self.target_s)
+        args = (pl, s_a, e_a, hdg, list(relevant), t, max(v, 0.3), self.target_s)
+        if cfg.avoid_async == 1:
+            if self._plan_pool is None:
+                from concurrent.futures import ThreadPoolExecutor
+                self._plan_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='avoid_plan')
+            self._plan_job = self._plan_pool.submit(self._compute_plan, *args)
+        elif cfg.avoid_async == 2:
+            self._plan_pending = self._compute_plan(*args)          # installed at the next tick
+        else:
+            self._set_plan(self._compute_plan(*args))
+
+    def _compute_plan(self, pl, s_a, e_a, hdg, relevant, t, v, s_target):
+        plan = pl.plan(s_a, e_a, hdg, relevant, t, v=v, s_target=s_target)
+        path = PathRef(self.cfg, data=pl.build_path(plan))
+        path.x_b = self.base_path.x_b
+        return pl, plan, path
+
+    def _set_plan(self, res):
+        pl, plan, path = res
+        if pl is not self.planner:                                  # the planner was rebuilt (new map) meanwhile: drop it
+            return
         self.plan = plan
         self.blocked_s = plan['blocked_s']
-        self.path = PathRef(cfg, data=pl.build_path(plan))
-        self.path.x_b = self.base_path.x_b
+        self.path = path
+
+    def _install_plan(self):
+        """avoid_async: install a plan computed since the last tick."""
+        if self._plan_pending is not None:
+            res, self._plan_pending = self._plan_pending, None
+            if self.plan_key is not None and self.plan_key[0] > 0:
+                self._set_plan(res)
+        job = self._plan_job
+        if job is not None and job.done():
+            self._plan_job = None
+            try:
+                res = job.result()
+            except Exception:
+                self.plan_t = -1e9                                  # failed: retry next tick
+                raise
+            if self.plan_key is not None and self.plan_key[0] > 0:
+                self._set_plan(res)
 
     def _dist_ahead(self, s_from, s_to):
         """Forward distance along the base path from s_from to s_to (negative if s_to is just behind)."""
@@ -698,7 +754,7 @@ class BallPusher:
             horizon = max(cfg.safety_time, v0 / cfg.safety_hard_brake + delay + 0.4)
             budget = self.path.budget()
             hit = self._mpc_first_penetration(t, horizon, -cfg.safety_penetration)
-            if hit is not None and v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - 0.05:
+            if hit is not None and v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - cfg.safety_stop_slack:
                 return 0.0, steer_cmd, True                            # real penetration ahead, too close for the ball's pace
             graze = self._mpc_first_penetration(t, min(horizon, cfg.safety_time), cfg.safety_margin + 0.01)
             if hit is None and graze is None:
@@ -810,6 +866,38 @@ class BallPusher:
         if self.push_mpc is not None:
             self.push_mpc.reset()
 
+    def _check_recover(self, t, pc, F, mode):
+        """recover_reverse: the ball was lost from view but its estimate is close -> back up so the camera sees it."""
+        cfg, tr = self.cfg, self.tracker
+        if tr.last_seen != getattr(self, '_recover_seen', None):
+            self._recover_seen, self._recover_tries = tr.last_seen, 0       # seen again: new loss, new attempts
+        if not tr.has:
+            # never seen (e.g. outside the camera's field of view at the start): sweep the camera by backing up on a
+            # full-lock arc, one side then the other (reversing with steer -max turns the nose left)
+            t0 = getattr(self, '_t_start', None)
+            if t0 is None:
+                self._t_start = t0 = t
+            n = getattr(self, '_look_tries', 0)
+            if self.unstick is None and n < 2 and t - t0 > 1.0 + 4.0 * n:
+                steer = -cfg.max_steer if n == 0 else cfg.max_steer
+                d, _ = self._reverse_rollout(pc, steer, t)
+                self._look_tries = n + 1
+                if d >= 0.2:
+                    self.recover_count = getattr(self, 'recover_count', 0) + 1
+                    self.unstick = dict(steer=steer, start=(pc[0], pc[1]), t0=t)
+            return
+        if (mode != 'SEARCH' or self.unstick is not None or not tr.has or t - tr.last_seen > cfg.recover_window
+                or self._recover_tries >= cfg.recover_max or float(np.hypot(*(tr.p - F))) > cfg.recover_dist):
+            return
+        steer = self._choose_reverse(t, pc, F)
+        if steer is None:
+            return
+        self._recover_tries += 1
+        self.recover_count = getattr(self, 'recover_count', 0) + 1
+        self.unstick = dict(steer=steer, start=(pc[0], pc[1]), t0=t)
+        if self.push_mpc is not None:
+            self.push_mpc.reset()
+
     def _reverse_rollout(self, pc, steer, t):
         """Back up along a constant-steering arc; returns (distance reached before the clearance margin, end pose)."""
         cfg = self.cfg
@@ -906,7 +994,7 @@ class BallPusher:
         if len(self.kick_done_corners) > 8:
             self.kick_done_corners = {a}
         from .kick import plan_release
-        prm = BallParams(radius=cfg.ball_radius, roll_decel=cfg.ball_roll_decel)
+        prm = BallParams(radius=cfg.ball_radius, e_wall=cfg.ball_e_wall, wall_tangential=cfg.ball_wall_tangential, roll_decel=cfg.ball_roll_decel)
         v_cap = min(cfg.max_speed, self.push_mpc.cfg.max_speed if self.push_mpc is not None else cfg.max_speed)
         target = self.target if self.target is not None else None
         best = None
@@ -989,7 +1077,7 @@ class BallPusher:
             vb = np.array([v * math.cos(pc[2]), v * math.sin(pc[2])])
             ok = True
             for f in (1.0 - cfg.kick_roll_tol, 1.0 + cfg.kick_roll_tol):
-                prm = BallParams(radius=cfg.ball_radius, roll_decel=cfg.ball_roll_decel * f)
+                prm = BallParams(radius=cfg.ball_radius, e_wall=cfg.ball_e_wall, wall_tangential=cfg.ball_wall_tangential, roll_decel=cfg.ball_roll_decel * f)
                 r = predict_roll(tr.p, vb, self.walls, self.obstacles, prm, target=self.target, dt=0.01)
                 ok &= bool(r['rest_in_target']) and not r['obstacle_hits']
             self.kick_log.append(dict(t=t, release_check='target ok' if ok else 'would miss the target'))
@@ -997,7 +1085,7 @@ class BallPusher:
         w = self.info.get('yaw_rate', 0.0) if isinstance(self.info, dict) else 0.0
         hd = pc[2]
         vb = np.array([v * math.cos(hd), v * math.sin(hd)])
-        prm = BallParams(radius=cfg.ball_radius, roll_decel=cfg.ball_roll_decel)
+        prm = BallParams(radius=cfg.ball_radius, e_wall=cfg.ball_e_wall, wall_tangential=cfg.ball_wall_tangential, roll_decel=cfg.ball_roll_decel)
         s_car = self.base_path.project(np.array(pc[:2]))[0]
         d = kick_decision(self.base_path, tr.p, vb, s_car, v, walls=self.walls, obstacles=self.obstacles, prm=prm,
                           e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), target=self.target, target_s=self.target_s,
@@ -1329,6 +1417,8 @@ class BallPusher:
             mode = 'BLOCKED'
         if obstacle_mode and cfg.unstick_time > 0:
             self._check_stuck(t, pc, v, F, mode, v_des if v_des is not None else v_target)
+        if obstacle_mode and cfg.recover_reverse:
+            self._check_recover(t, pc, F, mode)
         self.mode = mode
         self.info = dict(mode=mode, contact=in_contact, ball=tr.p.copy(), ball_std=tr.pos_std(), age=t - tr.last_seen)
         if obstacle_mode:

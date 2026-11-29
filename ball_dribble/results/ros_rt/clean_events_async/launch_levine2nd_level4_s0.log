@@ -1,0 +1,95 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_rt/clean_events_async/log/2026-11-29-03-44-58-095113-aniruddah-86999
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [87008]
+[INFO] [map_server-2]: process started with pid [87009]
+[INFO] [lifecycle_manager-3]: process started with pid [87010]
+[INFO] [python3-4]: process started with pid [87011]
+[INFO] [python3-5]: process started with pid [87012]
+[lifecycle_manager-3] [INFO] [1795941898.229046949] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-3] [INFO] [1795941898.235312250] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-2] [INFO] [1795941898.276139920] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1795941898.276222669] [map_server]: Creating
+[lifecycle_manager-3] [INFO] [1795941898.358541254] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1795941898.358593004] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] [INFO] [1795941898.360604285] [map_server]: Configuring
+[map_server-2] [INFO] [1795941898.360671702] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[map_server-2] [INFO] [1795941898.360897451] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1795941898.360905659] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1795941898.360908576] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1795941898.360910909] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1795941898.360913409] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1795941898.360915617] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1795941898.360918367] [map_io]: mode: trinary
+[map_server-2] [INFO] [1795941898.360921284] [map_io]: negate: 0
+[map_server-2] [INFO] [1795941898.361113366] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png
+[map_server-2] [INFO] [1795941898.377416784] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1795941898.384027959] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1795941898.384525498] [map_server]: Activating
+[map_server-2] [INFO] [1795941898.385175037] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1795941898.487874227] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1795941898.487920644] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1795941898.487927185] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1795941898.884095980] [ball_sim_node]: ball_sim_node ready (5 obstacles): waiting for the map and the first odom
+[python3-4] [INFO] [1795941899.078752748] [ball_sim_node]: map received: ball walls are on
+[python3-5] [INFO] [1795941899.862578673] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.35 m/s^2 (MEASURE IT), max_speed=0.5 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-5] [INFO] [1795941899.863489043] [ball_push_node]: executor: EventsExecutor
+[python3-5] [INFO] [1795941899.910861929] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-5] [WARN] [1795941899.911480676] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1795941900.178108166] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd.yaml
+[python3-1] [INFO] [1795941900.437416985] [bridge]: Start poses: ego_racecar=(15.35, -32.09, 1.69)
+[python3-1] [INFO] [1795941900.715552542] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-5] [WARN] [1795941901.918460275] [ball_push_node]: no fresh pose: stopped
+[python3-5] [INFO] [1795941902.388079244] [ball_push_node]: obstacle message: 5 markers
+[python3-5] [INFO] [1795941902.568028463] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode SEARCH
+[python3-5] [INFO] [1795941904.568219813] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941904.930774947] [ball_push_node]: tick: 20.0 Hz, period mean 50.1 / max 120.4 ms; duration mean 7.6 / p95 15.5 / max 115.1 ms; replan mean 1.3 / max 42.6; mpc mean 9.3 / max 17.5
+[python3-5] [INFO] [1795941906.568553753] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941908.618060827] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941909.931443480] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 50.6 ms; duration mean 14.0 / p95 16.0 / max 44.5 ms; replan mean 0.4 / max 0.7; mpc mean 9.8 / max 35.6
+[python3-5] [INFO] [1795941910.618132491] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941912.618422952] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941914.618426171] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941914.932054932] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.3 ms; duration mean 14.7 / p95 16.5 / max 27.8 ms; replan mean 0.4 / max 1.6; mpc mean 10.3 / max 22.3
+[python3-5] [INFO] [1795941916.668506105] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941918.718335214] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941919.935044332] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.3 ms; duration mean 15.0 / p95 16.6 / max 32.4 ms; replan mean 0.4 / max 2.0; mpc mean 10.4 / max 16.2
+[python3-5] [INFO] [1795941920.768496078] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941922.768507742] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941924.818523621] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-5] [INFO] [1795941924.982018596] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 59.3 ms; duration mean 14.6 / p95 16.1 / max 18.1 ms; replan mean 0.4 / max 0.9; mpc mean 10.2 / max 13.7
+[python3-5] [INFO] [1795941926.818605423] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode PUSH
+[map_server-2] [INFO] [1795941928.781529751] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1795941928.781646501] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[lifecycle_manager-3] [INFO] [1795941928.781713084] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1795941928.781777042] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1795941928.781820666] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1795941928.781739833] [map_server]: Deactivating
+[map_server-2] [INFO] [1795941928.781754250] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[python3-5] [FATAL] [1795941928.790822455] [ball_push_node]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[python3-5] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[map_server-2] [INFO] [1795941928.792044324] [map_server]: Cleaning up
+[map_server-2] [INFO] [1795941928.792096282] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1795941928.796365594] [map_server]: Destroying
+[python3-5] [WARN] [1795941928.797970544] [ball_push_node]: Error occurred at:
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 226, in control_callback
+[python3-5]     self._control_tick()
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 289, in _control_tick
+[python3-5]     self.publish_drive(v_cmd, steer)
+[python3-5]   File "/home/aniruddah/roboracer_ws/build/ball_dribble/ball_dribble/ball_push_node.py", line 218, in publish_drive
+[python3-5]     self.drive_pub.publish(msg)
+[python3-5]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 70, in publish
+[python3-5]     self.__publisher.publish(msg)
+[python3-5] 
+[python3-5] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[python3-5] [INFO] [1795941928.798509583] [ball_push_node]: shutdown: RCLError("Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423")
+[python3-5] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[lifecycle_manager-3] [INFO] [1795941928.799507536] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 87010]
+[INFO] [map_server-2]: process has finished cleanly [pid 87009]
+[INFO] [python3-4]: process has finished cleanly [pid 87011]
+[INFO] [python3-5]: process has finished cleanly [pid 87012]
+[INFO] [python3-1]: process has finished cleanly [pid 87008]
+[INFO] [launch]: process[python3-1] was required: shutting down launched system

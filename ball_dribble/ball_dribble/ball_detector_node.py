@@ -100,7 +100,7 @@ class BallDetector(Node):
         params = dict(color_topic='/camera/camera/color/image_raw',
                       depth_topic='/camera/camera/aligned_depth_to_color/image_raw',
                       info_topic='/camera/camera/color/camera_info', output_topic='/ball/position', frame='rear_axle',
-                      cam_x=0.15, cam_y=0.0, cam_z=0.25, cam_pitch_deg=20.0,
+                      cam_x=0.29, cam_y=0.0, cam_z=0.18, cam_pitch_deg=19.0,
                       h_min=20, h_max=48, s_min=58, v_min=23,
                       min_area=150.0, min_radius=7.0, min_fill=0.35, min_aspect=0.60, max_aspect=1.60,
                       ball_radius=0.0335, min_depth=0.18, max_depth=4.0, depth_scale=0.001)

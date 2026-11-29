@@ -19,7 +19,7 @@ def test_obstacle_hit_and_target():
     o = Obstacle('circle', 1.0, 0.0, radius=0.1)
     r = predict_roll((0.0, 0.0), (1.0, 0.0), obstacles=[o])
     assert r['obstacle_hits'] >= 1 and r['rest'][0] < 0.9
-    r = predict_roll((0.0, 0.0), (1.0, 0.0), target=((1.2, 0.0), 0.35))
+    r = predict_roll((0.0, 0.0), (1.0, 0.0), target=((1.2, 0.0), 0.35), prm=BallParams(roll_decel=0.35))   # rests at 1.43 m
     assert r['t_target'] is not None and r['rest_in_target']
 
 

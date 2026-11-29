@@ -42,7 +42,7 @@ from visualization_msgs.msg import Marker
 from ball_dribble.mapwalls import MapWalls
 from ball_dribble.obstacles import ObstacleSet, World, ball_obstacle_contact, car_outline, exact_clearance
 from ball_dribble.physics import (BallParams, Camera, CameraParams, ball_step, car_to_world, car_velocity_field,
-                                  make_scoop, rider_x, wrap)
+                                  make_scoop, rider_x, wrap, BODY_FRONT, BODY_REAR, HALF_WIDTH)
 from ball_dribble.ros_obstacles import fill_marker, load_obstacles
 
 
@@ -50,16 +50,20 @@ class BallSimNode(Node):
     def __init__(self):
         super().__init__('ball_sim_node')
         params = dict(odom_topic='/ego_racecar/odom', map_topic='/map', ball_topic='/ball/position', global_frame='map',
-                      odom_offset_x=0.17, scoop_kind='channel', ball_roll_decel=0.35, ball_radius=0.033,
-                      start_ahead=0.0, physics_rate=200.0, camera_rate=30.0, camera_x=0.15, camera_min_range=0.28,
+                      odom_offset_x=0.17, scoop_kind='channel', ball_roll_decel=0.187, ball_e_wall=0.563, ball_wall_tangential=0.598, ball_radius=0.033,
+                      start_ahead=0.0, physics_rate=200.0, camera_rate=30.0, camera_x=0.29, camera_min_range=0.20, camera_z=0.18, camera_pitch_deg=19.0, camera_hfov_deg=69.4, camera_vfov_deg=42.5,
                       camera_latency=0.07, camera_p_detect=0.97, max_odom_gap=0.025, seed=0,
                       obstacle_file='', ball_x=float('nan'), ball_y=float('nan'))
         for k, v in params.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in params}
-        self.prm = BallParams(radius=float(self.p['ball_radius']), roll_decel=float(self.p['ball_roll_decel']))
+        self.prm = BallParams(radius=float(self.p['ball_radius']), roll_decel=float(self.p['ball_roll_decel']),
+                              e_wall=float(self.p['ball_e_wall']), wall_tangential=float(self.p['ball_wall_tangential']))
         self.scoop = make_scoop(str(self.p['scoop_kind']))
         self.camera = Camera(CameraParams(x=float(self.p['camera_x']), min_range=float(self.p['camera_min_range']),
+                                          z=float(self.p['camera_z']), pitch=math.radians(float(self.p['camera_pitch_deg'])),
+                                          fov=math.radians(0.5 * float(self.p['camera_hfov_deg'])),
+                                          vfov=math.radians(0.5 * float(self.p['camera_vfov_deg'])),
                                           latency=float(self.p['camera_latency']), p_detect=float(self.p['camera_p_detect']),
                                           rate=float(self.p['camera_rate'])), seed=int(self.p['seed']))
         self.walls = None
@@ -178,6 +182,47 @@ class BallSimNode(Node):
         m.color.a = 1.0
         m.color.r, m.color.g, m.color.b = (0.0, 1.0, 0.0) if self.touch else (1.0, 0.5, 0.0)
         self.marker_pub.publish(m)
+        self.publish_scene(pose, tr.header.stamp)
+
+    def publish_scene(self, pose, stamp):
+        """~/scene (MarkerArray, map frame) for Foxglove: car body, scoop, and the true ball (real size + a translucent
+        0.25 m halo so it can be found when zoomed out)."""
+        try:
+            from geometry_msgs.msg import Point
+        except ImportError:                                  # stubbed ROS (tests)
+            return
+        if not hasattr(self, 'scene_pub'):
+            from visualization_msgs.msg import MarkerArray
+            self._SceneArray = MarkerArray
+            self.scene_pub = self.create_publisher(MarkerArray, '~/scene', 1)
+        x, y, yaw = pose
+        frame = self.p['global_frame']
+
+        def mk(ns, typ, r, g, b, a=1.0):
+            m = Marker()
+            m.header.frame_id, m.header.stamp = frame, stamp
+            m.ns, m.id, m.type, m.action = ns, 0, typ, Marker.ADD
+            m.pose.orientation.w = 1.0
+            m.color.r, m.color.g, m.color.b, m.color.a = r, g, b, a
+            return m
+        body = mk('car_body', Marker.CUBE, 0.2, 0.4, 0.9, 0.8)
+        cx = 0.5 * (BODY_FRONT + BODY_REAR)
+        body.pose.position.x, body.pose.position.y, body.pose.position.z = x + cx * math.cos(yaw), y + cx * math.sin(yaw), 0.06
+        body.pose.orientation.z, body.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        body.scale.x, body.scale.y, body.scale.z = BODY_FRONT - BODY_REAR, 2 * HALF_WIDTH, 0.10
+        scoop = mk('car_scoop', Marker.LINE_STRIP, 0.95, 0.95, 0.95)
+        scoop.scale.x = 0.02
+        sw = car_to_world(pose, self.scoop)
+        scoop.points = [Point(x=float(q[0]), y=float(q[1]), z=0.04) for q in sw]
+        ball = mk('ball', Marker.SPHERE, *((0.0, 1.0, 0.0) if self.touch else (1.0, 0.5, 0.0)))
+        ball.pose.position.x, ball.pose.position.y, ball.pose.position.z = float(self.ball[0]), float(self.ball[1]), self.prm.radius
+        ball.scale.x = ball.scale.y = ball.scale.z = 2 * self.prm.radius
+        halo = mk('ball_halo', Marker.SPHERE, *((0.0, 1.0, 0.0) if self.touch else (1.0, 0.5, 0.0)), 0.3)
+        halo.pose = ball.pose
+        halo.scale.x = halo.scale.y = halo.scale.z = 0.25
+        arr = self._SceneArray()
+        arr.markers = [body, scoop, ball, halo]
+        self.scene_pub.publish(arr)
 
 
     def publish_obstacles(self, pose):

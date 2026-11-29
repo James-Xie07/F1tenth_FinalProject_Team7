@@ -262,6 +262,18 @@
     },
     "/ball_viz_node/path": {
      "visible": true
+    },
+    "/ball_sim_node/scene": {
+     "visible": true
+    },
+    "/ball_sim_node/obstacles": {
+     "visible": true
+    },
+    "/ball_push_node/plan": {
+     "visible": true
+    },
+    "/lidar_obstacles": {
+     "visible": true
     }
    },
    "publish": {
@@ -570,6 +582,18 @@
     },
     "/ball_viz_node/path": {
      "visible": true
+    },
+    "/ball_sim_node/scene": {
+     "visible": true
+    },
+    "/ball_sim_node/obstacles": {
+     "visible": true
+    },
+    "/ball_push_node/plan": {
+     "visible": true
+    },
+    "/lidar_obstacles": {
+     "visible": true
     }
    },
    "publish": {
@@ -583,7 +607,7 @@
    },
    "imageMode": {},
    "synchronize": false,
-   "followTf": "ego_racecar/base_link",
+   "followTf": "map",
    "foxglovePanelTitle": "3rd Person View"
   }
  },

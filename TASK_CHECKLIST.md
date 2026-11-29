@@ -81,9 +81,18 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] REPOSITORY_ARCHITECTURE.md §0 (current architecture)
 - [x] Kick clips (videos/18, 19)
 
-## Next round (prompt.txt; start a new conversation)
-- [ ] Real-time readiness of ball_push_node (/drive ~10 Hz in the ROS sim instead of 20 Hz)
-- [ ] Live ROS: ball not seen at the start; obstacles in the gym scan (LiDAR in the loop); more scored live runs
+## Round 3 (prompt.txt, 2026-11-29)
+- [x] Real-time readiness of ball_push_node: EventsExecutor, faster MPC parameter updates, planner in a background thread
+      (`avoid_async`); live /drive 9.7 -> 20.0 Hz, tick p95 16 ms (E20)
+- [x] Owner's measured values in the simulator, controller defaults, real-car and ROS-sim configs; `--legacy` reproduces
+      older results (E21)
+- [x] Camera model with the real mount (pitch, height, colour FOV); pitch study -> recommend ~19 deg (E22,
+      REAL_CAR_GUIDE §5d, scripts/camera_pitch_study.py, scripts/check_ball_visibility.py)
+- [x] Actuator identification script (scripts/identify_actuators.py, REAL_CAR_GUIDE §5c)
+- [x] Foxglove: car body + scoop + ball (`/ball_sim_node/scene`); gym map with obstacles (its LiDAR sees them);
+      `lidar_obstacles:=true` launch option
+- [ ] Live ROS: ball lost beside the scoop -> long SEARCH; scored live runs per level (IMPROVED, FAST 1 m/s, LiDAR)
+- [ ] Measured-plant closed-lap set re-run (E21b)
 - [ ] LiDAR at 1.5-2 m/s (S-bend loss, target miss after a corner)
-- [ ] Kick flaw: release check too late in the run-up (E17d)
-- [ ] FAST with moving obstacles; phantom-ball check; owner's measured values into sim and configs
+- [ ] Kick: early release check (E17d), robust kicks at 5 m/s
+- [ ] FAST with moving obstacles; phantom-ball check
