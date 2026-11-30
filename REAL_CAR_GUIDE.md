@@ -146,6 +146,12 @@ Only needed for the kicking feature (or a more accurate simulator).
    the min / max printed to set `kick_e_wall_lo` / `kick_e_wall_hi`.
 6. Self-check of the method (no hardware): `python3 scripts/calibrate_wall.py --selftest`.
 
+**Camera in Foxglove / RViz** ("Missing transform from camera_depth_optical_frame to map"): `car.launch.py` publishes
+the static transform `base_link -> camera_link` from cam_x/y/z/pitch in `config/ball.yaml` (argument `camera_tf`,
+default true; `color_offset_y` 0.015 = how far camera_link is left of the RGB lens on a D435). The transform also
+needs `map -> base_link`, so the particle filter must be running and localised. Check: `ros2 run tf2_ros tf2_echo map
+camera_color_optical_frame`.
+
 ## 5b. Where each mount value is measured to
 
 All mount values are measured **from the rear axle centre** (x forward, y left, z up from the floor):
