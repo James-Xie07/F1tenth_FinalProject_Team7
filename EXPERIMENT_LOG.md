@@ -644,3 +644,13 @@ speed kept in a bounce 0.598; camera mount/pitch as configured.
   everything, 52.75 s; ±0.1 rad without (or ±0.1 m) position tolerance: commits the corner-29.7 kick, ball rests in the
   corner pocket, stall (`videos/23_kick_corner_FAIL_ball_in_corner_pocket.gif`).
 * Clips: 22 (empty lap 52.8 s), 23 (corner-kick failure). There is no successful-kick clip with the measured ball yet.
+
+### E22b — camera FOV from the real camera_info (2026-11-29)
+Owner's K at the 640x480 colour stream: fx 612.198, fy 612.150, cx 303.5, cy 246.2 -> FOV 55.2 x 42.8 deg (the E22 model
+used 69.4 x 42.5, the D435 16:9 value). physics.CameraParams, ball_sim_node and camera_pitch_study.py updated. Pitch
+study rerun: the ball in the scoop is visible from 15 deg up, the far limit is the 4 m depth limit up to ~22 deg ->
+19 deg stays the recommendation. The narrower HFOV (+-27.6 instead of +-34.7 deg) means balls off to the side are found
+later. Check: the E22 recovery set at 19 deg with the new FOV (results/pitch_p19_fov55): 7/12 success, 0 collisions,
+t_target 32.3 s -- the same as with 69.4 deg (7/12, 32.4 s). test_core's nominal lap starts with the ball at +28 deg in
+a curve and the default controller (no sweep: recover_reverse is opt-in) waits forever with the new FOV, so that logic
+test pins the old FOV. The E23-E26 lap/kick numbers were not rerun (the ball is held in view there).

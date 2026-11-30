@@ -198,7 +198,9 @@ Anything between ~17° and ~21° works; 19° leaves a few degrees of mounting to
    optical axis). Put the value into `cam_pitch_deg` in `config/ball.yaml`.
 2. Check the real vertical field of view at the resolution you stream (it depends on the colour resolution):
    `ros2 topic echo --once /camera/camera/color/camera_info`, then VFOV = 2·atan(height / (2·k[4])) in degrees
-   (k[4] = fy). If it is not ~42°, rerun `python3 scripts/camera_pitch_study.py --vfov <value>` and pick the pitch
+   (k[4] = fy), and HFOV = 2·atan(width / (2·k[0])). Measured at 640x480 (fx 612.20, fy 612.15): 55.2° x 42.8°, which
+   the simulator now uses (`physics.CameraParams`, `ball_sim_node` camera_hfov_deg / camera_vfov_deg). If you change
+   the resolution, rerun `python3 scripts/camera_pitch_study.py --vfov <v> --hfov <h>` and pick the pitch
    in the middle of the window where both "ball in scoop" is True and the far limit is the depth limit.
 3. **Visibility and accuracy check** (car parked, motors off; camera + `ball_detector_node` running as in §4 step 1).
    Mark spots on the floor, measured from the rear axle, and for each one run

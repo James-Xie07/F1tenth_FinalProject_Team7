@@ -14,7 +14,7 @@ real-car values.
 | `ros_rt/` | measured ball, old camera | E20: /drive rate before / after (executor, async planner) |
 | `rt_check_sync` | legacy | E20: the MPC parameter fast path reproduces r3_final |
 | `e21_legacy_check` | legacy | `--legacy` reproduces r3_final |
-| `pitch_p*` | measured | E22: camera pitch 15 / 19 / 25 / 30° |
+| `pitch_p*` | measured | E22: camera pitch 15 / 19 / 25 / 30° (69.4° HFOV); `pitch_p19_fov55`: E22b, the real 55.2° x 42.8° |
 | `e23_dev_*` | measured | E23: recover_reverse / safety_speed_aware on a 24-scenario dev set |
 | `lapv_*`, `e24_*` | measured | E24: closed-loop lap time vs speed cap; levers (8 m range, hold_margin 0.9) |
 | `e25_*` | measured | E25: kicking on the empty loop (the e25_kick_* runs had a since-fixed controller error) |
