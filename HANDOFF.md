@@ -42,7 +42,8 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   ball). `sim_obstacles.launch.py`: the gym's LiDAR now sees the obstacles; `lidar_obstacles:=true` runs
   lidar_obstacle_node in the loop.
 * E24 result: best dribble-only = FAST + 8 m obstacle look-ahead + hold_margin 0.9: 53.7–56.5 s laps with obstacles, 0
-  losses, but one 1 mm graze. E25: kicking is safe now (commit point, wall-aware tracker, position tolerance) but gives
+  losses, but one 1 mm graze (E27, measured actuators cmd_delay 0.06 / speed_tau 0.19: graze gone, s2 now one ball loss
+  133.6 s; s0/s1 50.8 / 52.5 s; steer_tau not measured yet). E25: kicking is safe now (commit point, wall-aware tracker, position tolerance) but gives
   no gain yet: the kicked ball's outcome is very sensitive to the release state on this narrow loop.
 * **Live (E26, results/ros_live3):** IMPROVED 5/5 live successes (levels 0–4, 0 contacts, ~20 Hz). Closed lap with 14
   obstacles, FAST 1 m/s: with the LiDAR in the loop success 67.3 s, 0 contacts; with ground-truth obstacles 67.2 s but 1

@@ -20,6 +20,7 @@ real-car values.
 | `e25_*` | measured | E25: kicking on the empty loop (the e25_kick_* runs had a since-fixed controller error) |
 | `kick_clips_*` | measured | E26: finish-release and corner-kick variants (clip 23) |
 | `lidar_offline_check` | measured | E26: levels 3/4 with `--perception lidar` offline (also fail: dense pairs) |
+| `act_check_*` | measured + measured actuators | E27: cmd_delay 0.06 / speed_tau 0.19 checks |
 | `ros_live3/` | measured | live ROS runs after E20–E25 (IMPROVED, LiDAR in the loop, FAST 1 m/s lap) |
 
 Removed on 2026-11-29 (superseded; their summaries remain in git history, e.g. commit `8d4abc2`): `baseline` (replaced by

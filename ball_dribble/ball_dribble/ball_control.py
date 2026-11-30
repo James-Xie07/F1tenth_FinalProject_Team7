@@ -53,10 +53,10 @@ class Config:
     k_line: float = 2.5                # Stanley gain onto the approach line
     k_soft: float = 0.4
     steer_rate_limit: float = 5.0      # [rad/s]
-    lead: float = 0.18                 # command-to-motion delay the pose is extrapolated over [s] (cmd_delay + servo lag)
-    cmd_delay: float = 0.10            # drive command -> actuator [s]            (identify on the car)
-    steer_tau: float = 0.08            # steering servo lag [s]                    (identify on the car)
-    speed_tau: float = 0.25            # speed-loop lag [s]                        (identify on the car)
+    lead: float = 0.14                 # command-to-motion delay the pose is extrapolated over [s] (cmd_delay + servo lag)
+    cmd_delay: float = 0.06            # drive command -> actuator [s]  measured (identify_actuators, 5 runs, 2026-11-30)
+    steer_tau: float = 0.08            # steering servo lag [s]  NOT yet measured (2026-11-30 steering fit invalid)
+    speed_tau: float = 0.19            # speed-loop lag [s]  measured (identify_actuators, 5 runs: 0.14-0.21)
     # ---- approach / chase / search ----
     aim_dist: float = 0.6              # point on the path this far ahead of the ball gives the push direction [m]
     approach_speed: float = 0.7

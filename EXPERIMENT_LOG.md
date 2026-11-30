@@ -654,3 +654,18 @@ later. Check: the E22 recovery set at 19 deg with the new FOV (results/pitch_p19
 t_target 32.3 s -- the same as with 69.4 deg (7/12, 32.4 s). test_core's nominal lap starts with the ball at +28 deg in
 a curve and the default controller (no sweep: recover_reverse is opt-in) waits forever with the new FOV, so that logic
 test pins the old FOV. The E23-E26 lap/kick numbers were not rerun (the ball is held in view there).
+
+### E27 — measured actuator values (identify_actuators.py, 5 runs on the car, 2026-11-30)
+Owner's runs: speed delay 0.00-0.09 s (median 0.06), speed_tau 0.14-0.21 s (median 0.19), fit rms 0.03-0.04 m/s:
+consistent -> `cmd_delay` 0.06, `speed_tau` 0.19, `lead` 0.14 (= 0.06 + steer_tau) in Config and the simulator
+(CarParams.cmd_latency / speed_tau). The steering fit is NOT valid: effective wheelbase 2.2 m / inf / 38.9 m / inf /
+0.27 m (true 0.33) = the recorded heading barely responded to the +-0.15 rad steps in 4 of 5 runs (steer_tau 0.49 =
+the grid limit). `steer_tau` stays 0.08 until a valid run (check that /pf/pose/odom updates its heading during the run
+and that the wheels really turn). `--legacy` keeps the old 0.10 / 0.25 / 0.18 (LEGACY_CAR, LEGACY_CFG).
+Checks with the new plant + controller values:
+* 12-scenario recovery set (IMPROVED, results/act_check_dev12): 9/12 success, 0 collisions, t_target 30.7 s (was 7/12, 32.3 s).
+* E24 best lap setting (FAST 1.5 m/s, --obs-range 8, hold_margin 0.9; results/act_check_r8_h09): lap0x0 55.7 s (56.5),
+  lap5x2_s0 50.8 s (55.4), s1 52.5 s (53.7), s2 no collision any more (was the 1 mm graze) but one ball loss and a long
+  recovery: 133.6 s. Min obstacle clearance 7-9 mm on lap5x2 (was 11 mm).
+* test_avoid_mpc near_ball: contact 0.81 (was 1.00; the speed_tau change alone gives 0.91 and both 0.81), no loss ->
+  bound relaxed to 0.75.

@@ -41,7 +41,8 @@ State in short (2026-11-29):
 
 Tasks, in priority order (stop and report after each one that changes behaviour):
 1. Faster dribbling lap with obstacles (sparse lap layouts: levineclosed_lap5x2_s0..s2 + lap0x0_s0):
-   - fix the graze in lap5x2_s2 (E24): e.g. a speed cap in curves near planned dodges, or a braking reserve only where
+   - E27 (measured actuators cmd_delay 0.06 / speed_tau 0.19): the graze is gone, but lap5x2_s2 now loses the ball
+     once and needs 133.6 s; lap5x2_s0/s1 50.8 / 52.5 s. Make s2 robust; if the graze returns (E24): e.g. a speed cap in curves near planned dodges, or a braking reserve only where
      obstacles are close (profile_turn_scale everywhere made things worse);
    - validate the 8 m look-ahead with `--perception lidar` (the real detector), at 1.5 and 2 m/s;
    - decide hold_margin with the owner's agreement (0.9 recommended: 0.15 already is 0.8 x the measured median);
@@ -61,7 +62,7 @@ Tasks, in priority order (stop and report after each one that changes behaviour)
    obstacle positions.
 
 Owner to do (not you): re-mount the camera at ~19 deg and run scripts/check_ball_visibility.py (REAL_CAR_GUIDE §5d);
-run scripts/identify_actuators.py (§5c); confirm hold_margin 0.9.
+re-run scripts/identify_actuators.py for the STEERING (E27: the steering fit was invalid; speed values applied); confirm hold_margin 0.9.
 
 How to work:
 * Use the workspace venv (python3 = ~/roboracer_ws/.venv/bin/python3). Run code from ball_dribble/.

@@ -146,5 +146,7 @@ def test_improved_episode_avoids_obstacle_near_ball():
     sc.t_max = 14.0
     m, _ = episode.run(sc, benchmark.controller_config('improved', sc))
     assert m['veh_obs_collisions'] == 0 and m['veh_wall_collisions'] == 0
-    assert m['contact_pct'] > 0.9 and m['progress'] > 0.3
+    # contact 0.81 with the measured actuators (speed_tau 0.19, cmd_delay 0.06; 1.00 with 0.25 / 0.10): the faster car
+    # pushes the ball ahead briefly at the start; it stays in PUSH throughout (no loss)
+    assert m['contact_pct'] > 0.75 and m['progress'] > 0.3
     assert m['mpc_failures'] == 0

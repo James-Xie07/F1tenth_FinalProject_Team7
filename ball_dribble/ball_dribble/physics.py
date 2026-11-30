@@ -21,7 +21,7 @@ SCOOP_APEX_X = 0.52                      # back of the scoop ahead of the rear a
 LEGACY_SCOOP_APEX_X = BODY_FRONT + 0.02  # value used before the measurement (0.475)
 # plant values used for every result before the real-car measurements (2026-11-29); benchmark --legacy reproduces them
 LEGACY_BALL = dict(roll_decel=0.35, e_wall=0.45, wall_tangential=1.0)
-LEGACY_CAR = dict(wheelbase=0.46)
+LEGACY_CAR = dict(wheelbase=0.46, speed_tau=0.25, cmd_latency=0.10)
 HALF_WIDTH = 0.155
 
 
@@ -205,10 +205,10 @@ class CarParams:
     max_steer: float = 0.4189
     steer_tau: float = 0.08        # servo lag [s]
     steer_rate: float = 4.0        # servo rate limit [rad/s]
-    speed_tau: float = 0.25        # VESC speed-loop lag [s]
+    speed_tau: float = 0.19        # VESC speed-loop lag [s] (measured, 2026-11-30)
     max_accel: float = 4.0
     max_brake: float = 2.0         # the real car brakes weakly (measured median ~0.9 m/s^2)
-    cmd_latency: float = 0.10      # drive command -> actuator [s]
+    cmd_latency: float = 0.06      # drive command -> actuator [s] (measured, 2026-11-30)
 
 
 class Car:

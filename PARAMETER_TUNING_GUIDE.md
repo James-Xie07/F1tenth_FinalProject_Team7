@@ -31,7 +31,7 @@ anything below it pointless.
 | 3 | **Ball colour detection** | `h_min/h_max/s_min/v_min` (20/48/58/23), `min_area`, `min_radius` | team's sliders | View `/ball_detector_node/debug_image` under the real lighting. The ball must be detected 0.3–4 m away, with nothing else in the scene detected. |
 | 4 | **Where the ball sits in the scoop** | `scoop_apex_x` (**0.52**) | measured | Ball centre = apex + ball radius ≈ 0.553 m ahead of the rear axle. Check with the ball resting in the scoop: `/ball/position` x should be ≈ 0.55. |
 | 5 | **Ball rolling deceleration**: the single most important physics number | `ball_roll_decel` (**0.15** = 0.8 × measured median 0.187) | measured | `scripts/calibrate_ball.py` (REAL_CAR_GUIDE §4). Set it to ~0.8 × the measured median. It decides how hard the car may brake and turn with the ball, so it sets every safe speed. |
-| 6 | **Command latency and actuator lags** | `cmd_delay` 0.10, `steer_tau` 0.08, `speed_tau` 0.25 | defaults | `scripts/identify_actuators.py record` (REAL_CAR_GUIDE §5c): hold the deadman, it sends speed / steering steps and fits all three. `speed_tau` matters most for `mpc_lag_comp` (FAST preset). |
+| 6 | **Command latency and actuator lags** | `cmd_delay` 0.06, `speed_tau` 0.19 (measured 2026-11-30), `steer_tau` 0.08 (default: the steering fit was invalid) | measured / default | `scripts/identify_actuators.py record` (REAL_CAR_GUIDE §5c): hold the deadman, it sends speed / steering steps and fits all three. `speed_tau` matters most for `mpc_lag_comp` (FAST preset). |
 | 7 | **Steering calibration / effective wheelbase** | VESC servo offset and gain; `wheelbase` (**0.33, measured**) | measured; identify the effective value with `identify_actuators.py` | With a fixed steering command, the turning radius driven must match `wheelbase / tan(steer)`. A biased servo makes every dodge drift. |
 
 ### Tier 2: before obstacles (wrong = collisions or needless stops)
@@ -79,12 +79,12 @@ anything below it pointless.
 | Yaw inertia | 0.04712 | gym only | kg·m² | S | Bifilar pendulum | Not used by the controller. | Low |
 | Max steering angle | 0.4189 | `Config.max_steer`, `MPCConfig.max_steer`, gym `s_max` | rad | S (gym default; never confirmed on the car) | Measure wheel angle at full servo command | Use the real value minus a margin. | Medium |
 | Max steering rate | sim servo 4.0; controller slew 5.0; MPC 2.0; gym 3.2 | `CarParams.steer_rate`; `Config.steer_rate_limit`; `MPCConfig.max_steer_rate` | rad/s | S / T | Step steer command, log servo feedback or video, fit rate | MPC value ≤ physical. Lower = smoother ball, slower dodge. | Medium |
-| Steering servo lag | 0.08 | `Config.steer_tau`, `CarParams.steer_tau` | s | P ("identify on the car") | Step steer, fit first-order τ | Must match plant. | Medium |
+| Steering servo lag | 0.08 (not yet measured) | `Config.steer_tau`, `CarParams.steer_tau` | s | P ("identify on the car") | Step steer, fit first-order τ | Must match plant. | Medium |
 | Max acceleration | sim car 4.0; MPC 0.45; push slew `speed_up` 1.0 | `CarParams.max_accel`; `MPCConfig.max_accel`; `Config.speed_up` | m/s² | S / T | Log VESC speed after a step command | Pushing needs little: ball accelerates with the car. | Low |
 | Max braking | sim car 2.0; MPC 0.55; real car "median ~0.9" | `CarParams.max_brake` comment; `MPCConfig.max_brake` | m/s² | M? (comment) / T | Log speed after stop command at several speeds | Physical limit for emergency stops. With the ball held, braking is limited far below this (§C). | **High** for safety |
 | Max velocity | `Config.max_speed` 2.5 default, 0.5 in launch YAMLs; MPC cap 0.50 | `Config.max_speed`; `MPCConfig.max_speed` | m/s | T | — | Start low (0.4–0.5) near obstacles; corner speed is set by the ball-hold limit anyway. | **High** |
-| Speed-loop lag | 0.25 | `Config.speed_tau`, `CarParams.speed_tau` | s | P ("identify on the car") | Step speed command, fit τ | Must match plant. | Medium |
-| Command latency | 0.10 | `Config.cmd_delay`, `CarParams.cmd_latency` | s | P ("identify on the car") | Timestamp `/drive` vs. first IMU/odom response | Must match plant; `lead` (0.18 s) ≈ cmd_delay + servo lag. | **High** |
+| Speed-loop lag | 0.19 (measured) | `Config.speed_tau`, `CarParams.speed_tau` | s | P ("identify on the car") | Step speed command, fit τ | Must match plant. | Medium |
+| Command latency | 0.06 (measured) | `Config.cmd_delay`, `CarParams.cmd_latency` | s | P ("identify on the car") | Timestamp `/drive` vs. first IMU/odom response | Must match plant; `lead` (0.14 s) ≈ cmd_delay + servo lag. | **High** |
 | Tyre friction | 1.0489 | gym `mu` | — | S | Skid-pad / max lateral accel test | Not used by the controller; speeds here (≤ 1 m/s) are far from the tyre limit. | Low |
 | Cornering stiffness | C_Sf 4.718, C_Sr 5.4562 | gym | 1/rad | S | Steady-state steer tests | Not used by the kinematic MPC. Irrelevant at dribbling speeds. | Low |
 
@@ -167,7 +167,7 @@ sampled wall-collision outline, safety margin, prediction, or collision cost exi
 | Detection noise | bearing 0.008 rad, range 0.004 + 0.004 r² | `CameraParams` | rad, m | S | Static ball at known distances | Medium |
 | Localisation noise | 0.01 m, 0.005 rad per pose; speed 0.02 m/s | `sim.run(pose_noise)` | m, rad | S | Compare PF pose to a static ground truth | Medium |
 | Pose latency | 0.03 | `sim.run(pose_latency)` | s | S | PF timestamp vs. scan time | Low |
-| Actuation delay | 0.10 | `CarParams.cmd_latency` | s | S | See A | High |
+| Actuation delay | 0.06 (measured) | `CarParams.cmd_latency` | s | S | See A | High |
 | Ball physics accuracy | constant-decel disc, restitution threshold, no spin/friction | `physics.ball_step` | — | S | Validate free roll against `calibrate_ball.py` data | Medium |
 | Collision geometry | car: body rectangle + scoop polyline sampled at 4 cm vs. smoothed EDT; ball: disc vs. EDT | `footprint_points`, `wall_clearance` | m | S | EDT is Gaussian-smoothed (σ 0.7 px ≈ 3.5 cm), so walls read slightly soft | Medium |
 | Map resolution | 0.05 | map YAMLs | m/px | S | — | Low |

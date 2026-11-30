@@ -68,7 +68,7 @@ FAST = dict(IMPROVED, mpc_lag_comp=True, safety_speed_aware=True, avoid_kappa_sp
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
-LEGACY_CFG = dict(wheelbase=0.46, scoop_apex_x=0.1651 + 0.58 / 2 + 0.02, ball_roll_decel=0.35, ball_e_wall=0.45, ball_wall_tangential=1.0,
+LEGACY_CFG = dict(wheelbase=0.46, cmd_delay=0.10, speed_tau=0.25, lead=0.18, scoop_apex_x=0.1651 + 0.58 / 2 + 0.02, ball_roll_decel=0.35, ball_e_wall=0.45, ball_wall_tangential=1.0,
                   kick_e_wall_lo=0.45, kick_e_wall_hi=0.85)
 
 
