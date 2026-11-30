@@ -17,6 +17,7 @@ downward. Measure them with a tape: a few centimetres of error here are errors i
 The D435i cannot measure closer than ~0.18-0.28 m: the ball in the scoop must be farther than that from the lens.
 """
 import math
+import sys
 
 import cv2
 import numpy as np
@@ -26,7 +27,6 @@ try:
 except ImportError:                                       # stubbed rclpy (mock_ros_test) or an older ROS 2
     class ExternalShutdownException(Exception):
         pass
-from cv_bridge import CvBridge
 from geometry_msgs.msg import PointStamped
 from message_filters import ApproximateTimeSynchronizer, Subscriber
 from rclpy.node import Node
@@ -100,14 +100,13 @@ class BallDetector(Node):
         params = dict(color_topic='/camera/camera/color/image_raw',
                       depth_topic='/camera/camera/aligned_depth_to_color/image_raw',
                       info_topic='/camera/camera/color/camera_info', output_topic='/ball/position', frame='rear_axle',
-                      cam_x=0.29, cam_y=0.0, cam_z=0.18, cam_pitch_deg=19.0,
+                      cam_x=0.29, cam_y=0.035, cam_z=0.18, cam_pitch_deg=19.0,
                       h_min=20, h_max=48, s_min=58, v_min=23,
                       min_area=150.0, min_radius=7.0, min_fill=0.35, min_aspect=0.60, max_aspect=1.60,
                       ball_radius=0.0335, min_depth=0.18, max_depth=4.0, depth_scale=0.001)
         for k, v in params.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in params}
-        self.bridge = CvBridge()
         self.K = None
         self.pitch = math.radians(float(self.p['cam_pitch_deg']))
         self.mount = (float(self.p['cam_x']), float(self.p['cam_y']), float(self.p['cam_z']))
@@ -128,8 +127,8 @@ class BallDetector(Node):
         if self.K is None:
             return
         p = self.p
-        bgr = self.bridge.imgmsg_to_cv2(color_msg, 'bgr8')
-        depth_m = self.bridge.imgmsg_to_cv2(depth_msg, 'passthrough').astype(np.float32) * float(p['depth_scale'])
+        bgr = imgmsg_to_bgr(color_msg)
+        depth_m = imgmsg_to_depth(depth_msg, float(p['depth_scale']))
         mask = make_mask(bgr, int(p['h_min']), int(p['h_max']), int(p['s_min']), int(p['v_min']))
         det = find_ball(mask, float(p['min_area']), float(p['min_radius']), float(p['min_fill']),
                         float(p['min_aspect']), float(p['max_aspect']))
@@ -150,7 +149,56 @@ class BallDetector(Node):
                     cv2.circle(out, (cx, cy), int(round(r)), (0, 255, 0), 2)
                     cv2.putText(out, f'x={pt[0]:.2f} y={pt[1]:+.2f}', (cx + 6, cy - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
         if out is not None:
-            self.dbg.publish(self.bridge.cv2_to_imgmsg(out, 'bgr8'))
+            try:
+                self.dbg.publish(bgr_to_imgmsg(out, color_msg.header))
+            except Exception as e:                                         # the debug image must never stop detection
+                self.get_logger().warn('debug image not published: %s' % e, throttle_duration_sec=5.0)
+
+
+# Image <-> numpy without cv_bridge: the ROS cv_bridge module is compiled against NumPy 1.x and fails with NumPy 2.x
+# installed (on the car: `KeyError: 16` in cv2_to_imgmsg as soon as Foxglove subscribed to the debug image; with other
+# versions a crash in imgmsg_to_cv2).
+def _rows(msg, ch, dtype):
+    a = np.frombuffer(msg.data, dtype=dtype)
+    if msg.is_bigendian != (np.dtype(dtype).byteorder == '>' or (np.dtype(dtype).byteorder == '=' and sys.byteorder == 'big')):
+        a = a.byteswap()
+    step = msg.step // np.dtype(dtype).itemsize
+    return a.reshape(msg.height, step)[:, :msg.width * ch].reshape(msg.height, msg.width, ch) if ch > 1 else \
+        a.reshape(msg.height, step)[:, :msg.width]
+
+
+def imgmsg_to_bgr(msg):
+    enc = msg.encoding.lower()
+    if enc in ('bgr8', 'rgb8'):
+        img = _rows(msg, 3, np.uint8)
+        return np.ascontiguousarray(img[:, :, ::-1] if enc == 'rgb8' else img)
+    if enc in ('bgra8', 'rgba8'):
+        img = _rows(msg, 4, np.uint8)
+        return np.ascontiguousarray(img[:, :, 2::-1] if enc == 'rgba8' else img[:, :, :3])
+    raise ValueError('colour encoding %s not supported (use rgb8 / bgr8)' % msg.encoding)
+
+
+def imgmsg_to_depth(msg, depth_scale):
+    """Depth image [m]: 16UC1 / mono16 in sensor units (x depth_scale), 32FC1 already in metres."""
+    enc = msg.encoding.lower()
+    if enc in ('16uc1', 'mono16'):
+        return _rows(msg, 1, np.uint16).astype(np.float32) * depth_scale
+    if enc == '32fc1':
+        return _rows(msg, 1, np.float32).astype(np.float32)
+    raise ValueError('depth encoding %s not supported (use 16UC1)' % msg.encoding)
+
+
+def bgr_to_imgmsg(img, header):
+    """sensor_msgs/Image (bgr8) from a uint8 HxWx3 BGR array."""
+    img = np.ascontiguousarray(img, dtype=np.uint8)
+    m = Image()
+    m.header = header
+    m.height, m.width = int(img.shape[0]), int(img.shape[1])
+    m.encoding = 'bgr8'
+    m.is_bigendian = 0
+    m.step = m.width * 3
+    m.data = img.tobytes()
+    return m
 
 
 def main(args=None):

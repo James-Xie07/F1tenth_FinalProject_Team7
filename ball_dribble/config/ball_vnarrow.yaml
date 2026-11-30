@@ -19,7 +19,7 @@ ball_push_node:
 ball_detector_node:
   ros__parameters:
     cam_x: 0.39                # measured: lens 39 cm ahead of the rear axle
-    cam_y: 0.04               # measured 4 cm off the centreline; LEFT (ball seated at y=0 appears right of image centre)
+    cam_y: 0.035              # measured 3.5 cm off the centreline; LEFT (ball seated at y=0 appears right of image centre)
     cam_z: 0.10                # measured: lens centre 10 cm above floor
     cam_pitch_deg: 7.0         # fitted from ball seated in V (5-8 deg); verify with tape-measured ball at 0.8 / 1.2 m
     h_min: 20

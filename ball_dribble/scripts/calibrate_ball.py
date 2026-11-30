@@ -12,16 +12,20 @@ import numpy as np
 def load(fn):
     rows = []
     for line in open(fn):
-        parts = [p for p in line.replace('"', '').strip().split(',') if p]
+        parts = line.replace('"', '').strip().split(',')
         try:
-            vals = [float(p) for p in parts]
-        except ValueError:
+            # CSV: sec, nanosec, frame_id, x, y, z
+            sec = float(parts[0])
+            nanosec = float(parts[1])
+            x = float(parts[3])
+            y = float(parts[4])
+            t = sec + nanosec * 1e-9
+            rows.append((t, x, y))
+        except (ValueError, IndexError):
             continue
-        if len(vals) >= 5:   # ros2 topic echo --csv: sec,nanosec,frame..., x,y,z  (frame_id is non-numeric and dropped)
-            rows.append((vals[0] + vals[1] * 1e-9, vals[-3], vals[-2]))
-        elif len(vals) == 3:
-            rows.append(tuple(vals))
-    return np.array(rows)
+    if not rows:
+        raise ValueError(f"No valid position data found in {fn}")
+    return np.array(rows, dtype=float)
 
 def fit(d):
     t = d[:, 0] - d[0, 0]; p = d[:, 1:3]

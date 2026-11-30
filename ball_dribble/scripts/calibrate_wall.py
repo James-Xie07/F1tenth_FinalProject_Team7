@@ -38,16 +38,29 @@ import numpy as np
 
 def load(fn):
     rows = []
-    for line in open(fn):
-        parts = [p for p in line.replace('"', '').strip().split(',') if p]
-        try:
-            vals = [float(p) for p in parts]
-        except ValueError:
-            continue
-        if len(vals) >= 5:            # ros2 topic echo --csv: sec, nanosec, (frame dropped), x, y, z
-            rows.append((vals[0] + vals[1] * 1e-9, vals[-3], vals[-2]))
-        elif len(vals) == 3:
-            rows.append(tuple(vals))
+    with open(fn) as f:
+        for line in f:
+            parts = [p.strip().replace('"', '') for p in line.strip().split(',')]
+            try:
+                if len(parts) >= 6:
+                    # ROS 2 CSV:
+                    # sec, nanosec, frame_id, x, y, z
+                    sec = float(parts[0])
+                    nsec = float(parts[1])
+                    x, y, z = map(float, parts[-3:])
+                    rows.append((sec + nsec * 1e-9, x, y))
+                elif len(parts) == 5:
+                    # Legacy numeric format:
+                    # sec, nanosec, x, y, z
+                    sec = float(parts[0])
+                    nsec = float(parts[1])
+                    x, y, z = map(float, parts[-3:])
+                    rows.append((sec + nsec * 1e-9, x, y))
+                elif len(parts) == 3:
+                    # Simple format: t, x, y
+                    rows.append(tuple(map(float, parts)))
+            except ValueError:
+                continue
     d = np.array(rows, float)
     if len(d):
         d = d[np.argsort(d[:, 0])]

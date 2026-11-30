@@ -17,7 +17,7 @@ ball_push_node:
 ball_detector_node:
   ros__parameters:
     cam_x: 0.29                # measured: camera 29 cm ahead of the rear axle
-    cam_y: 0.0
+    cam_y: 0.035              # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
     cam_z: 0.18                # measured: 18 cm above the floor
     cam_pitch_deg: 19.0        # recommended mount (E22): 30 deg saw the ball only up to ~1 m; MEASURE the actual tilt (REAL_CAR_GUIDE 5d)
     h_min: 20                  # from the team's HSV sliders
