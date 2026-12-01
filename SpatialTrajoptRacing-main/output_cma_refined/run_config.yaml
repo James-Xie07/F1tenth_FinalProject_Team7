@@ -1,0 +1,46 @@
+csv:
+  header: true
+  spacing: 0.05
+  velocity_max: 5.0
+  velocity_min: 0.5
+map_processing:
+  centerline_smoothing: 0.5
+  max_smoothing: 200.0
+  max_unknown_gap_px: 0
+  min_component_pixels: 100
+  min_cycle_fraction: 0.35
+  min_cycle_length_m: 5.0
+  safety_margin: 0.025
+  validation_step: 0.025
+nurbs:
+  eps: 1.0e-06
+  n_DOF: 2
+  n_ctrl: 30
+  n_deriv: 3
+  p: 3
+  s_smooth: 0.1
+optim:
+  maxiter: 150
+  popsize: 20
+  seed: 42
+  sigma_P: 0.12
+  sigma_U: 0.0005
+  sigma_W: 0.01
+  tolfun: 0.0001
+  tolfunhist: 0.0001
+  u_eval: 350
+  verbose: -9
+output:
+  backend: auto
+  save_centerline_png: true
+  save_json: true
+  save_overlay_png: true
+vehicle:
+  a_max_lat: 3.0
+  a_max_long: 2.0
+  brake_max: 5.0
+  car_length: 0.45
+  car_width: 0.25
+  delta_max: 0.4189
+  v_max: 5.0
+  wheelbase: 0.325

@@ -1,0 +1,78 @@
+{
+  "map_image": "Spielberg.png",
+  "map_yaml": "Spielberg.yaml",
+  "backend": "cma-offset",
+  "backend_actual": "cma_periodic_offset_bspline",
+  "optimization": {
+    "iterations_completed": 104,
+    "valid_candidates_evaluated": 2081,
+    "history": [
+      {
+        "iteration": 1,
+        "best_feasible_lap_time_s": 115.02461383908678,
+        "valid_candidates_evaluated": 21
+      },
+      {
+        "iteration": 10,
+        "best_feasible_lap_time_s": 114.60072127887145,
+        "valid_candidates_evaluated": 201
+      },
+      {
+        "iteration": 20,
+        "best_feasible_lap_time_s": 114.49814078281972,
+        "valid_candidates_evaluated": 401
+      },
+      {
+        "iteration": 30,
+        "best_feasible_lap_time_s": 114.47916438626672,
+        "valid_candidates_evaluated": 601
+      },
+      {
+        "iteration": 40,
+        "best_feasible_lap_time_s": 114.44583758113232,
+        "valid_candidates_evaluated": 801
+      },
+      {
+        "iteration": 50,
+        "best_feasible_lap_time_s": 114.42751536070156,
+        "valid_candidates_evaluated": 1001
+      },
+      {
+        "iteration": 60,
+        "best_feasible_lap_time_s": 114.4273741997332,
+        "valid_candidates_evaluated": 1201
+      },
+      {
+        "iteration": 70,
+        "best_feasible_lap_time_s": 114.41603726680327,
+        "valid_candidates_evaluated": 1401
+      },
+      {
+        "iteration": 80,
+        "best_feasible_lap_time_s": 114.40992055093469,
+        "valid_candidates_evaluated": 1601
+      },
+      {
+        "iteration": 90,
+        "best_feasible_lap_time_s": 114.40954982861595,
+        "valid_candidates_evaluated": 1801
+      },
+      {
+        "iteration": 100,
+        "best_feasible_lap_time_s": 114.4064336059987,
+        "valid_candidates_evaluated": 2001
+      }
+    ]
+  },
+  "direction": "cw",
+  "lap_time_s": 114.4064336059987,
+  "track_length_m": 340.0761723846394,
+  "waypoints": 6801,
+  "max_curvature_inv_m": 1.282684750277995,
+  "min_footprint_clearance_m": 0.5371979727051636,
+  "speed_range_mps": [
+    1.529328076247208,
+    3.0
+  ],
+  "geometric_validation": "sampled rectangular footprint against map; not a swept-volume/dynamics guarantee"
+}

@@ -1,0 +1,13 @@
+{
+  "backend": "scipy",
+  "lap_time_s": 9.82831656350309,
+  "track_length_m": 28.912362598720232,
+  "waypoints": 578,
+  "max_curvature_inv_m": 1.3046155826773238,
+  "min_footprint_clearance_m": 0.3051315568868906,
+  "speed_range_mps": [
+    1.5164194514648195,
+    5.0
+  ],
+  "geometric_validation": "sampled rectangular footprint against map; not a swept-volume/dynamics guarantee"
+}

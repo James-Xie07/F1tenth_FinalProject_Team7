@@ -1,0 +1,55 @@
+{
+  "backend": "native",
+  "lap_time_s": 14.222112370744355,
+  "track_length_m": 61.70206719356744,
+  "waypoints": 1234,
+  "max_curvature_inv_m": 0.5560495014258408,
+  "min_footprint_clearance_m": 0.03966168296224386,
+  "speed_range_mps": [
+    2.322757652245944,
+    5.0
+  ],
+  "geometric_validation": "sampled rectangular footprint against map; not a swept-volume/dynamics guarantee",
+  "optimization": {
+    "iterations_completed": 250,
+    "seed": 42,
+    "feasible_evaluations": 2625,
+    "history": [
+      {
+        "iteration": 50,
+        "evaluations": 1000,
+        "best_fitness": 14.601931279790326,
+        "sigma": 0.6605523274393367,
+        "best_feasible_lap_time_s": 14.601931279790326
+      },
+      {
+        "iteration": 100,
+        "evaluations": 2000,
+        "best_fitness": 14.312023488640133,
+        "sigma": 0.6267255335873984,
+        "best_feasible_lap_time_s": 14.312023488640133
+      },
+      {
+        "iteration": 150,
+        "evaluations": 3000,
+        "best_fitness": 14.264064433886608,
+        "sigma": 0.5746251783673801,
+        "best_feasible_lap_time_s": 14.264064433886608
+      },
+      {
+        "iteration": 200,
+        "evaluations": 4000,
+        "best_fitness": 14.230054261179877,
+        "sigma": 0.5352151556506295,
+        "best_feasible_lap_time_s": 14.230054261179877
+      },
+      {
+        "iteration": 250,
+        "evaluations": 5000,
+        "best_fitness": 14.222112370744355,
+        "sigma": 0.48405448960442543,
+        "best_feasible_lap_time_s": 14.222112370744355
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "dense_spacing_m": 0.005,
+  "parameter_samples": 20001,
+  "waypoints": 4986,
+  "max_curvature_inv_m": 1.3467501655580776,
+  "min_footprint_clearance_m": 0.028014198753650618,
+  "lap_time_s_at_dense_spacing": 8.01504939588641,
+  "csv_matches_nurbs": true,
+  "validation_passed": true
+}

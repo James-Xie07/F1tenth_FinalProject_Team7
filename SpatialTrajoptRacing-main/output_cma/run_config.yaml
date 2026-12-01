@@ -1,0 +1,48 @@
+# Vehicle values are configurable; verify them on the physical car.
+vehicle:
+  wheelbase: 0.325
+  delta_max: 0.4189
+  v_max: 5.0
+  a_max_long: 2.0
+  a_max_lat: 3.0
+  car_width: 0.25   # Full width in metres (native code previously treated this as a clearance radius)
+  car_length: 0.45  # Full length used for rectangular map-footprint validation
+  brake_max: 5.0
+nurbs:
+  n_DOF: 2
+  n_deriv: 3
+  p: 3
+  eps: 1.0e-6
+  n_ctrl: 30
+  s_smooth: 0.1
+optim:
+  sigma_P: 0.12
+  sigma_W: 0.01
+  sigma_U: 0.0005
+  popsize: 20
+  maxiter: 150
+  tolfun: 1.0e-4
+  tolfunhist: 1.0e-4
+  u_eval: 350
+  verbose: -9
+  seed: 7  # Best of tested 500-iteration seeds (7, 42, 123) on race1
+map_processing:
+  min_component_pixels: 100
+  min_cycle_length_m: 5.0
+  min_cycle_fraction: 0.35
+  safety_margin: 0.025
+  max_unknown_gap_px: 0 # Unknown is always treated as blocked; no gap filling.
+  centerline_smoothing: 0.5
+  max_smoothing: 200.0
+  validation_step: 0.025
+csv:
+  spacing: 0.05
+  velocity_min: 0.5
+  velocity_max: 5.0
+  header: true
+output:
+  # auto prefers native CMA-ES when splinepy and cma are installed.
+  backend: auto
+  save_centerline_png: true
+  save_json: true
+  save_overlay_png: true

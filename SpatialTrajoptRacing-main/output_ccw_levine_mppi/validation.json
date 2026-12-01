@@ -1,0 +1,16 @@
+{
+  "map_image": "levine_blocked_optimization.png",
+  "map_yaml": "levine_blocked_optimization.yaml",
+  "backend": "scipy",
+  "direction": "ccw",
+  "lap_time_s": 21.690323681762848,
+  "track_length_m": 62.48631221144114,
+  "waypoints": 1250,
+  "max_curvature_inv_m": 0.9178787516056746,
+  "min_footprint_clearance_m": 0.3348240659479161,
+  "speed_range_mps": [
+    1.8078732100151167,
+    3.0
+  ],
+  "geometric_validation": "sampled rectangular footprint against map; not a swept-volume/dynamics guarantee"
+}
