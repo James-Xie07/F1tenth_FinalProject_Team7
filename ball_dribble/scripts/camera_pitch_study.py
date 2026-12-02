@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Where can the camera see the ball, as a function of the mount pitch?  (EXPERIMENT_LOG E22)
 
-Uses physics.Camera (RealSense colour FOV at 640x480: 55.2 x 42.8 deg, depth aligned to colour; lens cam_x 0.29 m ahead of the rear
-axle, cam_z 0.18 m high; the whole ball must be inside the image) and prints, per pitch: whether the ball resting in the
+Uses physics.Camera (RealSense colour FOV at 640x480: 55.2 x 42.8 deg, depth aligned to colour; lens cam_x 0.295 m ahead of the rear
+axle, cam_z 0.175 m high; the whole ball must be inside the image) and prints, per pitch: whether the ball resting in the
 scoop is visible, and the nearest / farthest distance ahead of the rear axle at which a ball on the centre line, and
 0.3 m to the side, is visible.
 
-    python3 scripts/camera_pitch_study.py [--z 0.18] [--x 0.29] [--vfov 42.8] [--hfov 55.2] [--apex 0.52]
+    python3 scripts/camera_pitch_study.py [--z 0.175] [--x 0.295] [--vfov 42.8] [--hfov 55.2] [--apex 0.52]
 """
 import argparse
 import math
@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ball_dribble.physics import Camera, CameraParams  # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--z', type=float, default=0.18)
-ap.add_argument('--x', type=float, default=0.29)
+ap.add_argument('--z', type=float, default=0.175)
+ap.add_argument('--x', type=float, default=0.295)
 ap.add_argument('--vfov', type=float, default=42.8, help='full vertical FOV [deg] (check: 2 atan(h / 2 fy) from camera_info)')
 ap.add_argument('--hfov', type=float, default=55.2, help='full horizontal FOV [deg]: 2 atan(w / 2 fx)')
 ap.add_argument('--apex', type=float, default=0.52)

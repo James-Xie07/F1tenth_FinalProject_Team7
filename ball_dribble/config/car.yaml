@@ -14,10 +14,10 @@ ball_push_node:
     kick_e_wall_hi: 0.609
 ball_detector_node:
   ros__parameters:
-    cam_x: 0.29                # measured (to the RGB lens)
+    cam_x: 0.295               # measured at the 19 deg mount (to the RGB lens, owner 2026-12-01)
     cam_y: 0.035              # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
-    cam_z: 0.18
-    cam_pitch_deg: 19.0        # recommended mount (E22)
+    cam_z: 0.175               # measured at the 19 deg mount
+    cam_pitch_deg: 19.0        # mounted at 19 deg (E22)
     h_min: 20                  # from the team's HSV sliders
     h_max: 48
     s_min: 58

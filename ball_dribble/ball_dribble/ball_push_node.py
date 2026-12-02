@@ -76,7 +76,8 @@ class BallPushNode(Node):
                             ball_topic='/ball/position', map_topic='/map', ball_frame='rear_axle',
                             lidar_offset_x=0.275, lidar_offset_y=0.0, lidar_yaw=0.0,
                             control_period=0.05, odom_timeout=0.5, vesc_timeout=0.3, enable=True,
-                            obstacle_file='', obstacle_topic='', obstacle_timeout=1.0, executor='events')
+                            obstacle_file='', obstacle_topic='', obstacle_timeout=1.0, executor='events',
+                            allow_reverse=True, steer_trim=0.0, obstacle_ball_clear=0.10, obstacle_ball_rmax=0.11)
         for name, value in {**defaults, **ros_defaults}.items():
             self.declare_parameter(name, value)
         p = {name: self.get_parameter(name).value for name in {**defaults, **ros_defaults}}
@@ -151,6 +152,25 @@ class BallPushNode(Node):
         except Exception as exc:                                    # keep driving without the planner
             self.get_logger().warning(f'could not build the wall field: {exc}')
 
+    def _not_ball(self, obstacles):
+        """Obstacles from the topic without the ones that are the ball itself: a BALL-SIZED circle (radius <=
+        obstacle_ball_rmax, what a detector makes of the 6.7 cm ball) centred within obstacle_ball_clear of the ball
+        estimate.  Larger obstacles are always kept, also when the ball touches them.  obstacle_ball_clear < 0: off."""
+        clear = float(self.p['obstacle_ball_clear'])
+        b = self.pusher.tracker.p if (clear >= 0 and self.pusher.tracker.has) else None
+        if b is None:
+            return obstacles
+        out = []
+        for o in obstacles:
+            r = float(o.bound_radius)
+            if r <= float(self.p['obstacle_ball_rmax']) and math.hypot(o.x - b[0], o.y - b[1]) < clear:
+                self._n_ball_obs = getattr(self, '_n_ball_obs', 0) + 1
+                self.get_logger().info('ignored an obstacle on the ball estimate (%d so far)' % self._n_ball_obs,
+                                       throttle_duration_sec=2.0)
+                continue
+            out.append(o)
+        return out
+
     def obstacle_callback(self, msg):
         with self.lock:
             self.obstacle_tracker.update(msg.markers, self.now())
@@ -213,8 +233,13 @@ class BallPushNode(Node):
         limit = np.float32(self.cfg.max_steer)
         if float(limit) > self.cfg.max_steer:
             limit = np.nextafter(limit, np.float32(0.0))
-        msg.drive.speed = float(np.clip(speed, 0.0, self.cfg.max_speed))
-        msg.drive.steering_angle = float(np.float32(np.clip(steer, -float(limit), float(limit))))
+        # negative speed only for the controller's REVERSE manoeuvre (unstick / recover_reverse, obstacle_mode); before
+        # 2026-12-02 the clip at 0 turned it into a standstill with the wheels slewing (the real-car "stall")
+        lo = -float(self.cfg.unstick_speed) if (self.p['allow_reverse'] and self.pusher.mode == 'REVERSE') else 0.0
+        msg.drive.speed = float(np.clip(speed, lo, self.cfg.max_speed))
+        # steer_trim: added to the command (servo centre offset measured by scripts/identify_actuators.py; better fixed
+        # in the VESC servo offset)
+        msg.drive.steering_angle = float(np.float32(np.clip(steer + float(self.p['steer_trim']), -float(limit), float(limit))))
         self.drive_pub.publish(msg)
 
     def stop(self):
@@ -276,7 +301,7 @@ class BallPushNode(Node):
             with self.lock:
                 if self.cfg.obstacle_mode:
                     now = self.now()
-                    self.pusher.set_obstacles(self.static_obstacles + self.obstacle_tracker.obstacles(now), now)
+                    self.pusher.set_obstacles(self.static_obstacles + self._not_ball(self.obstacle_tracker.obstacles(now)), now)
                     self.get_logger().info('obstacles known: %d (tracked %d), plan: %s, mode %s'
                                            % (len(self.pusher.obstacles), len(self.obstacle_tracker.tracks),
                                               'yes' if self.pusher.plan is not None else 'no', self.pusher.mode),

@@ -252,14 +252,14 @@ class Car:
 # ---------------------------------------------------------------------------------------------
 @dataclass
 class CameraParams:
-    # Defaults = the real mount (config/ball.yaml: cam_x 0.29, cam_z 0.18, cam_pitch_deg 19 = the recommended tilt, E22)
+    # Defaults = the real mount (config/ball.yaml: cam_x 0.295, cam_z 0.175, cam_pitch_deg 19: the owner's 19 deg mount, 2026-12-01)
     # and the RealSense D435 COLOUR field of view (the detector uses depth aligned to colour; at the 640x480 stream: K fx 612.2 fy 612.15 -> 55.2 x 42.8 deg).  At 19 deg
     # the ball is visible from in the scoop out to the 4 m depth limit; at the earlier 30 deg only up to ~1 m.  LEGACY_CAMERA = the model used before E21.
-    x: float = 0.29                # mounting position ahead of the rear axle [m] (measured, to the RGB lens)
+    x: float = 0.295               # mounting position ahead of the rear axle [m] (measured, to the RGB lens)
     fov: float = math.radians(27.6)   # half horizontal field of view (2 atan(320 / 612.2) = 55.2 deg full)
     min_range: float = 0.20        # depth blind zone (slant distance to the ball centre) [m]
     max_range: float = 4.0
-    z: float = 0.18                # lens height above the floor [m]
+    z: float = 0.175               # lens height above the floor [m] (measured at the 19 deg mount)
     pitch: float = math.radians(19.0)   # tilt of the optical axis below horizontal (recommended mount, E22; 30 saw only ~1 m)
     vfov: float = math.radians(21.4)    # half vertical field of view (2 atan(240 / 612.15) = 42.8 deg full); 0 = no vertical limit (legacy model)
     p_detect: float = 0.97
@@ -270,7 +270,7 @@ class CameraParams:
     rate: float = 30.0
 
 
-LEGACY_CAMERA = dict(x=0.15, fov=math.radians(43.5), min_range=0.28, vfov=0.0)
+LEGACY_CAMERA = dict(x=0.15, fov=math.radians(43.5), min_range=0.28, vfov=0.0, z=0.18)
 
 
 class Camera:

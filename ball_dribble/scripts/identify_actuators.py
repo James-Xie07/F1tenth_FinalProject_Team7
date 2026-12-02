@@ -79,22 +79,51 @@ def fit_speed(t, v_cmd, v):
     return dict(delay=best[1], tau=best[2], rms=math.sqrt(best[0]))
 
 
-def fit_steer(t, s_cmd, v, yaw, delays=None):
-    """Fit in the heading domain (no differentiation: a smoothed yaw rate biases the delay): yaw(t) - yaw(0) =
-    (1/L) * integral of v tan(delta)."""
+def steer_window(t, s_cmd, v_cmd):
+    """Indices of the steering part of the run: from 1.5 s before the first steering step (constant speed by then) to
+    1.4 s after the last one, while a forward speed is commanded.  Only this part carries steering information; over
+    the whole run a small steering trim integrates into a heading ramp during the straight speed steps that swamps
+    the +-steer zigzag (the bug behind steer_tau = 0.49 / wheelbase = inf of E27)."""
+    nz = np.flatnonzero(np.abs(s_cmd) > 1e-6)
+    if len(nz) == 0:
+        return np.arange(len(t))
+    t0, t1 = t[nz[0]] - 1.5, t[nz[-1]] + 1.4
+    w = np.flatnonzero((t >= t0) & (t <= t1) & (v_cmd > 1e-3))
+    return w if len(w) > 20 else np.arange(len(t))
+
+
+def fit_steer(t, s_cmd, v, yaw, delays=None, window=None):
+    """Fit in the heading domain (no differentiation: a smoothed yaw rate biases the delay):
+        yaw(t) - yaw(t0) = (1/L) * integral v tan(delta) + c * integral v + y0
+    on the steering window.  c = trim / L absorbs a constant steering offset (servo centre / trim, a mis-aligned
+    wheel, a pose heading drift), which the previous version did not model (one degree of trim made the fit return
+    wheelbase = inf).  Least squares for (1/L, c, y0) at every (delay, tau) of the grid."""
+    w = np.arange(len(t)) if window is None else window
+    t, s_cmd, v, yaw = t[w], s_cmd[w], v[w], yaw[w]
     y = np.unwrap(yaw) - yaw[0]
     h = np.diff(t, prepend=t[0])
+    psi = np.cumsum(v * h)
     best = None
     for d in (np.arange(0.0, 0.31, 0.01) if delays is None else delays):
         for tau in np.arange(0.01, 0.5, 0.01):
             delta = first_order(t, s_cmd, d, tau, 0.0)
             phi = np.cumsum(v * np.tan(delta) * h)
-            k = float(phi @ y / max(phi @ phi, 1e-9))
-            e = float(np.mean((k * phi - y) ** 2))
+            A = np.column_stack([phi, psi, np.ones_like(phi)])
+            coef, *_ = np.linalg.lstsq(A, y, rcond=None)
+            e = float(np.mean((A @ coef - y) ** 2))
             if best is None or e < best[0]:
-                best = (e, d, tau, k)
-    return dict(delay=best[1], tau=best[2], wheelbase_eff=1.0 / best[3] if best[3] > 1e-6 else math.inf,
-                rms=math.sqrt(best[0]))
+                best = (e, d, tau, coef)
+    k, c = float(best[3][0]), float(best[3][1])
+    # observed heading swing vs the one the nominal 0.33 m wheelbase predicts (a pose that does not follow the car,
+    # or steering that does not reach the wheels, shows up here)
+    delta = first_order(t, s_cmd, best[1], best[2], 0.0)
+    phi = np.cumsum(v * np.tan(delta) * h)
+    resid = y - c * psi
+    swing_obs = float(np.ptp(resid)) if len(resid) else 0.0
+    swing_nom = float(np.ptp(phi / 0.33)) if len(phi) else 0.0
+    return dict(delay=best[1], tau=best[2], wheelbase_eff=1.0 / k if k > 1e-6 else math.inf,
+                trim=(c / k) if k > 1e-6 else math.nan, rms=math.sqrt(best[0]),
+                swing_ratio=swing_obs / swing_nom if swing_nom > 1e-6 else math.nan)
 
 
 def load(fn):
@@ -112,17 +141,32 @@ def fit(data, quiet=False):
     g.update(v_cmd=data['v_cmd'][i], steer_cmd=data['steer_cmd'][i])    # commands are steps: hold, do not interpolate
     g['yaw'] = np.interp(tg, t, np.unwrap(data['yaw']))
     sp = fit_speed(tg, g['v_cmd'], g['v_odom'])
-    free = fit_steer(tg, g['steer_cmd'], g['v_odom'], g['yaw'])
+    win = steer_window(tg, g['steer_cmd'], g['v_cmd'])
+    free = fit_steer(tg, g['steer_cmd'], g['v_odom'], g['yaw'], window=win)
     # servo and motor get the same /drive message through the VESC: one delay.  The speed step identifies it better
     # (the heading fit trades delay against steer_tau), so steer_tau is fitted with the speed delay
-    st = fit_steer(tg, g['steer_cmd'], g['v_odom'], g['yaw'], delays=[sp['delay']])
+    st = fit_steer(tg, g['steer_cmd'], g['v_odom'], g['yaw'], delays=[sp['delay']], window=win)
+    # pose update rate in the steering window: a particle filter that publishes rarely (or a stale pose) makes the
+    # heading look as if it did not respond
+    tw = t[(t >= tg[win[0]]) & (t <= tg[win[-1]])]
+    yw = data['yaw'][(t >= tg[win[0]]) & (t <= tg[win[-1]])]
+    pose_rate = (np.count_nonzero(np.diff(yw) != 0) / max(tw[-1] - tw[0], 1e-6)) if len(tw) > 1 else 0.0
     out = dict(cmd_delay=sp['delay'], speed_delay=sp['delay'], steer_delay=free['delay'], steer_lag_total=free['delay'] + free['tau'],
                speed_tau=sp['tau'], steer_tau=st['tau'], wheelbase_eff=st['wheelbase_eff'],
-               speed_rms=sp['rms'], yaw_rate_rms=st['rms'])
+               speed_rms=sp['rms'], yaw_rate_rms=st['rms'], steer_trim=st['trim'], swing_ratio=st['swing_ratio'],
+               pose_rate=pose_rate)
     if not quiet:
         print('  speed: delay %.2f s, speed_tau %.2f s (fit rms %.3f m/s) | steering: delay %.2f s, steer_tau %.2f s, '
-              'effective wheelbase %.3f m (heading fit rms %.3f rad)' % (sp['delay'], sp['tau'], sp['rms'], st['delay'], st['tau'],
-                                                                  st['wheelbase_eff'], st['rms']))
+              'effective wheelbase %.3f m (heading fit rms %.3f rad), steering trim %+.3f rad (%+.1f deg)'
+              % (sp['delay'], sp['tau'], sp['rms'], st['delay'], st['tau'], st['wheelbase_eff'], st['rms'], st['trim'],
+                 math.degrees(st['trim']) if math.isfinite(st['trim']) else math.nan))
+        print('          checks: heading swing %.0f %% of the 0.33 m prediction, pose updates %.0f Hz in the steering window'
+              % (100 * st['swing_ratio'], pose_rate))
+        if not (0.5 < st['swing_ratio'] < 2.0):
+            print('          WARNING: the heading hardly followed the steering steps: is /pf/pose/odom updating (rate above)? '
+                  'do the wheels turn when /drive steers (ackermann mux / deadman)? The steering values of this run are not valid.')
+        if pose_rate < 15:
+            print('          WARNING: the pose updated only %.0f times per second: the steering fit is unreliable' % pose_rate)
     return out
 
 
@@ -135,6 +179,8 @@ def report(results):
     if abs(med['speed_delay'] - med['steer_delay']) > 0.05:
         print('   note: a free steering fit gives delay %.2f s (vs %.2f): check the servo; total steering lag %.2f s'
               % (med['steer_delay'], med['speed_delay'], med['steer_lag_total']))
+    print('   steering trim (constant offset): %+.3f rad = %+.1f deg  (|trim| > ~0.5 deg: the car drifts sideways when '
+          'commanded straight; recentre the servo: VESC steering_angle_to_servo_offset)' % (med['steer_trim'], math.degrees(med['steer_trim'])))
     print('   effective wheelbase vs the measured 0.33 m: %+.0f %%  (> ~10 %%: the servo turns less than commanded; '
           'recalibrate the servo gain or set wheelbase to the effective value)' % (100 * (med['wheelbase_eff'] / 0.33 - 1)))
     return med
@@ -146,8 +192,12 @@ def selftest():
     from ball_dribble.physics import Car, CarParams
     rng = np.random.default_rng(0)
     ok = True
-    for true in (dict(cmd_latency=0.10, speed_tau=0.25, steer_tau=0.08, wheelbase=0.33),
-                 dict(cmd_latency=0.06, speed_tau=0.40, steer_tau=0.12, wheelbase=0.40)):
+    cases = [(dict(cmd_latency=0.10, speed_tau=0.25, steer_tau=0.08, wheelbase=0.33), 0.0),
+             (dict(cmd_latency=0.06, speed_tau=0.40, steer_tau=0.12, wheelbase=0.40), 0.0),
+             # steering trim of +-1.1 deg: the E27 runs (the old whole-run fit gave steer_tau 0.49 / wheelbase inf here)
+             (dict(cmd_latency=0.06, speed_tau=0.19, steer_tau=0.08, wheelbase=0.33), -0.02),
+             (dict(cmd_latency=0.06, speed_tau=0.19, steer_tau=0.12, wheelbase=0.33), 0.02)]
+    for true, trim in cases:
         car = Car((0.0, 0.0, 0.0), CarParams(steer_rate=20.0, **true))
         seq = sequence()
         rows, dt, k = [], 0.002, 0
@@ -155,7 +205,7 @@ def selftest():
             t = k * dt
             if k % 10 == 0:                                       # 50 Hz commands
                 vc, sc = command_at(seq, t)
-                car.command(t, vc, sc)
+                car.command(t, vc, sc + trim)
             car.step(t, dt)
             k += 1
             t = k * dt
@@ -165,10 +215,12 @@ def selftest():
         a = np.array(rows)
         res = fit({c: a[:, i] for i, c in enumerate(COLS)}, quiet=True)
         good = (abs(res['cmd_delay'] - true['cmd_latency']) < 0.03 and abs(res['speed_tau'] / true['speed_tau'] - 1) < 0.2
-                and abs(res['steer_tau'] - true['steer_tau']) < 0.04 and abs(res['wheelbase_eff'] / true['wheelbase'] - 1) < 0.08)
+                and abs(res['steer_tau'] - true['steer_tau']) < 0.04 and abs(res['wheelbase_eff'] / true['wheelbase'] - 1) < 0.08
+                and abs(res['steer_trim'] - trim) < 0.005)
         ok &= good
-        print('true %s -> fit delay %.2f speed_tau %.2f steer_tau %.2f wheelbase %.3f  %s'
-              % (true, res['cmd_delay'], res['speed_tau'], res['steer_tau'], res['wheelbase_eff'], 'OK' if good else 'BAD'))
+        print('true %s trim %+.2f -> fit delay %.2f speed_tau %.2f steer_tau %.2f wheelbase %.3f trim %+.3f  %s'
+              % (true, trim, res['cmd_delay'], res['speed_tau'], res['steer_tau'], res['wheelbase_eff'], res['steer_trim'],
+                 'OK' if good else 'BAD'))
     print('SELFTEST', 'PASSED' if ok else 'FAILED')
     return 0 if ok else 1
 
@@ -204,7 +256,7 @@ def record(a):
 
         def log(self):
             if self.v is not None and self.pose is not None and getattr(self, 't0', None) is not None:
-                self.rows.append((time.monotonic() - self.t0, *self.cmd, self.v, *self.pose))
+                self.rows.append((time.monotonic() - self.t0, *self.cmd, self.v, *self.pose))   # list.append: thread-safe
 
         def send(self, v, s):
             msg = AckermannDriveStamped()
@@ -214,15 +266,23 @@ def record(a):
 
     rclpy.init()
     n = Rec()
+    # spin in a background thread: the old loop (spin_once + sleep in the command loop) handled at most one message
+    # per ~20 ms, below the combined /odom + /pf/pose/odom rate, so samples arrived late or were dropped
+    import threading
+    from rclpy.executors import MultiThreadedExecutor
+    ex = MultiThreadedExecutor(num_threads=2)
+    ex.add_node(n)
+    threading.Thread(target=ex.spin, daemon=True).start()
     print('HOLD THE DEADMAN NOW. Starting in 3 s (zero commands until then)...')
     t_wait = time.monotonic() + 3.0
     while time.monotonic() < t_wait:
         n.send(0.0, 0.0)
-        rclpy.spin_once(n, timeout_sec=0.02)
+        time.sleep(0.02)
     if n.v is None or n.pose is None:
         print('no %s or %s messages: is the car base / particle filter running?' % (a.speed_topic, a.pose_topic))
         return 1
     n.t0 = time.monotonic()
+    t_next = n.t0
     while True:
         t = time.monotonic() - n.t0
         if t >= seq[-1][0]:
@@ -230,11 +290,12 @@ def record(a):
         v, s = command_at(seq, t)
         n.cmd = (v, s)
         n.send(v, s)
-        rclpy.spin_once(n, timeout_sec=0.01)
-        time.sleep(0.01)
+        t_next += 0.02                                            # 50 Hz commands
+        time.sleep(max(0.0, t_next - time.monotonic()))
     for _ in range(20):
         n.send(0.0, 0.0)
         time.sleep(0.02)
+    ex.shutdown(timeout_sec=1.0)
     with open(a.out, 'w', newline='') as f:
         w = csv.writer(f)
         w.writerow(COLS)

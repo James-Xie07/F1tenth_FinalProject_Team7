@@ -47,6 +47,8 @@ def controller_config(name, scn, overrides=None):
         kw.update(IMPROVED)
     elif name == 'fast':
         kw.update(FAST)
+    elif name == 'lap':
+        kw.update(LAP)
     else:
         raise ValueError('unknown controller %s' % name)
     kw.update(overrides or {})
@@ -65,6 +67,12 @@ IMPROVED = dict(obstacle_mode=True, mpc_dt=0.1, mpc_horizon_s=2.0, mpc_n_obs=3, 
 # speed-dependent dodge curvature, car limits for the profiles (EXPERIMENT_LOG E15-E16).
 FAST = dict(IMPROVED, mpc_lag_comp=True, safety_speed_aware=True, avoid_kappa_speed=True, mpc_max_accel=1.0, mpc_max_brake=1.0,
             lat_accel_limit=3.0, chase_lat_accel=3.0)
+
+
+# Closed-loop lap with sparse static obstacles (prompt round 3, task 1): FAST at 1.5 m/s with the E24/E27 best settings
+# (hold_margin 0.9 = 0.9 x the controller's 0.15 m/s^2, itself 0.8 x the measured median: owner to confirm).  Needs an
+# 8 m obstacle look-ahead: the LiDAR detector's max_range (8 m) or --obs-range 8 with ideal perception.
+LAP = dict(FAST, max_speed=1.5, mpc_max_speed=1.5, chase_speed=1.6, profile_brake_scale=0.7, hold_margin=0.9)
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
@@ -230,7 +238,7 @@ def run_suite(scns, controller, overrides, out, jobs=4, traces=False, run_kw=Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast'))
+    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap'))
     ap.add_argument('--levels', nargs='*', type=int, default=[])
     ap.add_argument('--families', nargs='*', default=[], help='any of: ' + ' '.join(FAMILIES) + ' | all')
     ap.add_argument('--seeds', nargs='*', default=['0-9'])
@@ -245,6 +253,11 @@ def main(argv=None):
                     help='rolling deceleration of the SIMULATED ball (default BallParams: measured 0.187); set ball_roll_decel too')
     ap.add_argument('--perception', default='ideal', choices=('ideal', 'lidar'),
                     help="obstacle perception: 'ideal' (range + line of sight) or 'lidar' (simulated scan + detector)")
+    ap.add_argument('--lidar-ball', action='store_true',
+                    help="perception lidar: the simulated scan also hits the ball (as on the real car, owner 2026-12-01)")
+    ap.add_argument('--lidar-det', action='append', default=[],
+                    help='perception lidar: DetectorParams override key=value, e.g. --lidar-det min_width=0.1; '
+                         "'--lidar-det car' = the real-car values of config/ball.yaml")
     ap.add_argument('--legacy', action='store_true',
                     help='plant and controller values used before the real-car measurements (roll 0.35, e_wall 0.45, '
                          'wheelbase 0.46, scoop apex 0.475): reproduces results from before 2026-11-29')
@@ -271,6 +284,16 @@ def main(argv=None):
             sc.obstacle_sensing = dict(sc.obstacle_sensing or {}, range=a.obs_range)
     print('%d scenarios, controller %s, overrides %s' % (len(scns), a.controller, parse_overrides(a.set)), flush=True)
     run_kw = dict(stop_on_reach=not a.no_stop, perception='lidar' if a.perception == 'lidar' else True)
+    if a.perception == 'lidar':
+        from .lidar_obstacles import CAR_DETECTOR
+        det = {}
+        for it in a.lidar_det:
+            if it == 'car':
+                det.update(CAR_DETECTOR)
+            else:
+                k, v = it.split('=', 1)
+                det[k] = json.loads(v)
+        run_kw['lidar_kw'] = dict(ball_in_scan=a.lidar_ball, det=det)
     from .physics import BallParams, CameraParams, CarParams, LEGACY_BALL, LEGACY_CAMERA, LEGACY_CAR, LEGACY_SCOOP_APEX_X
     overrides = parse_overrides(a.set)
     ball_kw = {}

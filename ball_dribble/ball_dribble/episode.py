@@ -107,9 +107,11 @@ def baseline_config(scn, **kw):
 
 
 def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=None, ball_prm=None, cam_prm=None,
-        scoop='channel', stop_on_reach=True, perception=True, wall_time_limit=None, hook=None, scoop_apex=None):
+        scoop='channel', stop_on_reach=True, perception=True, wall_time_limit=None, hook=None, scoop_apex=None,
+        lidar_kw=None):
     """Run one scenario.  Returns (metrics dict, trace dict).  hook(t, pusher, car, ball_xy) is called after every
-    controller tick (debugging)."""
+    controller tick (debugging).  lidar_kw (perception='lidar'): ball_in_scan (the scan also hits the ball, as on a car
+    whose LiDAR plane is low enough), det (DetectorParams overrides)."""
     walls = load_walls(scn.map)
     bpath = base_path(scn.map)
     cfg = deepcopy(cfg) if cfg is not None else baseline_config(scn)
@@ -127,8 +129,10 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
     if set_target is not None:
         set_target(np.array(scn.target_xy, float), scn.target_radius)
     if perception == 'lidar':                            # simulated 2D LiDAR + LidarObstacleDetector (lidar_obstacles.py)
-        from .lidar_obstacles import LidarParams, SimLidarPerception
-        percep = SimLidarPerception(obstacles, walls, seed=seed + 2, lidar=LidarParams(rate=20.0))
+        from .lidar_obstacles import DetectorParams, LidarParams, SimLidarPerception
+        lk = dict(lidar_kw or {})
+        percep = SimLidarPerception(obstacles, walls, seed=seed + 2, lidar=LidarParams(rate=20.0),
+                                    det=DetectorParams(**lk.get('det', {})), ball_in_scan=bool(lk.get('ball_in_scan', False)))
     else:
         percep = ObstaclePerception(obstacles, walls, seed=seed + 2, **scn.obstacle_sensing) if perception else None
     mstats = dict(times=[], failures=0, infeasible=0, soft_violations=0, slack_max=0.0, slack_tol=0.02, statuses={})
@@ -195,7 +199,7 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
             if set_obs is not None and percep is not None:
                 if perception == 'lidar':
                     ball_est = pusher.tracker.p if pusher.tracker.has else None
-                    set_obs(percep.perceive(car.pose, t, ball_xy=ball_est, pose_est=pm), t)
+                    set_obs(percep.perceive(car.pose, t, ball_xy=ball_est, pose_est=pm, ball_true=(ball_p, ball_prm.radius)), t)
                 else:
                     set_obs(percep.perceive(car.pose, t), t)
             try:

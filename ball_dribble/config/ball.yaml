@@ -7,7 +7,11 @@ ball_push_node:
     odom_is_laser_pose: true
     lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR (scan origin)
     wheelbase: 0.33            # measured
-    waypoint_file: "levine_ball_path.csv"   # built from levine2.yaml
+    # 2026-12-02: the centred path (same as the simulator; >= 0.43 m ball-to-wall, car body >= 0.23 m on the Levine SLAM
+    # map). The old "levine_ball_path.csv" (min-curvature, 0.30 m ball-to-wall) leaves the car body 3-6 cm in the corners
+    # and runs it INTO the wall at s~39 m on that map: the corner clipping. Check against YOUR map first:
+    #   python3 scripts/make_car_path.py check --map <your map>.yaml --path paths/ball_path_levine2nd.csv paths/levine_ball_path.csv
+    waypoint_file: "ball_path_levine2nd.csv"
     scoop_apex_x: 0.52         # measured: back of the scoop 0.52 m ahead of the rear axle -> ball centre ~0.553 m
     max_speed: 0.5
     ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
@@ -16,10 +20,10 @@ ball_push_node:
     kick_e_wall_hi: 0.609
 ball_detector_node:
   ros__parameters:
-    cam_x: 0.29                # measured: camera 29 cm ahead of the rear axle
-    cam_y: 0.035              # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
-    cam_z: 0.18                # measured: 18 cm above the floor
-    cam_pitch_deg: 19.0        # recommended mount (E22): 30 deg saw the ball only up to ~1 m; MEASURE the actual tilt (REAL_CAR_GUIDE 5d)
+    cam_x: 0.295               # measured at the 19 deg mount (owner, 2026-12-01): RGB lens 29.5 cm ahead of the rear axle
+    cam_y: 0.035               # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
+    cam_z: 0.175               # measured at the 19 deg mount: 17.5 cm above the floor
+    cam_pitch_deg: 19.0        # mounted at 19 deg (owner, 2026-12-01; E22 recommendation): depth accurate up to ~2.5 m
     h_min: 20                  # from the team's HSV sliders
     h_max: 48
     s_min: 58
@@ -31,6 +35,14 @@ lidar_obstacle_node:
     odom_is_laser_pose: true   # the particle filter gives the LiDAR pose
     lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR
     wall_reject: 0.12          # scan points closer than this to a mapped wall are wall (> localisation error) [m]
+    wall_reject_per_m: 0.02    # + this per metre of range (pose yaw error / timing grows with range) [m/m]
     max_range: 8.0             # ignore points farther than this [m]
-    confirm: 3                 # scans before an obstacle is reported
+    confirm: 3                 # scans before an obstacle is reported (5 detected obstacles too late in sim, E28)
     forget: 15                 # scans an obstacle may be missing (while in view) before it is dropped
+    # 2026-12-02, after the first real-car test with the LiDAR (car swerved from the ball, phantom obstacles, stalls):
+    min_width: 0.10            # clusters narrower than this across the beam are not obstacles (the 6.7 cm ball) [m]
+    ball_exclude: 0.25         # scan points within this of the ball estimate are the ball [m]
+    ball_track_clear: 0.12     # a ball-sized track (r <= 0.11) centred this close to the ball estimate: dropped [m]
+    max_track_radius: 0.5      # a track that grows beyond this radius is a moving person / smeared wall: dropped [m]
+    move_tol: 0.0              # off: a static box seen from changing viewpoints looked 'moving' and was dropped (E28)
+    pose_interp: true          # pose interpolated to the scan time (stale poses put wall points off the walls in turns)

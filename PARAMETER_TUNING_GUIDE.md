@@ -27,7 +27,7 @@ anything below it pointless.
 | # | What | Parameter(s) | Now | How to get it |
 |---|---|---|---|---|
 | 1 | **Localisation**: particle-filter pose of the LiDAR, and the LiDAR position on the car | PF tuning; `lidar_offset_x` (**0.275, measured** to the middle of the LiDAR), `odom_is_laser_pose` (true) | offset measured | Drive slowly by hand; the PF pose must not jump. Every obstacle and path position depends on it. Measure the LiDAR → rear-axle distance with a tape measure. |
-| 2 | **Camera mount**: position and tilt of the RealSense relative to the rear axle | `cam_x` 0.29, `cam_y` 0.035 (left), `cam_z` 0.18, `cam_pitch_deg` 19 | measured (to the RGB lens, REAL_CAR_GUIDE §5b) | Put the ball at known spots on the floor (0.5 / 1 / 2 m ahead, ±0.3 m sideways), `ros2 topic echo /ball/position`, adjust `cam_pitch_deg` (then `cam_z`) until the reported x / y match within ~2 cm. One degree of pitch ≈ 2–3 cm of error at 1 m. |
+| 2 | **Camera mount**: position and tilt of the RealSense relative to the rear axle | `cam_x` 0.295, `cam_y` 0.035 (left), `cam_z` 0.175, `cam_pitch_deg` 19 | measured at the 19° mount (owner 2026-12-01, to the RGB lens, REAL_CAR_GUIDE §5b); the detector's ball-height check on a 2026-12-01 frame suggests the optical axis is at ~23.5° (§5d step 6) | Put the ball at known spots on the floor (0.5 / 1 / 2 m ahead, ±0.3 m sideways), `ros2 topic echo /ball/position`, adjust `cam_pitch_deg` (then `cam_z`) until the reported x / y match within ~2 cm. One degree of pitch ≈ 2–3 cm of error at 1 m. |
 | 3 | **Ball colour detection** | `h_min/h_max/s_min/v_min` (20/48/58/23), `min_area`, `min_radius` | team's sliders | View `/ball_detector_node/debug_image` under the real lighting. The ball must be detected 0.3–4 m away, with nothing else in the scene detected. |
 | 4 | **Where the ball sits in the scoop** | `scoop_apex_x` (**0.52**) | measured | Ball centre = apex + ball radius ≈ 0.553 m ahead of the rear axle. Check with the ball resting in the scoop: `/ball/position` x should be ≈ 0.55. |
 | 5 | **Ball rolling deceleration**: the single most important physics number | `ball_roll_decel` (**0.15** = 0.8 × measured median 0.187) | measured | `scripts/calibrate_ball.py` (REAL_CAR_GUIDE §4). Set it to ~0.8 × the measured median. It decides how hard the car may brake and turn with the ball, so it sets every safe speed. |
@@ -40,10 +40,10 @@ anything below it pointless.
 |---|---|---|---|---|
 | 8 | **Real braking**: the car brakes weakly (median ~0.9 m/s² measured) | `safety_hard_brake` (1.5, FAST preset), `chase_brake` (1.0) | assumed | Set `safety_hard_brake` to the measured braking deceleration (≈ 0.9). Too high, and the emergency stop starts too late. |
 | 9 | **Obstacle margins** | `avoid_margin` (0.05), `mpc_obs_margin` (0.03); **with LiDAR detection: 0.02 / 0.01** | sim-tuned | Larger = safer but more "blocked" stops. With the LiDAR, its circles already add ~8 cm, so use the smaller pair. |
-| 10 | **LiDAR detector** | `wall_reject` 0.12, `max_range` 8.0, `radius_pad`/`radius_scale`, `confirm` 3, `forget` 15 | sim-tuned | `wall_reject` must exceed the localisation error, or walls show up as obstacles. Watch `/lidar_obstacles` in Foxglove while driving by hand: real obstacles must appear, walls must not. Obstacles must cross the scan plane (LiDAR height). |
+| 10 | **LiDAR detector** | `wall_reject` 0.12 + `wall_reject_per_m` 0.02, `max_range` 8.0, `min_width` 0.10, `ball_exclude` 0.25, `ball_track_clear` 0.12, `move_tol` 0 (off), `max_track_radius` 0.5, `confirm` 3, `forget` 15 (`config/ball.yaml` = `lidar_obstacles.CAR_DETECTOR`; class defaults = the old sim values) | first real test 2026-12-01 → E28 | The real LiDAR sees the ball, and pose/timing errors put wall points off the walls. `min_width` must stay below your smallest obstacle's width and above the ball's 6.7 cm. Check with the node's log (`wall residual`, `obstacles`) and `/lidar_obstacle_node/points` while pushing the car by hand (REAL_CAR_GUIDE §5e). Obstacles must cross the scan plane. |
 | 11 | **Controller timing on the car's computer** | `control_period` 0.05; MPC `mpc_dt` 0.1 / `mpc_horizon_s` 2.0 | sim | The MPC + planner must finish well inside 50 ms; check the `/drive` rate (`ros2 topic hz /drive` ≈ 20 Hz). In the ROS simulator on this PC it was only ~10 Hz. If it's slow: `mpc_horizon_s` 1.5, or `control_period` 0.08. |
 | 12 | **Safety margin to the ball limits** | `hold_margin` (0.75) | tuning | Fraction of the measured rolling deceleration the car may use for braking and turning. Lower = gentler and safer, but slower. |
-| 13 | **Unstick (reverse) manoeuvre** | `unstick_time` 2.0, `unstick_dist` 0.7, `unstick_speed` 0.3 | sim-tuned | The car backs up 0.7 m when wedged. Keep the space behind it clear; set `unstick_time` 0 to disable. |
+| 13 | **Unstick (reverse) manoeuvre** | `unstick_time` 2.0, `unstick_dist` 0.7, `unstick_speed` 0.3; ball_push_node `allow_reverse` (true) | sim-tuned | The car backs up 0.7 m when wedged. Before 2026-12-02 the ROS node clipped the reverse speed to 0, so on the car it stood still and only turned its wheels. Keep the space behind it clear; set `unstick_time` 0 or `allow_reverse: false` to disable. |
 
 ### Tier 3: speed (after Tiers 1–2 work at 0.5 m/s)
 
@@ -207,6 +207,18 @@ phase).
 | `unstick_dist`, `unstick_speed`, `unstick_margin` | 0.7, 0.3, 0.03 | same | m, m/s, m | reverse manoeuvre | not swept | Medium (needs room behind the car) |
 | `target_x`, `target_y`, `target_radius` | NaN, NaN, 0.35 | per scenario | m | stop the ball on a target | — | — |
 | `lat_accel_limit` (existing) | 0 | 0 (3.0 in the speed study) | m/s² | car-only cornering limit in the speed profile | speed study | High for speed |
+
+ROS-node and detector parameters added 2026-12-02 (after the first real-car test, EXPERIMENT_LOG E28):
+
+| Parameter | Default | Real car | Where | Purpose |
+|---|---|---|---|---|
+| `allow_reverse` | true | true | ball_push_node | send the REVERSE manoeuvre's negative speed (was clipped to 0) |
+| `steer_trim` | 0.0 | measure (identify_actuators) | ball_push_node | rad added to every steering command (servo centre offset) |
+| `obstacle_ball_clear`, `obstacle_ball_rmax` | 0.10, 0.11 | same | ball_push_node | ignore ball-sized topic obstacles centred on the ball estimate |
+| `wall_reject_per_m`, `min_width`, `ball_track_clear`, `ball_track_rmax`, `max_track_radius`, `move_tol` | 0 / off (old behaviour) | 0.02, 0.10, 0.12, 0.11, 0.5, 0 (off) | lidar_obstacle_node (`DetectorParams`) | see Tier 2 row 10 |
+| `pose_interp`, `scan_time_offset`, `stats_period` | true, 0, 2 | same | lidar_obstacle_node | pose at the scan time; diagnostics log |
+| `detector` | core | core | ball_detector_node | 'core' (inscribed circle + size check) or 'blob' (old rule) |
+| `open_k`, `core_min_radius`, `core_min_fill`, `size_ratio_lo/hi`, `plane_ratio_lo/hi` | 3, 3 px, 0.75, 0.6/1.5, 0.33/3.0 | same | ball_detector_node | core detector (REAL_CAR_GUIDE §5d2) |
 
 Ball parameters that the obstacle behaviour depends on most: `ball_roll_decel` (measure: `scripts/calibrate_ball.py`) sets
 the braking budget, stopping distances and the planner's useful speed; wall restitution `BallParams.e_wall` (simulator,

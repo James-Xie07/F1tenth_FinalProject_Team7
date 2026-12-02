@@ -51,7 +51,7 @@ class BallSimNode(Node):
         super().__init__('ball_sim_node')
         params = dict(odom_topic='/ego_racecar/odom', map_topic='/map', ball_topic='/ball/position', global_frame='map',
                       odom_offset_x=0.17, scoop_kind='channel', ball_roll_decel=0.187, ball_e_wall=0.563, ball_wall_tangential=0.598, ball_radius=0.033,
-                      start_ahead=0.0, physics_rate=200.0, camera_rate=30.0, camera_x=0.29, camera_min_range=0.20, camera_z=0.18, camera_pitch_deg=19.0, camera_hfov_deg=55.2, camera_vfov_deg=42.8,
+                      start_ahead=0.0, physics_rate=200.0, camera_rate=30.0, camera_x=0.295, camera_min_range=0.20, camera_z=0.175, camera_pitch_deg=19.0, camera_hfov_deg=55.2, camera_vfov_deg=42.8,
                       camera_latency=0.07, camera_p_detect=0.97, max_odom_gap=0.025, seed=0,
                       obstacle_file='', ball_x=float('nan'), ball_y=float('nan'))
         for k, v in params.items():

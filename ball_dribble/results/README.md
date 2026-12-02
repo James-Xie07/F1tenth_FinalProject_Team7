@@ -27,3 +27,11 @@ Removed on 2026-11-29 (superseded; their summaries remain in git history, e.g. c
 `baseline_v2`), `iter0_improved`, `r2_improved_e10`, `r4_fast_v0.5`, `dev_*`, `iso_*`, `lidar_dev*`, `fast_dev_v0.5`,
 `lapc_*`, `lapk_*`, `lapf_*`, `v5*`, `kick_demo_v2.0`, `ros_live`, `old/`. The `run_*.sh` scripts that made them still
 work (they now run on the measured plant unless `--legacy` is added).
+
+### E28 (2026-12-02): LiDAR detector after the first real-car test
+| Folder | What |
+|---|---|
+| `e28_noball_old` | reference: IMPROVED, `--perception lidar`, old detector, scan does not see the ball (12 runs: `e28_scenarios.txt`) |
+| `e28_ball_old` | same, scan hits the ball (`--lidar-ball`) |
+| `e28_ball_car` | same, real-car detector settings (`--lidar-det car`, final: confirm 3, move_tol off) |
+| `e28_badcam_old`, `e28_badcam_car` | 5 runs with a degraded camera (`--cam p_detect=0.5 --cam range_sigma2=0.03`) |

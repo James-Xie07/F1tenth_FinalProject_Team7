@@ -669,3 +669,61 @@ Checks with the new plant + controller values:
   recovery: 133.6 s. Min obstacle clearance 7-9 mm on lap5x2 (was 11 mm).
 * test_avoid_mpc near_ball: contact 0.81 (was 1.00; the speed_tau change alone gives 0.91 and both 0.81), no loss ->
   bound relaxed to 0.75.
+
+## E28 — First real-car test (owner, 2026-12-01): LiDAR obstacle mode, actuator script, path, ball detection (2026-12-02)
+
+Owner's report (owner_findings.txt): `car.launch.py` without obstacles works well on the car. With
+`obstacles:=true lidar_obstacles:=true` the car swerved from the ball at the last moment, stalled (wheels turning, no
+motion), and `/lidar_obstacles` showed obstacles on an empty track (saved in "Obstacle Topic Outputs": obs.txt = one
+r 0.12 obstacle at the lap start; obs-after-some-time.txt = 18 obstacles, ids up to 209, one r 0.93). The actuator fit
+gave wheelbase inf again; the car clipped walls in corners; ball detection failed at times (4 screenshots).
+
+Findings:
+* **Stall = REVERSE clipped to 0 (certain).** `ball_push_node.publish_drive` clipped speed to [0, max_speed]. The
+  obstacle-mode unstick / recover_reverse manoeuvre commands -0.3 m/s and steers, so on the car (and in the live ROS
+  sim) it stood still with the wheels slewing. Fixed: negative speed in REVERSE mode down to -unstick_speed
+  (`allow_reverse`, default true).
+* **LiDAR phantoms (hypotheses from the logs; the obstacle pipeline never uses the camera depth).** (a) The real scan
+  sees the ball; points were removed only within 0.15 m of the ball estimate, and a track is confirmed after 3 scans
+  (75 ms at 40 Hz) and then remembered as static. (b) Wall points that miss the map by > 0.12 m (pose heading error /
+  scan-pose timing: 0.02 rad = 10 cm at 5 m; people; furniture) become remembered obstacles. A synthetic bag with
+  0.02 rad heading noise on the Levine map reproduces a 0.75 m phantom with the old settings, not with the new ones
+  (`scripts/replay_lidar_bag.py --compare`).
+  New detector options (class defaults = old behaviour; real-car values = `lidar_obstacles.CAR_DETECTOR` =
+  config/ball.yaml): `min_width` 0.10 (across-beam width: the 6.7 cm ball is never an obstacle), `ball_exclude` 0.25,
+  `ball_track_clear` 0.12 for ball-sized tracks only, `max_track_radius` 0.5 plus a 1 s "moving zone" (people),
+  `wall_reject_per_m` 0.02. Node: pose interpolated to the scan stamp, `~/points` debug topic, stats log (wall
+  residual, pose age, rejections). ball_push_node drops ball-sized topic obstacles centred on its ball estimate.
+* Offline check (`benchmark --perception lidar --lidar-ball`, new option: the simulated scan hits the ball; IMPROVED
+  0.5 m/s; 10 approach_angle/separation runs + lap5x2 s0/s1; results/e28_*):
+
+  | detector | ball in scan | success | vehicle–obstacle collisions |
+  |---|---|---|---|
+  | old | no (reference) | 5/12 | 0 |
+  | old | yes | 6/12 | 0 |
+  | car, first version (confirm 5, move_tol 0.3) | yes | 5/12 | **5** |
+  | car, final (confirm 3, move_tol off) | yes | 5/12 | 0 |
+
+  The owner's failure did NOT reproduce: the simulated ball estimate stays within the exclusion zone (also with
+  `--cam p_detect=0.5 --cam range_sigma2=0.03`: old 5/5, car 5/5, 0 collisions; results/e28_badcam_*). The 6-7 failing
+  approach/separation runs fail with every detector (ball lost: the pre-existing recovery weakness, E22b).
+  Two first-version filters were harmful and are off: `confirm` 5 confirmed obstacles too late (separation s0/s1
+  collisions gone with 3); `move_tol` 0.3 dropped a static box whose single-scan centre shifts with the viewpoint
+  (lap5x2_s0: −0.12 m contact; with move_tol off, success, 0.10 m clearance). One-at-a-time ablation on those runs.
+* **identify_actuators bug (certain, reproduced).** The heading fit used the whole 16 s with no steering-offset term: a
+  trim of −0.02 rad gives exactly the owner's steer_tau 0.49 / wheelbase inf (+0.01..0.04 gives 0.19..0.08 m). The fix
+  fits only the steering window with a trim term (selftest with ±0.02 rad trim: steer_tau, wheelbase and trim
+  recovered). It prints heading-swing and pose-rate checks and records with a background executor (the old
+  spin_once loop ran at capacity at ~90 msg/s).
+* **Corner clipping (path).** `levine_ball_path.csv` (real car) keeps the ball 0.30 m from the walls. On
+  maps/levine_2nd.yaml (same frame), with the car following 0.55 m behind, the car body clears the walls by 3–6 cm in
+  the corners and is 0.135 m inside the wall at s≈39 m (`scripts/make_car_path.py check`). The simulator's
+  `ball_path_levine2nd.csv` gives ≥ 0.23 m and is now ball.yaml's waypoint_file. A steering trim (above) may add to it.
+* **Ball detection.** The screenshots show floor speckle or patches picked as the "largest blob", the ball's floor
+  reflection merged into the blob, and far balls below min_area. New `ball_vision.py`, `detector: core`: inscribed
+  circle (distance transform) + size check against depth / ground plane + horizon rejection. 640x480 frames: core
+  4/4 within 6 px, old rule 0/4 (test_ball_vision.py). The frame with the detector's own readout (x 1.14, y +0.23)
+  back-projects to a ball centre 0.10 m above the floor with pitch 19°; 23.5° fits it, and the plane-expected ball
+  size of three frames (ratios 1.05 / 0.85 / 1.01). The node now logs the pitch that fits; x/y change < 1 cm.
+* Camera mount cam_x 0.295 / cam_z 0.175 everywhere (`--legacy` keeps z 0.18). Tests: 40 pytest, mock ROS wiring,
+  LiDAR node and detector node ROS smoke tests pass.

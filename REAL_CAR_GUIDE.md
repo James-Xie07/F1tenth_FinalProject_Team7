@@ -18,11 +18,18 @@ ball numbers (rolling deceleration, wall restitution). Which parameters matter m
    ```
    Re-run this `colcon build` after pulling new code, and whenever you add files to `config/` or `paths/`.
 2. **Map and ball path must match.** The controller follows `waypoint_file` (in `config/ball.yaml`:
-   `levine_ball_path.csv`), expressed in the frame of the map the particle filter localises in.
-   - Same Levine map as the PF: nothing to do.
-   - New SLAM map of the test track: rebuild the path with `scripts/setup_levine2nd.py <map.pgm>`. That script has the
-     Levine map origin hard-coded (`ORIGIN`): change it to your map's origin first. Then point `waypoint_file` at the
-     new CSV.
+   `ball_path_levine2nd.csv` since 2026-12-02, the centred path the simulator uses), expressed in the frame of the map
+   the particle filter localises in. Check it against YOUR map before driving (one minute, prints the wall clearance of
+   the ball and of the car body along the path):
+   ```bash
+   python3 scripts/make_car_path.py check --map /path/to/your_map.yaml --path paths/ball_path_levine2nd.csv paths/levine_ball_path.csv
+   ```
+   The old `levine_ball_path.csv` keeps the ball only 0.30 m from the walls; on the Levine SLAM map that leaves the car
+   body 3-6 cm in the corners and puts it 13 cm INTO the wall at s ~ 39 m: the corner clipping seen on 2026-12-01.
+   - The check shows >= ~0.15 m for the car body everywhere: use it.
+   - Otherwise (a different map / frame): build a centred path from your map and point `waypoint_file` at it:
+     `python3 scripts/make_car_path.py build --map your_map.yaml --out paths/my_path.csv --clearance 0.45`
+     (`--reverse` for clockwise; then `colcon build` so the new CSV is installed).
 3. **Measure and set** the Tier 1 values in `config/ball.yaml` (tuning guide):
    - camera mount, especially `cam_pitch_deg`;
    - HSV thresholds;
@@ -181,6 +188,14 @@ this is a check, not a blocker.
    `python3 scripts/identify_actuators.py fit act*.csv` gives the medians. Put them into `config/ball.yaml`.
 4. No hardware: `python3 scripts/identify_actuators.py selftest` checks the fit on a simulated car (recovers the delay to
    0.01 s, the lags to ~0.01 s, the wheelbase to ~3 %).
+5. **Fixed 2026-12-02 (the E27 runs gave steer_tau 0.49 / wheelbase inf):** the steering fit used the whole 16 s run
+   without a steering-offset term. A servo trim of only ~1° turns the car slowly during the 7 s of straight speed steps,
+   and that heading ramp swamped the ±0.15 rad zigzag (reproduced exactly in the selftest: trim −0.02 rad gives
+   0.49 / inf). The fit now uses only the steering part of the run and estimates the trim. It also prints two checks:
+   the heading swing relative to the 0.33 m prediction, and the pose update rate. The recording loop now spins ROS in
+   a background thread, so it no longer drops /odom and /pf/pose/odom messages. **Re-run it** (3 runs) and send the
+   printed lines. If it reports |trim| > ~0.5°, centre the servo (VESC `steering_angle_to_servo_offset`), or set
+   `steer_trim` (rad, added to every steering command) for ball_push_node in `config/ball.yaml`.
 
 ## 5d. Camera pitch: set ~19°, then check what the camera sees
 
@@ -225,6 +240,88 @@ Anything between ~17° and ~21° works; 19° leaves a few degrees of mounting to
    detected. If something is, tighten `s_min` / `v_min` or raise `min_area`. (HSV changes do not affect the control
    logic.)
 5. Send back the measured pitch, the VFOV and the table printed by `check_ball_visibility.py`.
+6. **Pitch self-check (since 2026-12-02).** `ball_detector_node` logs every 5 s the median HEIGHT of the ball centre it
+   measures (balls 0.4–2.5 m away). It must be ~0.034 m, the ball radius. It also logs the pitch that would make it so:
+   `ball height median 0.102 m (true 0.034) -> pitch that fits 23.5 deg (configured 19.0)  CHECK ...`.
+   Set `cam_pitch_deg` to that value. The owner's 2026-12-01 screenshot (overlay x=1.14 y=+0.23) gives a ball
+   height of 0.10 m, i.e. an optical axis tilted ~23.5°, not 19°. The ground-plane size of the ball in three of
+   the screenshots also matches 23.5°. The x/y the controller uses hardly change (< 1 cm). The pitch matters for
+   the simulator's visibility model and for the detector's ground-plane check, which only applies when depth is
+   missing. The camera's flat top is not necessarily parallel to the optical axis.
+
+## 5d2. Ball detector (since 2026-12-02): `detector: core`
+
+The 2026-12-01 screenshots ("Ball Detection Issues") showed three failure types: (1) floor speckle or a dim yellowish
+floor patch picked instead of the ball (the old rule took the LARGEST blob; `v_min` 23 accepts dark floor); (2) the
+ball's mirror image on the glossy floor merged into the blob, so the circle was too large and too low, or the aspect
+check rejected the ball; (3) a ball ~2 m+ away rejected by `min_area` 150 px (a 6.7 cm ball is ~330 px at 2 m when
+fully segmented, ~150 at 3 m). The new default `detector: core` takes the inscribed circle of each blob (the round
+core: reflections and speckle do not move it), requires the size a 6.7 cm ball has at the measured depth, and rejects
+blobs at or above the horizon. On the four screenshots (640x480): core 4/4 within 6 px; old rule 0/4 (twice on the
+ball but enlarged 40–140 % with the centre 8–19 px off, twice on other blobs) (test/test_ball_vision.py).
+`detector: blob` restores the old behaviour.
+* The node logs `ball found in N/M frames` every 5 s: use it to compare settings.
+* HSV (measured in the screenshots, approximate: Mac screenshots are colour-managed): ball H 20–27, S 80–160, V 80–170;
+  floor H 6–34, S 22–72, V 69–97. If floor patches still pass, raise `s_min` towards 75 and `v_min` towards 60 and
+  watch the detection rate at 2–3 m. Fixed exposure / white balance on the RealSense helps against lighting changes
+  (`rgb_camera.enable_auto_exposure:=false rgb_camera.exposure:=...`, `rgb_camera.enable_auto_white_balance:=false`).
+* Offline tuning on a recorded bag: `scripts/ball_detect_tune.py` (§5e).
+
+## 5e. Next car session (after the 2026-12-01 test): what changed, what to run, what to record
+
+**What was found and changed (2026-12-02; EXPERIMENT_LOG E28):**
+* *Car swerved from the ball / phantom obstacles (LiDAR mode).* The obstacle pipeline does NOT use the camera depth:
+  obstacles come only from `lidar_obstacle_node` (the LiDAR scan minus the mapped walls). Two mechanisms explain the
+  saved `/lidar_obstacles` output. (1) The real LiDAR sees the 6.7 cm ball, and the detector removed ball points only
+  within 0.15 m of the ball *estimate*. When the camera lost the ball or its estimate was off, the ball became a
+  "static obstacle" after 3 scans (75 ms), right in front of the car at the moment it reached the ball. The only
+  obstacle in `obs.txt` (start of the lap) is ball-sized (r 0.12 m). (2) Wall points that miss the mapped wall by more
+  than 0.12 m (pose heading error or timing, ~5 cm per 0.01 rad at 5 m; unmapped furniture; people) became
+  obstacles and were remembered. `obs-after-some-time.txt` has 18 obstacles on an empty track, one of them 0.93 m
+  across: the size of a smeared wall or person track.
+  Fixes (real-car values in `config/ball.yaml`, `lidar_obstacles.CAR_DETECTOR`):
+  * clusters narrower than 10 cm across are never obstacles (the ball can't be one, whatever its estimate);
+  * the ball zone is wider (0.25 m), and ball-sized tracks on the ball estimate are dropped;
+  * tracks that grow beyond 0.5 m radius are not static (people walking, smeared walls), and new tracks where one
+    was just dropped are ignored for ~1 s;
+  * wall rejection grows with range (+2 cm per m);
+  * the pose is interpolated to the scan time;
+  * ball_push_node ignores ball-sized obstacles on its ball estimate (`obstacle_ball_clear`).
+* *Stalls with the wheels turning but no motion.* When wedged, the controller's REVERSE manoeuvre commanded −0.3 m/s,
+  but `ball_push_node` clipped every speed to ≥ 0, so the car stood still and turned its wheels. Fixed: negative speed
+  is sent in REVERSE mode (`allow_reverse: true`; at most `unstick_speed` 0.3 m/s, at most 0.7 m). **The car now
+  really backs up when it is wedged: keep the space behind it clear.** Set `allow_reverse: false` to get the old
+  behaviour.
+* *Corner clipping:* the path (§1 step 2) and possibly a steering trim (§5c step 5).
+* *Ball detection:* §5d2. *identify_actuators:* §5c step 5. *Camera pitch:* §5d step 6.
+
+**Order for the next session:**
+1. `git pull`, then `cd ~/roboracer_ws && colcon build --packages-select ball_dribble --symlink-install && source install/setup.bash`.
+2. Path check against your map (§1 step 2).
+3. `identify_actuators.py record` × 3 (§5c), and send the printed lines.
+4. Camera: run the detector, put the ball at 0.5 / 1 / 2 / 3 m, and read the `ball height ... pitch that fits` log
+   line; set `cam_pitch_deg`. Record a 30–60 s camera bag (ball at 0.5–3.5 m, bright and dark spots, a few seconds
+   without the ball) for `scripts/ball_detect_tune.py`:
+   `ros2 bag record -s mcap -o cam_dbg /camera/camera/color/image_raw /camera/camera/aligned_depth_to_color/image_raw /camera/camera/color/camera_info`
+5. **LiDAR check without driving:** start everything with `car.launch.py obstacles:=true lidar_obstacles:=true`, do NOT
+   hold the deadman, and push the car by hand once around the loop with the ball rolling ahead of it. Watch:
+   * the `lidar_obstacle_node` log every 2 s: `obstacles` should stay 0 on an empty track. `wall residual` should be
+     a few cm (> ~0.08 m: the scan does not lie on the map, so localisation is off; check the PF). `pose age at
+     scan` should be within ±0.05 s. `clusters rejected: narrow` counts the ball being ignored;
+   * Foxglove: `/map`, `/scan`, `/lidar_obstacles`, `/lidar_obstacle_node/points` (magenta = scan points the detector
+     does not explain as wall), `/ball_push_node/ball`, `/ball_push_node/plan`.
+   Record it (small: no images):
+   ```bash
+   ros2 bag record -s mcap -o lidar_dbg_$(date +%m%d_%H%M) /scan /pf/pose/odom /odom /map /tf /tf_static \
+       /lidar_obstacles /lidar_obstacle_node/points /ball/position /ball_push_node/ball /ball_push_node/mode \
+       /ball_push_node/plan /drive /rosout
+   ```
+   Replay it offline (old settings vs new, a figure of where the non-wall points are):
+   `PYTHONPATH=$PWD:$PYTHONPATH /usr/bin/python3 scripts/replay_lidar_bag.py lidar_dbg_... --compare --out replay.png`
+   (add `--map your_map.yaml` if /map was not recorded).
+6. Only then drive: first `car.launch.py` (no obstacles) at 0.5 m/s on the new path, then
+   `obstacles:=true lidar_obstacles:=true`, recording the same bag. If it still swerves from the ball or stalls,
+   send that bag. It contains everything needed to replay the detector and see the controller's mode at every moment.
 
 ## 6. Values to send back to the developer
 

@@ -1,0 +1,22 @@
+# Closed-loop lap with sparse static obstacles found by the LiDAR = benchmark.LAP (FAST at up to 1.5 m/s,
+# hold_margin 0.9). Loaded last, on top of ball.yaml + car_obstacles.yaml:
+#   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_lap.yaml
+# ONLY after 0.5 m/s (car_obstacles.yaml) and then car_fast.yaml (1.0 m/s) work on the car. Raise max_speed /
+# mpc_max_speed step by step (1.0 -> 1.2 -> 1.5). Simulation status: EXPERIMENT_LOG E27/E28.
+ball_push_node:
+  ros__parameters:
+    max_speed: 1.5
+    mpc_max_speed: 1.5
+    chase_speed: 1.6
+    profile_brake_scale: 0.7
+    hold_margin: 0.9            # 0.9 x ball_roll_decel 0.15 (itself 0.8 x the measured median): owner to confirm
+    mpc_lag_comp: true
+    safety_speed_aware: true
+    safety_hard_brake: 0.9      # measured median braking of the real car [m/s^2]
+    avoid_kappa_speed: true
+    mpc_max_accel: 1.0
+    mpc_max_brake: 1.0
+    lat_accel_limit: 3.0
+    chase_lat_accel: 3.0
+    avoid_margin: 0.02          # the LiDAR circles are already inflated
+    mpc_obs_margin: 0.01

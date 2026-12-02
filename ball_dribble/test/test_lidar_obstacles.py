@@ -49,3 +49,61 @@ def test_moved_obstacle_is_forgotten_and_ids_are_stable():
     assert [i for i, _ in det.obstacles_with_ids()] == ids                      # same track id while it stays
     found = drive(det, [], [0.1] * 20, rng)                                     # obstacle removed, in plain view
     assert found == []
+
+
+# ---- real-car robustness (CAR_DETECTOR, 2026-12-02: the real LiDAR sees the ball; people walk by; pose error) ----
+from ball_dribble.lidar_obstacles import CAR_DETECTOR, DetectorParams  # noqa: E402
+
+
+def _car_det(walls, **kw):
+    return LidarObstacleDetector(walls, DetectorParams(**{**CAR_DETECTOR, **kw}))
+
+
+def test_ball_in_the_scan_is_not_an_obstacle():
+    """The ball 1-2 m ahead (the car pushes it along): the default detector makes it an obstacle when the ball estimate
+    is a bit off; with the car settings it never is, even without any ball estimate (min_width)."""
+    rng = np.random.default_rng(2)
+    walls = Corridor()
+    for det, expect_obstacle in ((LidarObstacleDetector(walls), True), (_car_det(walls), False)):
+        found = []
+        for k, x in enumerate(np.arange(0.0, 2.0, 0.05)):
+            ball = Obstacle('circle', x + 1.2, 0.05, radius=0.0335)
+            pose = (x, 0.0, 0.0)
+            r = simulate_scan(pose, walls, [ball], 0.0, det.lidar, rng)
+            est = (ball.x + 0.2, ball.y)                                         # ball estimate 0.2 m off
+            found = det.update(r, scan_angles(det.lidar), pose, est)
+        assert (len(found) > 0) == expect_obstacle
+
+
+def test_walking_person_is_not_a_static_obstacle():
+    rng = np.random.default_rng(3)
+    walls = Corridor()
+    det = _car_det(walls)
+    found = []
+    for k in range(60):                                                          # 0.15 m leg walking across at 1 m/s
+        leg = Obstacle('circle', 3.0, -0.8 + k * 0.025, radius=0.07)
+        found = det.update(simulate_scan((0.0, 0.0, 0.0), walls, [leg], 0.0, det.lidar, rng), scan_angles(det.lidar),
+                           (0.0, 0.0, 0.0))
+    assert found == []
+    # a static obstacle is still found with the car settings
+    det = _car_det(walls)
+    o = Obstacle('circle', 3.0, 0.3, radius=0.1)
+    assert len(drive(det, [o], np.arange(0, 1.0, 0.1), rng)) == 1
+
+
+def test_pose_error_does_not_make_wall_obstacles_at_range():
+    """Pose yaw 0.02 rad off: far wall points land > wall_reject from the walls (phantom obstacles with the old
+    settings); the range-dependent rejection keeps them walls."""
+    rng = np.random.default_rng(4)
+    walls = Corridor()
+    n_old = n_car = 0
+    for det, name in ((LidarObstacleDetector(walls), 'old'), (_car_det(walls), 'car')):
+        for x in np.arange(0, 2.0, 0.1):
+            true = (x, 0.0, 0.0)
+            r = simulate_scan(true, walls, [], 0.0, det.lidar, rng)
+            found = det.update(r, scan_angles(det.lidar), (x, 0.0, 0.02))
+        if name == 'old':
+            n_old = len(det.tracks)
+        else:
+            n_car = len(found)
+    assert n_car == 0

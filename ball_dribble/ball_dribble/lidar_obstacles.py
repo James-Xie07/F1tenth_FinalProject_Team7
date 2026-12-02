@@ -54,6 +54,31 @@ class DetectorParams:
                                    # but up to ~6-9 cm of a box can stick out; off by default)
     unseen_pad: float = 0.02       # extra radius for the part of the object no viewpoint has seen [m]
     forget: int = 15               # scans in which a confirmed track should have been seen but was not -> dropped
+    # --- real-car robustness (0 = off; the real-car values are in config/ball.yaml; see REAL_CAR_GUIDE "LiDAR obstacles")
+    wall_reject_per_m: float = 0.0  # wall_reject grows by this per metre of range (pose yaw error / scan-pose timing:
+                                    # 0.02 rad of yaw error moves a wall point 10 cm at 5 m) [m/m]
+    min_width: float = 0.0         # clusters narrower than this ACROSS the beam are ignored [m]: the 6.7 cm ball (and
+                                   # other small things the scan clips) is never an obstacle; across-beam width does not
+                                   # depend on the range noise
+    ball_track_clear: float = 0.0  # a track no larger than ball_track_rmax whose CENTRE is within this of the ball
+                                   # estimate is the ball: dropped [m] (ball-sized only: a real obstacle the ball touches
+                                   # must stay)
+    ball_track_rmax: float = 0.11
+    max_track_radius: float = 0.0  # a track whose circle grows beyond this radius is a moving thing (a person, the
+                                   # ball being pushed) or a smeared wall, not a static obstacle: dropped [m]
+    move_tol: float = 0.0          # a track whose single-scan centre moves farther than this from where it was first
+                                   # confirmed is moving: dropped [m].  OFF on the car: a static box seen from changing
+                                   # viewpoints shifts its single-scan centre by ~0.3 m and was dropped (E28: collision);
+                                   # moving things are caught by max_track_radius instead
+
+
+# Real-car detector settings (config/ball.yaml, lidar_obstacle_node; `benchmark --lidar-det car`).  After the first
+# real-car test with the LiDAR in the loop (owner, 2026-12-01: the car swerved away from the ball and stalled; the
+# /lidar_obstacles log showed obstacles on an empty track): the ball is never an obstacle (min_width, ball_track_clear,
+# a wider ball_exclude), people / the pushed ball are not static (move_tol, max_track_radius), wall points with pose
+# error stay walls at long range (wall_reject_per_m). confirm stays 3: 5 confirmed obstacles too late (E28); move_tol off (E28).
+CAR_DETECTOR = dict(wall_reject=0.12, wall_reject_per_m=0.02, min_width=0.10, ball_exclude=0.25, ball_track_clear=0.12,
+                    max_track_radius=0.5, move_tol=0.0, confirm=3)
 
 
 def scan_angles(prm):
@@ -98,12 +123,21 @@ class LidarObstacleDetector:
         a = lidar_pose[2] + angles
         x, y = lidar_pose[0] + ranges * np.cos(a), lidar_pose[1] + ranges * np.sin(a)
         idx = np.flatnonzero(ok)
+        st = dict(points=int(len(idx)), nonwall=0, ball_pts=0, wall_resid=math.nan, clusters=0, narrow=0, large=0)
+        self.stats = st
         if len(idx):
             wd = self.walls.dist(x[idx], y[idx])
-            keep = wd > p.wall_reject
+            near = wd[wd < 0.5]
+            if len(near) > 20:                                   # how well the scan lies on the map (localisation check)
+                st['wall_resid'] = float(np.median(near))
+            keep = wd > p.wall_reject + p.wall_reject_per_m * ranges[idx]
             if ball_xy is not None:
-                keep &= np.hypot(x[idx] - ball_xy[0], y[idx] - ball_xy[1]) > p.ball_exclude
+                on_ball = np.hypot(x[idx] - ball_xy[0], y[idx] - ball_xy[1]) <= p.ball_exclude
+                st['ball_pts'] = int(np.count_nonzero(keep & on_ball))
+                keep &= ~on_ball
             idx = idx[keep]
+        st['nonwall'] = int(len(idx))
+        self.last_points = np.column_stack([x[idx], y[idx]]) if len(idx) else np.zeros((0, 2))
         dets = []
         if len(idx) == 0:
             return dets
@@ -115,8 +149,17 @@ class LidarObstacleDetector:
                 continue
             q = pts[c]
             span = float(np.max(np.hypot(*(q[:, None, :] - q[None, :, :]).transpose(2, 0, 1))))
+            st['clusters'] += 1
             if span > p.max_size:
+                st['large'] += 1
                 continue
+            if p.min_width > 0:
+                # across-beam width: angular extent x range (+ one beam), insensitive to the range noise
+                ia = idx[c]
+                width = float((angles[ia[-1]] - angles[ia[0]] + abs(angles[1] - angles[0])) * np.median(ranges[ia]))
+                if width < p.min_width:
+                    st['narrow'] += 1
+                    continue
             # a box seen from one side shows less than its diagonal: inflate (radius_scale) to stay conservative
             rad = max(p.min_radius, p.radius_scale * span / 2) + p.radius_pad
             m = q.mean(axis=0)
@@ -130,6 +173,9 @@ class LidarObstacleDetector:
         p = self.p
         dets = self.detect(ranges, angles, lidar_pose, ball_xy)
         used = set()
+        if not hasattr(self, '_moving_zones'):
+            self._moving_zones = []                              # [centre, scans left] of tracks dropped as moving
+        self._moving_zones = [[z[0], z[1] - 1] for z in self._moving_zones if z[1] > 1]
         for c, r, q in dets:
             best, bd = None, p.merge_dist
             for i, tr in enumerate(self.tracks):
@@ -138,8 +184,11 @@ class LidarObstacleDetector:
                     if best is None or d < bd:
                         best, bd = i, d
             if best is None:
+                # near a track just dropped as moving (a person walking on): moving too
+                moved = any(float(np.hypot(*(np.asarray(c) - z[0]))) < 0.5 for z in self._moving_zones)
                 self.tracks.append(dict(id=self._next_id, c=np.array(c, float), r=float(r), c1=np.array(c, float), r1=float(r),
-                                        hits=1, misses=0, pts=np.array(q, float)))
+                                        hits=1, misses=0, pts=np.array(q, float), anchor=None, cs=[np.array(c, float)],
+                                        moved=moved))
                 self._next_id += 1
                 used.add(len(self.tracks) - 1)
             else:
@@ -150,6 +199,15 @@ class LidarObstacleDetector:
                 tr['pts'] = np.vstack([tr['pts'], q])[-p.max_points:]
                 tr['hits'] += 1
                 tr['misses'] = 0
+                if p.move_tol > 0:
+                    if tr.get('hits_anchor', 0) > 10 ** 8:
+                        pass
+                    elif tr.get('anchor') is None:
+                        tr.setdefault('cs', []).append(np.array(c, float))
+                        if tr['hits'] >= p.confirm:              # anchor = mean single-scan centre while confirming
+                            tr['anchor'] = np.mean(tr['cs'], axis=0)
+                    elif float(np.hypot(*(np.asarray(c) - tr['anchor']))) > p.move_tol:
+                        tr['moved'] = True
                 self._fit(tr)
                 used.add(best)
         # a confirmed track that should be visible (in range and field of view, not hidden behind a nearer return) but
@@ -172,6 +230,21 @@ class LidarObstacleDetector:
             tr['misses'] += 1
         self.tracks = [tr for tr in self.tracks if not (tr['misses'] >= p.forget or (tr['hits'] < p.confirm and tr['misses'] >= 3))]
         self._merge()
+        self.dropped = getattr(self, 'dropped', dict(moving=0, large=0, ball=0))
+        keep = []
+        for tr in self.tracks:
+            if tr.get('moved'):
+                self.dropped['moving'] += 1
+                self._moving_zones.append([tr['c1'].copy(), 40])
+            elif p.max_track_radius > 0 and tr['r'] > p.max_track_radius:
+                self.dropped['large'] += 1
+                self._moving_zones.append([tr['c1'].copy(), 40])     # a person walking on: new tracks there too
+            elif (p.ball_track_clear > 0 and ball_xy is not None and tr['r'] <= p.ball_track_rmax
+                  and float(np.hypot(tr['c'][0] - ball_xy[0], tr['c'][1] - ball_xy[1])) < p.ball_track_clear):
+                self.dropped['ball'] += 1
+            else:
+                keep.append(tr)
+        self.tracks = keep
         return self.obstacles()
 
     def _fit(self, tr):
@@ -216,6 +289,9 @@ class LidarObstacleDetector:
                         a['pts'] = np.vstack([a['pts'], b['pts']])[-self.p.max_points:]
                         a['c1'], a['r1'] = a['c'].copy(), a['r']
                         a['misses'] = min(a['misses'], b['misses'])
+                        a['moved'] = a.get('moved', False) or b.get('moved', False)
+                        a['anchor'], a['cs'] = None, []           # fragments of one object: their single-scan centres
+                        a['hits_anchor'] = 10 ** 9                # differ, so the move check is off for merged tracks
                         del self.tracks[j]
                         merged = True
                         break
@@ -235,8 +311,9 @@ class LidarObstacleDetector:
 class SimLidarPerception:
     """Drop-in for episode.ObstaclePerception: simulated scans of the true world -> LidarObstacleDetector."""
 
-    def __init__(self, obstacles, walls, seed=0, lidar=None, det=None, **_ignored):
+    def __init__(self, obstacles, walls, seed=0, lidar=None, det=None, ball_in_scan=False, **_ignored):
         self.obs, self.walls = list(obstacles), walls
+        self.ball_in_scan = ball_in_scan
         self.lidar = lidar or LidarParams()
         self.det = LidarObstacleDetector(walls, det, self.lidar)
         self.rng = np.random.default_rng(seed)
@@ -244,7 +321,7 @@ class SimLidarPerception:
         self.next_t = -1.0
         self.last = []
 
-    def perceive(self, pose, t, ball_xy=None, pose_est=None):
+    def perceive(self, pose, t, ball_xy=None, pose_est=None, ball_true=None):
         """pose: true car pose (rear axle) for the ray casting; pose_est: the localisation estimate the detector uses to
         put the points in the map (default: the true pose).  The ball is not in the scan (LiDAR plane above a 6.6 cm
         ball); obstacles are assumed tall enough to cross the LiDAR plane."""
@@ -253,6 +330,9 @@ class SimLidarPerception:
 
             def lidar_pose(q):
                 return (q[0] + self.lidar.x_offset * math.cos(q[2]), q[1] + self.lidar.x_offset * math.sin(q[2]), q[2])
-            ranges = simulate_scan(lidar_pose(pose), self.walls, self.obs, t, self.lidar, self.rng)
+            obs = self.obs
+            if self.ball_in_scan and ball_true is not None:
+                obs = obs + [Obstacle('circle', float(ball_true[0][0]), float(ball_true[0][1]), radius=float(ball_true[1]))]
+            ranges = simulate_scan(lidar_pose(pose), self.walls, obs, t, self.lidar, self.rng)
             self.last = self.det.update(ranges, self.angles, lidar_pose(pose_est if pose_est is not None else pose), ball_xy)
         return self.last

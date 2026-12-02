@@ -101,3 +101,21 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [ ] Kick lap gain: control the release state (ball centred, heading), corner-61 release
 - [ ] Dribble: fix the 1 mm graze at 1.3 m/s; validate 8 m range with --perception lidar; then a preset
 - [-] Moving obstacles, dense/slalom layouts: dropped (owner, 2026-11-29)
+
+## Round 4 (owner_findings.txt, first real-car test 2026-12-01; prompt.txt carried over)
+- [x] Camera mount cam_x 0.295 / cam_y 0.035 / cam_z 0.175 everywhere (configs, detector default, simulator camera,
+      ball_sim_node, pitch study; `--legacy` keeps z 0.18)
+- [x] identify_actuators.py: steering fit bug found and fixed (whole-run fit without a trim term: 1 deg of trim ->
+      steer_tau 0.49 / wheelbase inf, reproduced); background-thread recording; trim / swing / pose-rate checks; selftest
+      with trim cases passes. Owner to re-run on the car.
+- [x] Corner clipping: real-car path leaves the car body 3-6 cm in corners and 13 cm inside a wall on the Levine map;
+      ball.yaml -> centred ball_path_levine2nd.csv; scripts/make_car_path.py check|build. Owner to check against their map.
+- [x] LiDAR obstacle mode: causes found (ball in the real scan, pose/timing wall points, reverse clipped to 0);
+      detector filters (CAR_DETECTOR), pose interpolation, diagnostics topic/log, node-side ball filter, reverse allowed;
+      unit tests; ROS smoke test; offline reproduction with `--lidar-ball` (E28)
+- [x] Ball detection: `detector: core` (ball_vision.py) + tests on the owner's frames + ROS smoke test; pitch self-check
+- [x] Data-collection plan and tools for the next car session (REAL_CAR_GUIDE §5e, replay_lidar_bag.py, ball_detect_tune.py)
+- [ ] Owner: re-run identify_actuators, path check, pitch log, LiDAR hand-push bag (REAL_CAR_GUIDE §5e)
+- [ ] prompt.txt task 1: LAP preset (validate with --perception lidar + car detector), s2 robustness
+- [ ] prompt.txt tasks 2-5 (kick gain, finish release, live ROS runs, phantom-ball check)
+- [ ] SpatialTrajoptRacing maps/racelines for more test tracks (owner: after the rest)

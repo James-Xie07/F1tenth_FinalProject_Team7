@@ -16,6 +16,37 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0b. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt) — read this first
+
+The owner ran the car on 2026-12-01. Results and what was done (details: EXPERIMENT_LOG E28, REAL_CAR_GUIDE §5e):
+* **`car.launch.py` without obstacles works well** on the car: it detects, recovers and dribbles the ball for most of
+  the lap. It loses the ball only very close to a wall.
+* **LiDAR obstacle mode failed on the car** (swerved away from the ball at the last moment, stalled, phantom obstacles
+  on an empty track). Causes found: (1) the real LiDAR sees the ball, which the simulator never modelled; the detector
+  removed ball points only near the ball *estimate*. (2) Wall points off the map from pose and timing errors became
+  remembered obstacles. (3) `ball_push_node` clipped the REVERSE speed to 0, so the "stall with only the wheels
+  turning" was the unstick manoeuvre that could not reverse. Fixed: ball-proof and person-proof detector settings
+  (`CAR_DETECTOR` in config/ball.yaml), pose interpolation, diagnostics (`~/points`, stats log), node-side ball
+  filter, reverse allowed in REVERSE mode. NOT reproduced offline: `benchmark --perception lidar --lidar-ball` (the
+  simulated scan now hits the ball) succeeds with the old detector too, even with a degraded camera, because the sim's
+  ball estimate stays within the 0.15 m exclusion. (1) and (2) are hypotheses backed by the owner's /lidar_obstacles
+  logs; (3) is certain. The new settings were checked for regressions: 0 collisions, same success as the reference
+  (E28). The next car session's hand-push bag (REAL_CAR_GUIDE §5e, `scripts/replay_lidar_bag.py`) will settle it.
+* **Corner clipping:** the real-car path `levine_ball_path.csv` keeps the ball only 0.30 m from the walls. On the
+  Levine SLAM map that puts the car body 3–6 cm from the walls in corners and 13 cm into one wall. ball.yaml now uses
+  the centred `ball_path_levine2nd.csv`; `scripts/make_car_path.py check|build` checks or builds a path for any map.
+* **identify_actuators bug:** the whole-run heading fit without a trim term returned steer_tau 0.49 / wheelbase inf for
+  ~1° of servo trim (reproduced exactly). Fixed (steering window, trim estimate, swing / pose-rate checks,
+  background-thread recording). The owner should re-run it.
+* **Ball detection:** new default `detector: core` (inscribed circle + size check vs depth / ground plane), 4/4 on
+  the owner's screenshots vs 0/4 for the old rule. Pitch self-check log. The screenshots suggest the optical axis is
+  at ~23.5°, not 19° (x/y barely affected).
+* **Camera mount** cam_x 0.295, cam_y 0.035, cam_z 0.175 everywhere (configs, detector default, simulator camera,
+  ball_sim_node, pitch study). `--legacy` keeps z 0.18.
+* New tools: `scripts/replay_lidar_bag.py` (detector replay on a real bag, old vs new), `scripts/ball_detect_tune.py`
+  (detector settings on a camera bag or images), `scripts/make_car_path.py`, `test/ros_detector_smoke.py`.
+* Not done yet this round: prompt.txt tasks 1–5 (lap speed, kicking, ...); SpatialTrajoptRacing maps (owner: later).
+
 ## 1. What is running / latest state (2026-11-29)
 
 * Owner's direction (2026-11-29): **lap time on the closed loop with sparse static obstacles, and making kicking pay
