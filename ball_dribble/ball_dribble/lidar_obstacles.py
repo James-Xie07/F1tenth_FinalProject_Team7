@@ -123,6 +123,7 @@ class LidarObstacleDetector:
         a = lidar_pose[2] + angles
         x, y = lidar_pose[0] + ranges * np.cos(a), lidar_pose[1] + ranges * np.sin(a)
         idx = np.flatnonzero(ok)
+        self.narrow_at = []
         st = dict(points=int(len(idx)), nonwall=0, ball_pts=0, wall_resid=math.nan, clusters=0, narrow=0, large=0)
         self.stats = st
         if len(idx):
@@ -157,8 +158,20 @@ class LidarObstacleDetector:
                 # across-beam width: angular extent x range (+ one beam), insensitive to the range noise
                 ia = idx[c]
                 width = float((angles[ia[-1]] - angles[ia[0]] + abs(angles[1] - angles[0])) * np.median(ranges[ia]))
-                if width < p.min_width:
+                # a narrow cluster next to a NEARER return is the visible edge of a partly hidden object (behind the
+                # held ball, which shadows ~14 deg straight ahead when the scan hits it, or behind another obstacle):
+                # kept.  Only a free-standing narrow cluster (a ball) is rejected.
+                rc = float(np.median(ranges[ia]))
+                nb = [j for j in (ia[0] - 1, ia[0] - 2, ia[-1] + 1, ia[-1] + 2) if 0 <= j < len(ranges)]
+                occluded = any(np.isfinite(ranges[j]) and ranges[j] < rc - 0.15 for j in nb)
+                # ... and a narrow piece of an obstacle already confirmed (its visible part shrinks as the car passes it
+                # or the ball shadows it) is kept, or the track would count misses and be forgotten (E29)
+                mc = q.mean(axis=0)
+                known = any(tr['hits'] >= p.confirm and float(np.hypot(*(tr['c'] - mc))) < tr['r'] + p.merge_dist
+                            for tr in self.tracks)
+                if width < p.min_width and not occluded and not known:
                     st['narrow'] += 1
+                    self.narrow_at = getattr(self, 'narrow_at', [])[-50:] + [(*q.mean(axis=0), width)]
                     continue
             # a box seen from one side shows less than its diagonal: inflate (radius_scale) to stay conservative
             rad = max(p.min_radius, p.radius_scale * span / 2) + p.radius_pad

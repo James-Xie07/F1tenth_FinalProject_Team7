@@ -116,6 +116,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Ball detection: `detector: core` (ball_vision.py) + tests on the owner's frames + ROS smoke test; pitch self-check
 - [x] Data-collection plan and tools for the next car session (REAL_CAR_GUIDE §5e, replay_lidar_bag.py, ball_detect_tune.py)
 - [ ] Owner: re-run identify_actuators, path check, pitch log, LiDAR hand-push bag (REAL_CAR_GUIDE §5e)
-- [ ] prompt.txt task 1: LAP preset (validate with --perception lidar + car detector), s2 robustness
+- [x] LiDAR detector validated in sim against regressions (E28 set 5/12 = reference, 0 collisions); harmful filters
+      found by ablation and fixed (confirm 5, move_tol, min_width vs occlusion slivers) (E28/E29)
+- [~] prompt.txt task 1: LAP preset + config/car_lap.yaml exist, but NOT robust: 2-3/7 laps at 1.5 m/s (ball losses;
+      held-ball LiDAR shadow) (E29). Next: ball-loss robustness at 1.5 m/s on lap5x2
 - [ ] prompt.txt tasks 2-5 (kick gain, finish release, live ROS runs, phantom-ball check)
 - [ ] SpatialTrajoptRacing maps/racelines for more test tracks (owner: after the rest)

@@ -107,3 +107,33 @@ def test_pose_error_does_not_make_wall_obstacles_at_range():
         else:
             n_car = len(found)
     assert n_car == 0
+
+
+def test_obstacle_behind_the_held_ball_is_found():
+    """The held ball 0.28 m ahead of the LiDAR shadows ~14 deg straight ahead; an obstacle behind it shows only as
+    narrow slivers at the shadow's edges.  min_width must not reject those (E29: collisions at 1.5 m/s)."""
+    rng = np.random.default_rng(5)
+    walls = Corridor()
+    det = _car_det(walls)
+    o = Obstacle('circle', 3.0, 0.3, radius=0.12)      # only a 6-11 cm sliver outside the ball's shadow at 2.6-3 m
+    found = []
+    for x in np.arange(0.0, 0.4, 0.05):
+        ball = Obstacle('circle', x + 0.28, 0.0, radius=0.0335)              # held ball (inside car_exclude)
+        r = simulate_scan((x, 0.0, 0.0), walls, [o, ball], 0.0, det.lidar, rng)
+        found = det.update(r, scan_angles(det.lidar), (x, 0.0, 0.0), (ball.x, ball.y))
+    assert len(found) == 1 and math.hypot(found[0].x - o.x, found[0].y - o.y) < 0.2
+    assert det.stats['narrow'] == 0
+
+
+def test_confirmed_obstacle_is_kept_when_only_a_sliver_is_visible():
+    rng = np.random.default_rng(6)
+    walls = Corridor()
+    det = _car_det(walls)
+    o = Obstacle('circle', 3.0, 0.5, radius=0.12)
+    drive(det, [o], np.arange(0.0, 0.5, 0.05), rng)                            # confirmed while fully visible
+    assert len(det.obstacles()) == 1
+    for x in np.arange(0.5, 1.5, 0.05):                                        # a wall-like blocker hides most of it
+        blocker = Obstacle('box', 2.2, 0.38, hx=0.05, hy=0.12)
+        r = simulate_scan((x, 0.0, 0.0), walls, [o, blocker], 0.0, det.lidar, rng)
+        det.update(r, scan_angles(det.lidar), (x, 0.0, 0.0))
+    assert any(math.hypot(q.x - o.x, q.y - o.y) < 0.2 for q in det.obstacles())

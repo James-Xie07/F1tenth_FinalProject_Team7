@@ -35,3 +35,4 @@ work (they now run on the measured plant unless `--legacy` is added).
 | `e28_ball_old` | same, scan hits the ball (`--lidar-ball`) |
 | `e28_ball_car` | same, real-car detector settings (`--lidar-det car`, final: confirm 3, move_tol off) |
 | `e28_badcam_old`, `e28_badcam_car` | 5 runs with a degraded camera (`--cam p_detect=0.5 --cam range_sigma2=0.03`) |
+| `e29_lap_car_ball`, `e29_lap_car_noball`, `e29_lap_old_ball`, `e29_A_oldnoball`, `e29_C_ideal8` | E29: LAP preset, 7 laps, LiDAR detector variants / ideal 8 m |

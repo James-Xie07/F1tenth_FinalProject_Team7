@@ -1,3 +1,5 @@
+# !! NOT VALIDATED: in simulation (EXPERIMENT_LOG E29) this preset succeeds on only 2-3 of 7 obstacle laps (ball
+# !! losses; one collision when the LiDAR sees the held ball). Do not use on the car yet; car_fast.yaml (1 m/s) first.
 # Closed-loop lap with sparse static obstacles found by the LiDAR = benchmark.LAP (FAST at up to 1.5 m/s,
 # hold_margin 0.9). Loaded last, on top of ball.yaml + car_obstacles.yaml:
 #   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_lap.yaml

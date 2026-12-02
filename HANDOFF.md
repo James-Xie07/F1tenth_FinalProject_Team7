@@ -45,7 +45,12 @@ The owner ran the car on 2026-12-01. Results and what was done (details: EXPERIM
   ball_sim_node, pitch study). `--legacy` keeps z 0.18.
 * New tools: `scripts/replay_lidar_bag.py` (detector replay on a real bag, old vs new), `scripts/ball_detect_tune.py`
   (detector settings on a camera bag or images), `scripts/make_car_path.py`, `test/ros_detector_smoke.py`.
-* Not done yet this round: prompt.txt tasks 1–5 (lap speed, kicking, ...); SpatialTrajoptRacing maps (owner: later).
+* E29: LAP preset (1.5 m/s) with the real-car detector: only 2–3/7 obstacle laps succeed (ball losses dominate,
+  also with ideal perception), so `car_lap.yaml` is marked NOT VALIDATED. The detector's min_width was rejecting the
+  slivers of partly hidden obstacles (fixed: occlusion edges and confirmed tracks are kept). **The held ball shadows
+  ±7° straight ahead if the LiDAR sees it**: hardware check in REAL_CAR_GUIDE §5e.
+* Next (in order): owner's car session (REAL_CAR_GUIDE §5e) and analysis of its bags; ball-loss robustness at
+  1.5 m/s on lap5x2 (prompt task 1); then prompt tasks 2–5; SpatialTrajoptRacing maps (owner: later).
 
 ## 1. What is running / latest state (2026-11-29)
 

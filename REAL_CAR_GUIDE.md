@@ -295,6 +295,18 @@ ball but enlarged 40–140 % with the centre 8–19 px off, twice on other blobs
 * *Corner clipping:* the path (§1 step 2) and possibly a steering trim (§5c step 5).
 * *Ball detection:* §5d2. *identify_actuators:* §5c step 5. *Camera pitch:* §5d step 6.
 
+**Hardware check first: does the LiDAR see the ball in the scoop?** If the scan plane cuts the 6.7 cm ball, the held
+ball (0.28 m in front of the LiDAR) casts a shadow of about ±7° straight ahead, so the car is BLIND right where it
+drives. An obstacle 3 m ahead then shows up only at ~2 m, or as thin slivers at the shadow's edge. With the ball held,
+the car can brake at only ~0.1 m/s², so that is too late at speed (simulation E29: on one of seven laps at 1.5 m/s
+every detector setting collides with an obstacle hidden this way). Check: ball in the scoop, car still, Foxglove `/scan`. A cluster of
+returns ~0.28 m straight ahead means the LiDAR sees the ball. Then raise the LiDAR (a spacer) until the scan plane is level and
+above the top of the ball (> ~8 cm above the floor everywhere), and check `/scan` again. Avoid tilting it up: a 2°
+tilt raises the plane ~3.5 cm per metre, so low obstacles disappear at range. Your obstacles must still cross the
+plane. A LiDAR that tilts DOWN slightly (or a car that pitches forward) also explains a ball that appears only when
+the car is close to it. Two of the three real-car symptoms (swerving from the ball, a ball-sized obstacle
+at the lap start) fit a LiDAR that sees the ball.
+
 **Order for the next session:**
 1. `git pull`, then `cd ~/roboracer_ws && colcon build --packages-select ball_dribble --symlink-install && source install/setup.bash`.
 2. Path check against your map (§1 step 2).

@@ -707,7 +707,7 @@ Findings:
   The owner's failure did NOT reproduce: the simulated ball estimate stays within the exclusion zone (also with
   `--cam p_detect=0.5 --cam range_sigma2=0.03`: old 5/5, car 5/5, 0 collisions; results/e28_badcam_*). The 6-7 failing
   approach/separation runs fail with every detector (ball lost: the pre-existing recovery weakness, E22b).
-  Two first-version filters were harmful and are off: `confirm` 5 confirmed obstacles too late (separation s0/s1
+  (Final row re-run after the E29 detector changes: 5/12, 0 collisions.) Two first-version filters were harmful and are off: `confirm` 5 confirmed obstacles too late (separation s0/s1
   collisions gone with 3); `move_tol` 0.3 dropped a static box whose single-scan centre shifts with the viewpoint
   (lap5x2_s0: −0.12 m contact; with move_tol off, success, 0.10 m clearance). One-at-a-time ablation on those runs.
 * **identify_actuators bug (certain, reproduced).** The heading fit used the whole 16 s with no steering-offset term: a
@@ -727,3 +727,33 @@ Findings:
   size of three frames (ratios 1.05 / 0.85 / 1.01). The node now logs the pitch that fits; x/y change < 1 cm.
 * Camera mount cam_x 0.295 / cam_z 0.175 everywhere (`--legacy` keeps z 0.18). Tests: 40 pytest, mock ROS wiring,
   LiDAR node and detector node ROS smoke tests pass.
+
+## E29 — LAP preset (prompt task 1) with the real-car LiDAR detector; the held ball's LiDAR shadow (2026-12-02)
+
+`benchmark.LAP` = FAST at 1.5 m/s + chase 1.6, profile_brake_scale 0.7, hold_margin 0.9 (the E24/E27 best),
+`config/car_lap.yaml`. 7 laps: lap0x0_s0 + lap5x2_s0..s5, `--perception lidar` (8 m detector range).
+
+| perception | success | obstacle collisions | notes |
+|---|---|---|---|
+| ideal, `--obs-range 8` (s0–s5 only) | 2/6 | 0 | s0 131.7 s (E27: 50.8 s), s1 52.0; 4 ball losses |
+| LiDAR, old detector, no ball in scan (s0–s5, margins 0.02/0.01) | 1/6 | 0 | 5 ball losses |
+| LiDAR, old detector, ball in scan | 1/7 | 1 (+1 wall) | |
+| LiDAR, car detector, ball in scan, first version | 2/7 | 3 | min_width rejected the slivers of obstacles |
+| LiDAR, car detector, ball in scan, final | 2/7 | 1 | s3: hidden in the ball's shadow |
+| LiDAR, car detector, no ball in scan, final | 3/7 | 0 | 2 stalls, 2 ball losses |
+
+* **The LAP preset is not robust at 1.5 m/s on the 5x2 layouts in the current plant**: ball losses dominate with every
+  perception (E27's 50.8 s on s0 became 131.7 s after only the 5 mm camera-mount update: chaotic at this speed).
+  `config/car_lap.yaml` is marked NOT VALIDATED. Prompt task 1 stays open: ball-loss robustness at 1.5 m/s first.
+* **min_width vs occlusion (fixed).** Diagnosis by tracing the detector before each collision (s2, s1). (a) An obstacle
+  straight ahead behind the held ball shows only as 4–9 cm slivers at the edges of the ball's shadow; min_width
+  rejected them. (b) A confirmed obstacle whose visible part shrank was rejected scan after scan, counted misses and
+  was forgotten 1 m before the car reached it. Now a narrow cluster is kept when a nearer return borders it (an
+  occlusion edge) or when it belongs to a confirmed track. Only a free-standing narrow cluster (a ball) is rejected.
+  Unit tests for both cases; the scene of (a) fails with the E28 version.
+* **The held ball's shadow (hardware).** If the scan plane cuts the ball, the held ball 0.28 m ahead of the LiDAR
+  shadows ±7° straight ahead. In lap5x2_s3 an obstacle 3.3 m ahead stayed hidden until 2.25 m, too late with the
+  ball-hold braking budget, and every detector collides. REAL_CAR_GUIDE §5e: check `/scan` with the ball in the
+  scoop and raise the LiDAR if it sees the ball.
+* Regression set (E28 12 runs, IMPROVED 0.5 m/s, ball in scan, final car detector): 5/12, 0 collisions, the same as
+  the no-ball old-detector reference.
