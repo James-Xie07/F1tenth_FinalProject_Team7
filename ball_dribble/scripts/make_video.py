@@ -45,6 +45,9 @@ def main(argv=None):
     ap.add_argument('--view', type=float, default=7.0)
     ap.add_argument('--title', default=None)
     ap.add_argument('--dpi', type=int, default=70)
+    ap.add_argument('--minimap', action='store_true', help='inset with the whole track and the car (long tracks)')
+    ap.add_argument('--duration', type=float, default=None,
+                    help='target clip length [s]: sets --speedup (at least 1) from the run length')
     a = ap.parse_args(argv)
 
     tr = np.load(os.path.join(a.run_dir, 'traces', a.scenario + '.npz'), allow_pickle=True)
@@ -54,6 +57,8 @@ def main(argv=None):
     obstacles = [Obstacle.from_dict(o) for o in scn.obstacles]
     t = tr['t']
     t1 = t[-1] if a.t1 is None else min(a.t1, t[-1])
+    if a.duration:
+        a.speedup = max(1.0, round((t1 - a.t0) / a.duration))
     dt_frame = a.speedup / a.fps
     frames = np.searchsorted(t, np.arange(a.t0, t1 + 1e-9, dt_frame))
     frames = frames[frames < len(t)]
@@ -61,10 +66,11 @@ def main(argv=None):
     # static background: walls over the whole run's extent
     pad = a.view
     xs, ys = np.r_[tr['car_x'][frames], tr['ball_x'][frames]], np.r_[tr['car_y'][frames], tr['ball_y'][frames]]
-    gx = np.arange(xs.min() - pad, xs.max() + pad, 0.04)
-    gy = np.arange(ys.min() - pad, ys.max() + pad, 0.04)
+    step = 0.04 if max(np.ptp(xs), np.ptp(ys)) < 40.0 else 0.08           # big tracks: coarser wall image
+    gx = np.arange(xs.min() - pad, xs.max() + pad, step)
+    gy = np.arange(ys.min() - pad, ys.max() + pad, step)
     X, Y = np.meshgrid(gx, gy)
-    wall = walls.dist(X.ravel(), Y.ravel()).reshape(X.shape) <= 0.02
+    wall = walls.dist(X.ravel(), Y.ravel()).reshape(X.shape) <= step / 2
 
     fig, ax = plt.subplots(figsize=(6.4, 6.4))
     ax.imshow(wall, extent=(gx[0], gx[-1], gy[0], gy[-1]), origin='lower', cmap='Greys', vmin=0, vmax=1.3,
@@ -91,6 +97,23 @@ def main(argv=None):
                   bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'))
     ax.set_title(a.title or a.scenario, fontsize=10)
     fig.tight_layout()
+    if '\n' in (a.title or ''):                                          # two-line title: keep room above the map
+        fig.subplots_adjust(top=0.90)
+    mini_car = mini_ball = None
+    if a.minimap:
+        pos = ax.get_position()                                         # inside the map's top-right corner
+        w, h = 0.30 * pos.width, 0.30 * pos.height
+        mx = fig.add_axes([pos.x1 - w - 0.01, pos.y1 - h - 0.01, w, h])
+        mx.plot(bp.xy[:, 0], bp.xy[:, 1], color='0.3', lw=0.8)
+        for o in obstacles:
+            c = o.center(0.0)
+            mx.plot(c[0], c[1], '.', color='tab:red', ms=2)
+        mini_ball, = mx.plot([], [], 'o', color='yellowgreen', mec='k', ms=4)
+        mini_car, = mx.plot([], [], 's', color='tab:blue', ms=4)
+        mx.set_aspect('equal')
+        mx.set_xticks([])
+        mx.set_yticks([])
+        mx.patch.set_alpha(0.85)
 
     def draw(k):
         i = frames[k]
@@ -109,6 +132,9 @@ def main(argv=None):
         scoop_line.set_color(MODE_COLORS.get(mode, 'tab:blue'))
         txt.set_text('t %5.1f s   %-8s\nv %4.2f m/s  ball-scoop %4.2f m\nx%.0f speed' % (t[i], mode, tr['car_v'][i],
                                                                                         tr['ball_car_dist'][i], a.speedup))
+        if mini_car is not None:
+            mini_car.set_data([pose[0]], [pose[1]])
+            mini_ball.set_data([tr['ball_x'][i]], [tr['ball_y'][i]])
         cx, cy = pose[0] + 1.2 * math.cos(pose[2]), pose[1] + 1.2 * math.sin(pose[2])
         ax.set_xlim(cx - a.view / 2, cx + a.view / 2)
         ax.set_ylim(cy - a.view / 2, cy + a.view / 2)

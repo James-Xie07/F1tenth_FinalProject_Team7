@@ -1,0 +1,41 @@
+{
+ "name": "rtsilverstone_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtsilverstone",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_silverstone.csv",
+ "start_s": 313.18544590047975,
+ "target_s": 311.68544590047975,
+ "target_xy": [
+  74.53918705023341,
+  24.312726037166463
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  74.38003498848192,
+  23.331931168752416,
+  -1.9216162111521922
+ ],
+ "ball_xy": [
+  74.20541734418593,
+  22.854778899240348
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 785,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

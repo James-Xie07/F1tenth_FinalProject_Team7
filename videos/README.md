@@ -67,6 +67,36 @@ The fixes (EXPERIMENT_LOG E15b–E16b):
 | `22_measured_plant_empty_lap_52.8s.gif` | measured ball (E24/E25): dribble only, 5 m/s cap, hold_margin 0.9: empty closed lap in 52.8 s (the held-ball limits keep it at ~2-3 m/s) |
 | `23_kick_corner_FAIL_ball_in_corner_pocket.gif` | **FAILURE (E25/E26)**: a committed corner kick; the actual release is 0.2 m / 0.09 rad off the prediction and the ball comes to rest in the corner pocket, where the car cannot get behind it. Why kicks on this loop need a precisely controlled release. No successful corner kick with the measured ball yet |
 
+
+### E34 (2026-12-04): f1tenth_racetracks, SIMULATION ONLY, presets at the car's limits (SIMMAX / SIMMAXKICK)
+
+Tracks from `f1tenth_racetracks-main` (1:10 F1 / DTM circuits, 2.2 m wide, 170-550 m), `--car max_accel=5 --car
+max_brake=5`, 8 m obstacle look-ahead. Long laps are sped up (the speed factor is printed in each frame); the inset is
+the whole track with the car (blue) and the ball. These presets are NOT for the real car (it stays on Levine with
+config/car_lap.yaml).
+
+| Clip | What it shows |
+|---|---|
+| `24_FAIL_simmax_false_hard_stop_then_reverse_into_wall.gif` | **FAILURE, before fixes 5 / 6 of E34.** Sepang at 4.2 m/s: a one-tick penetration of the MPC plan triggers a hard stop (the car cannot stop at the ball's pace from that speed), the ball rolls away; the 1 m/s look-reverse then rolls past its planned stop into the wall |
+| `25_FAIL_simmax_monza_misses_target_by_11cm.gif` | **FAILURE, before fix 7.** Monza: the car enters the last corner faster than the profile, cannot brake while turning with the ball held, and the ball passes 0.46 m from the target (radius 0.35): a second lap (297.8 s instead of ~150 s) |
+| `26_FAIL_simmax_austin_lateral_oscillation_at_yaw_limit.gif` | **FAILURE, fix 7 half done** (turn reserve only). Austin at 3.4 m/s: the steering is pinned at the held-ball yaw-rate limit (+-0.055 rad), the swing around the path grows to 0.75 m, the safety stop near the wall drops the ball |
+| `27_simmax_spielberg_empty_lap_157s.gif` | Spielberg, empty lap, final SIMMAX: 157.3 s, ball held all the way (0 losses), top 3.9 m/s, x5 |
+| `28_simmaxkick_budapest_kick_5ms_bounce_back_recatch.gif` | **Kick at 5 m/s, re-caught.** Budapest: release (blue), the ball hits the wall and rolls back past the car; the car backs up to it (brown, `chase_back`) and re-catches it 13 s after the kick (the planner predicted a 13.7 s saving: none in reality). Real time |
+| `29_FAIL_simmaxkick_brandshatch_kick_ball_lost_off_line.gif` | **FAILURE: kick at 5 m/s.** Brands Hatch: the ball bounces off the outer wall and stops 0.9 m off the racing line behind the car; the look-reverse does not bring it into view and the car searches a whole lap. Real time |
+| `30_FAIL_simmaxkick_spielberg_passes_unseen_ball_then_phantom_push.gif` | **FAILURE after a kick.** Spielberg, 170 s after the kick: coming round a curve the car passes the resting ball 0.5 m to the side, always outside the 55° camera view; then its scoop reaches the stale estimate and it "pushes" a ball that is not there (green, ball-scoop 4 m). Real time |
+| `31_simmax_ims_oval_empty_lap_61s_5ms.gif` | IMS oval, empty lap: at the 5 m/s cap the whole way (mean 4.8 m/s), 61.0 s, 0 losses, x2 |
+| `32_simmax_monza_empty_lap_184s.gif` | Monza, empty lap, final SIMMAX: 183.5 s (one lap; compare clip 25), 0 losses, top 4.7 m/s, x6 |
+| `33_FAIL_simmaxkick_hockenheim_runup_then_kick_called_off.gif` | **FAILURE: a called-off kick.** Hockenheim: the run-up takes the held ball from 2.5 to 4.9 m/s (faster than dribbling allows), the release check then fails and the kick is called off; the car is now too fast for the corner with the ball still held, and loses it. Real time |
+| `34_simmax_ims_moving_obstacles_61s.gif` | IMS oval, 8 obstacles, 4 of them crossing the track at 0.2-0.4 m/s: 61.3 s at up to 5 m/s (mean 4.8), 0 losses, 0 collisions (closest pass 2 cm), x2 |
+| `35_FAIL_simmax_spielberg_too_fast_to_dodge_with_ball.gif` | **FAILURE: too fast for the obstacles.** Spielberg, 24 static obstacles, 2.4 m/s with the ball held: the car can brake only at the ball's pace (16 m to stop) and turn only gently, within the 8 m it sees obstacles; it hits the first one. Why the obstacle laps are capped at 1.5 m/s (clips 36-38). Real time |
+| `36_simmax_v1.5_budapest_48_obstacles_296s.gif` | Budapest, 48 static obstacles, SIMMAX capped at 1.5 m/s: 295.9 s, 0 losses, 0 collisions (closest pass 2 cm), x7 |
+| `37_simmax_v1.5_monza_moving_obstacles_314s.gif` | Monza, 22 obstacles, 4 crossing the track at 0.3-0.4 m/s, capped at 1.5 m/s: 314.3 s, 0 losses, 0 collisions, x8 |
+| `38_simmax_v1.5_zandvoort_dodges_crossing_obstacle.gif` | Zandvoort, capped at 1.5 m/s: real-time close-up of dribbling past an obstacle while it crosses the track (lap 279.2 s, 0 losses, 0 collisions) |
+
+Summary (EXPERIMENT_LOG E34): empty laps SIMMAX 23/23, 0 collisions; SIMMAXKICK 2/23 (kicks are chosen and released
+on 18 tracks, but the kicked ball is re-caught only 3 times in 22); obstacle laps at 5 m/s 2/16, capped at 1.5 m/s
+13/16 clean + 2 finished with a 0-1 mm graze.
+
 With the `FAST` preset, 24 laps (`results/lapf_*`) had 0 collisions. Ideal perception: 4/4 laps at 1.0, 1.5 and
 2.0 m/s. LiDAR: 4/4 at 1.0, 2/4 at 1.5 and 3/4 at 2.0 m/s.
 

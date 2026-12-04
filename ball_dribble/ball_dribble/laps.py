@@ -40,7 +40,8 @@ def straights(path, kmax=0.25, min_len=3.0):
     return out
 
 
-def generate_lap(n_long=5, n_short=2, seed=0, map_name='levine2nd', corner_clear=3.0, start_s=START_S):
+def generate_lap(n_long=5, n_short=2, seed=0, map_name='levine2nd', corner_clear=3.0, start_s=START_S, n_dyn=0,
+                 dyn_speed=(0.2, 0.5)):
     """Levine: the owner's layout rules on the known sides.  Other maps (SpatialTrajoptRacing tracks, scenarios.MAPS
     'st*'): straights from the path curvature, >= 8 m long ones get n_long obstacles, 3-8 m ones n_short; the start is
     2 m into the longest straight."""
@@ -80,10 +81,25 @@ def generate_lap(n_long=5, n_short=2, seed=0, map_name='levine2nd', corner_clear
         for _ in range(n_short):
             g.try_add(lambda a=a, b=b: g.make(g.u(a + 0.3, b - 0.3), g.rng.choice([-1, 1]) * g.u(0.35, 0.55), size=(0.07, 0.13)),
                       excl_obs=1.2, excl_target=0.6)
-    name = '%s_lap%dx%d_s%d' % (map_name, n_long, n_short, seed)
-    return Scenario(name=name, level=0, family='lap%dx%d' % (n_long, n_short), seed=seed, map=map_name,
+    # simple moving obstacles (simulation only): circles patrolling across the track at points on the long straights,
+    # spread evenly round the lap, starting their motion at a random time
+    from .scenarios import _add_crossing
+    if n_dyn > 0 and long_sides:
+        tot = sum(b - a for a, b in long_sides)
+        for k in range(n_dyn):
+            u = (k + 0.5) / n_dyn * tot
+            for a, b in long_sides:
+                if u <= b - a:
+                    break
+                u -= b - a
+            s = a + min(max(u, corner_clear), b - a - 1.0)
+            g.try_add(lambda s=s: _add_crossing(g, s, g.u(*dyn_speed)), tries=10, excl_obs=0.5, excl_target=0.6)
+    fam = 'lap%dx%d' % (n_long, n_short) + ('d%d' % n_dyn if n_dyn else '')
+    name = '%s_%s_s%d' % (map_name, fam, seed)
+    t_max = 400.0 if map_name in ('levine2nd', 'levineclosed') else max(400.0, round(1.5 * L + 100.0))
+    return Scenario(name=name, level=0, family=fam, seed=seed, map=map_name,
                     path_file=MAPS[map_name]['path'], start_s=float(g.s0 % L), target_s=float(g.target_s),
                     target_xy=[float(v) for v in g.target], target_radius=g.target_r, car_pose=g.car,
                     ball_xy=[float(v) for v in g.ball], obstacles=[o.to_dict() for o in g.obs],
-                    obstacle_sensing=dict(range=4.0, noise=0.0, reveal_range=0.0), t_max=400.0,
+                    obstacle_sensing=dict(range=4.0, noise=0.0, reveal_range=0.0), t_max=t_max,
                     feasible=True, feasibility=dict(note='lap layout: sparse by construction, not checked'))

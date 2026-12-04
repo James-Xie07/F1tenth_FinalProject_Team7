@@ -55,6 +55,7 @@ class MPCConfig:
     hold_decel: float = 0.2625     # deceleration budget of the scoop point [m/s^2]
     w_yaw_slack: float = 200.0     # weight of the yaw-rate limit slack
     solver: str = 'OSQP'           # 'OSQP' (original) or 'CLARABEL' (interior point: robust on the slack-weighted QP)
+    relinearize: bool = False      # re-solve around the reference's steering when the shifted plan's nominal is poor
     walls: bool = False            # footprint discs vs. the map walls (signed distance field), same form as obstacles
     wall_margin: float = 0.03      # clearance between a disc and a wall [m]
 
@@ -298,6 +299,48 @@ class TrackingMPC:
             controls = np.vstack((np.zeros(cfg.horizon), np.full(cfg.horizon, self.last_steer.value)))
         else:
             controls = np.column_stack((self.last_plan[:, 1:], self.last_plan[:, -1]))
+        closest, wall_closest = self._linearize(self.initial.value, controls, obstacles, t, walls)
+        t_qp, t_end = self._solve_qp()
+        status = self.problem.status
+        if cfg.relinearize and self.U.value is not None and status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
+            slack0 = max([float(np.max(v.value)) for v in (self.slack, self.yaw_slack) if v is not None and v.value is not None]
+                         + [0.0])
+            if wall_closest < 0.0 or closest < 0.0 or slack0 > 0.05:
+                # the shifted previous plan was a poor nominal (e.g. full-lock steering into a wall from standstill at
+                # high speed caps): solve again around the reference's own steering and keep the cheaper solution
+                first = (self.problem.value, self.U.value.copy(), self.X.value.copy(), closest, wall_closest)
+                ref = np.asarray(self.reference.value)
+                ds = np.maximum(np.hypot(np.diff(ref[0]), np.diff(ref[1])), 1e-3)
+                steer_ref = np.clip(np.arctan(cfg.wheelbase * np.diff(ref[3]) / ds), -cfg.max_steer, cfg.max_steer)
+                accel_ref = np.clip(np.diff(ref[2]) / cfg.dt, -cfg.max_brake, cfg.max_accel)
+                alt = np.vstack((accel_ref, steer_ref))
+                closest, wall_closest = self._linearize(self.initial.value, alt, obstacles, t, walls)
+                self._solve_qp()
+                ok = self.problem.status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) and self.U.value is not None
+                if not ok or self.problem.value > first[0]:
+                    closest, wall_closest = first[3], first[4]
+                    self.U.value, self.X.value = first[1], first[2]
+                else:
+                    self.relinearized = getattr(self, 'relinearized', 0) + 1      # the alternative nominal won
+        t_end = time.perf_counter()
+        slack = float(np.max(self.slack.value)) if (self.slack is not None and self.slack.value is not None) else 0.0
+        self.last_stats = dict(status=status, qp_ms=1e3 * (t_end - t_qp), total_ms=1e3 * (t_end - t_start), slack_max=slack,
+                               closest_nominal=closest, wall_closest_nominal=wall_closest)
+        if status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or self.U.value is None:
+            raise RuntimeError(f'PUSH MPC solve failed: {status}')
+        if not np.isfinite(self.U.value).all():
+            raise RuntimeError('nonfinite PUSH MPC solution')
+        self.last_plan = self.U.value.copy()
+        self.predicted = self.X.value.copy()
+        dt_out = cfg.dt if out_time is None else out_time
+        velocity = float(np.clip(self.initial.value[2] + dt_out * self.last_plan[0, 0], 0.0, cfg.max_speed))
+        steering = float(np.clip(self.last_plan[1, 0], -cfg.max_steer, cfg.max_steer))
+        return velocity, steering
+
+    def _linearize(self, state, controls, obstacles, t, walls):
+        """Set the QP's linearisation around the nominal trajectory of `controls` from `state`."""
+        cfg = self.cfg
+        nominal = np.asarray(state, dtype=float).copy()
         traj = np.empty((4, cfg.horizon + 1))
         traj[:, 0] = nominal
         for k, control in enumerate(controls.T):
@@ -332,6 +375,10 @@ class TrackingMPC:
             for par, val in ((self.Gx, Gx), (self.Gy, Gy), (self.Gp, Gp), (self.H, H)):
                 _set(par, val)
 
+        return closest, wall_closest
+
+    def _solve_qp(self):
+        cfg, cp = self.cfg, self.cp
         # Match main's simulator setting. The numeric Jacobian can change the
         # sparsity of the QP, so rebuild OSQP's workspace every cycle.
         t_qp = time.perf_counter()
@@ -340,20 +387,7 @@ class TrackingMPC:
         else:
             self.problem.solve(solver=cfg.solver)
         t_end = time.perf_counter()
-        status = self.problem.status
-        slack = float(np.max(self.slack.value)) if (self.slack is not None and self.slack.value is not None) else 0.0
-        self.last_stats = dict(status=status, qp_ms=1e3 * (t_end - t_qp), total_ms=1e3 * (t_end - t_start), slack_max=slack,
-                               closest_nominal=closest, wall_closest_nominal=wall_closest)
-        if status not in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) or self.U.value is None:
-            raise RuntimeError(f'PUSH MPC solve failed: {status}')
-        if not np.isfinite(self.U.value).all():
-            raise RuntimeError('nonfinite PUSH MPC solution')
-        self.last_plan = self.U.value.copy()
-        self.predicted = self.X.value.copy()
-        dt_out = cfg.dt if out_time is None else out_time
-        velocity = float(np.clip(self.initial.value[2] + dt_out * self.last_plan[0, 0], 0.0, cfg.max_speed))
-        steering = float(np.clip(self.last_plan[1, 0], -cfg.max_steer, cfg.max_steer))
-        return velocity, steering
+        return t_qp, t_end
 
     def reset(self):
         self.last_plan = None

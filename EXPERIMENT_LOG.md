@@ -912,3 +912,144 @@ No corner kick and no finish release was ever predicted to save time at 0.8 m/s:
 than the ball-held braking allows near the target, and dribbling is slow enough that braking the ball to rest costs
 almost nothing. The gains on s0 / s5 come from recover_reverse + track_walls (a lost ball is found again faster). Tasks 2
 and 3: answered negatively for the current ball (roll decel 0.15) and speeds; no kick lap gain exists to tune for.
+
+## E34 — f1tenth_racetracks at the car's limits, simulation only: SIMMAX / SIMMAXKICK, videos (2026-12-04)
+
+Owner (2026-12-04): run the controller on the f1tenth_racetracks maps "as fast as they can" (simulation only; the real
+car stays on Levine), with and without obstacles (cluttered and simple moving ones), and save videos, including kicks
+and interesting failures.
+
+**Tracks.** `scripts/setup_racetracks.py` converts the 23 tracks of `../f1tenth_racetracks-main` (1:10 scale F1 / DTM
+circuits, 2.2-2.6 m wide, 172-554 m long) to `maps/rt_<name>.png/.yaml` (only the corridor that contains the centre
+line is free: the source maps also mark the outside free) and `paths/rt_<name>.csv` (the centre line, resampled every
+0.1 m; where it curves more than 0.7 1/m, the most centred path that respects it). Scenario names
+`rt<name>_lap<n>x<m>[d<k>]_s<seed>`: `d<k>` = k obstacles crossing the track (new, `laps.generate_lap(n_dyn=)`,
+0.2-0.5 m/s). t_max = max(400, 1.5 L + 100) s off Levine.
+
+**Presets** (benchmark.py, simulation only; `--car max_accel=5 --car max_brake=5 --obs-range 8`): SIMMAX = SIMFAST at
+5 m/s / 5 m/s^2 with the sim ball's own rolling deceleration (0.187, hold_margin 0.95); SIMMAXKICK = + the kick stack
+with a relaxed planner (kick_margin 0.2 s, plan 30 m ahead, run-up at kick_accel 3 m/s^2, no release position tolerance,
+heading tolerance 0.1 rad). Getting there needed these fixes, one at a time (Spielberg / Monza smoke laps, then all 23
+empty laps); each is an opt-in Config field, default = previous behaviour:
+
+| # | Symptom (sim, SIMMAX) | Cause | Change |
+|---|---|---|---|
+| 1 | car locks the steering at full lock from standstill, ball lost at once, with any cap > 3 m/s | linearised MPC around a bad nominal: plan oscillates +-0.42 rad with wall slack | `mpc_relinearize`: when the first QP is infeasible-ish (wall/obstacle penetration or slack > 0.05), linearise again around the reference's own steering / acceleration and keep the cheaper solution |
+| 2 | acceleration stuck at ~1 m/s^2 | `speed_up` 1.0 (real-car value) | `speed_up` 3.0 |
+| 3 | hard stops at 2.9-3.8 m/s on straights | safety_speed_aware looks v/safety_hard_brake (0.9: real car) ahead = several seconds, extrapolating the MPC plan straight into the walls of a curving track | `safety_hard_brake` 5.0 (the sim car) |
+| 4 | after a kick / loss the car crawls (0.7 m/s approach, 0.8 m/s search) or overshoots the ball | real-car chase limits; CHASE slows only in the last 2 m | faster chase / approach / search; `chase_brake_profile` (brake into the final approach along sqrt(v^2 + 2 a d)); `chase_back` (ball <= 8 m behind and slow: stop and back up to it instead of a whole lap) |
+| 5 | 10 of 12 failed empty laps: wall collision in REVERSE at 0.1-0.4 m/s | the 1 m/s look-reverse starts stopping only when it reaches its planned distance and rolls v^2/2 + delay v (~0.6 m) on, into the wall (0.1 m at the real car's 0.3 m/s) | `unstick_stop_profile`: limit the reverse speed so it stops at the planned distance; also re-plan the arc if the car rolled > 0.3 m while stopping. 0 collisions after (clip 24 shows the failure) |
+| 6 | ball dropped by a hard stop that is clear again one tick later | at > 2 m/s a stop at the ball's pace (0.18 m/s^2) never fits, so any one-tick penetration of the MPC plan hard-stops | `safety_confirm` 3: hard stop only after 3 consecutive ticks; brake at the ball's pace meanwhile |
+| 7 | 11 of 23 empty laps lose the ball in PUSH at 2-4 m/s, car 0.5-1.2 m off the path, steering pinned at the held-ball yaw-rate limit | the MPC lags the speed profile into corners by 0.1-0.4 m/s; there the turn itself uses most of the ball-hold budget (w^2 x_b), so the MPC may brake only ~0.09 m/s^2 and has ~0.1-0.2 rad/s of yaw left to correct; the lateral error grows (or oscillates: clip 26) until the ball rolls off or the safety stop drops it. Same cause: Monza / Silverstone passing the target 0.46-0.53 m wide at 1.9 m/s in a corner (a second lap; clip 25) | `profile_turn_scale` 0.6 (steady turns use 60 % of the budget) and `profile_brake_scale` 0.6 (the profile brakes for corners at 60 %): 6 tracks 3/6 -> with both 11/11 failing tracks succeed, 0 losses on 10 |
+
+Fix 7 also covers the unstick fix found with the kick preset: the plain (non-look) reverse uses a fixed 0.7 m that can
+be longer than the room behind the car, so `unstick_stop_profile` also limits it to the arc's free length (Sepang kick
+run: wall hit -> none).
+
+**Empty laps, final presets** (`e34_empty_simmax`, `e34_empty_simmaxkick`; ideal perception of the ball by the camera
+model, 4 m / 55 deg; the car's limits). Lap time = the ball first within 0.35 m of the target, 1.5 m short of a lap.
+
+| Track | length [m] | SIMMAX lap [s] | mean / top speed [m/s] | losses | SIMMAXKICK | kicks released | best predicted saving [s] |
+|---|---|---|---|---|---|---|---|
+| austin | 419 | 242.9 | 1.72 / 4.2 | 0 | ball_lost | 0 | 14.9 |
+| brandshatch | 356 | 148.1 | 2.39 / 4.4 | 0 | ball_lost | 1 | 11.5 |
+| budapest | 402 | 199.2 | 2.01 / 4.0 | 0 | ball_lost | 2 | 13.7 |
+| catalunya | 416 | 197.8 | 2.09 / 4.6 | 0 | stalled | 1 | 9.8 |
+| hockenheim | 358 | 191.9 | 1.85 / 4.1 | 0 | ball_lost | 0 | 16.6 |
+| ims | 293 | 61.0 | 4.77 / 5.0 | 0 | 61.0 s | 0 | -0.0 |
+| melbourne | 472 | 232.0 | 2.03 / 4.0 | 0 | stalled | 1 | 13.5 |
+| mexicocity | 354 | 201.4 | 1.75 / 4.8 | 0 | stalled | 1 | 5.3 |
+| montreal | 284 | 178.8 | 1.57 / 3.9 | 1 | ball_lost | 2 | 11.1 |
+| monza | 445 | 183.5 | 2.41 / 4.7 | 0 | 183.5 s | 0 | 10.2 |
+| moscowraceway | 322 | 199.7 | 1.60 / 4.1 | 0 | ball_lost | 1 | 14.7 |
+| nuerburgring | 445 | 212.8 | 2.08 / 4.2 | 0 | ball_lost | 1 | 14.4 |
+| oschersleben | 260 | 142.0 | 1.81 / 3.4 | 0 | ball_lost | 1 | 6.0 |
+| sakhir | 441 | 233.8 | 1.88 / 4.4 | 0 | ball_lost | 1 | 16.1 |
+| saopaulo | 343 | 159.9 | 2.13 / 4.5 | 0 | ball_lost | 1 | 8.0 |
+| sepang | 485 | 240.7 | 2.01 / 4.2 | 0 | stalled | 1 | 9.4 |
+| shanghai | 497 | 242.9 | 2.04 / 4.9 | 0 | ball_lost | 1 | 6.2 |
+| silverstone | 457 | 208.8 | 2.18 / 4.6 | 0 | stalled | 1 | 8.9 |
+| sochi | 462 | 250.0 | 1.84 / 4.5 | 0 | stalled | 2 | 13.4 |
+| spa | 553 | 233.2 | 2.36 / 4.9 | 0 | ball_lost | 1 | 11.6 |
+| spielberg | 342 | 157.3 | 2.16 / 3.8 | 0 | ball_lost | 2 | 11.7 |
+| yasmarina | 395 | 258.3 | 1.52 / 4.1 | 2 | stalled | 0 | 1.3 |
+| zandvoort | 387 | 182.6 | 2.11 / 4.4 | 0 | ball_lost | 1 | 10.6 |
+
+SIMMAX: **23/23 laps, 0 collisions, 0 ball losses on 21** (Montreal 1, Yas Marina 2, both recovered). Mean speed 1.5-2.4
+m/s (IMS oval 4.8), top 3.4-5.0 m/s: the held ball (rolling deceleration 0.187 m/s^2, which is also all the braking and
+turning it can follow) limits every road course, not the 5 m/s cap. The reserve of fix 7 costs time where the lap
+already worked: Spielberg 123.9 -> 157.3 s, Spa 184.2 -> 233.2 s (11 of 23 laps failed without it).
+
+SIMMAXKICK: **2/23** (IMS: no kick plan; Monza: plans, none released), 0 collisions. The relaxed planner now plans
+kicks on 22 tracks (best predicted saving 5-17 s per lap) and releases 22 kicks on 18 tracks, but:
+* **Re-catching fails:** 3 of 22 kicked balls are caught again: after 12.9 and 13.8 s (Budapest, Montreal) and, on
+  Sochi, a whole search lap (241 s) later. After a 2-5 m/s release the ball rolls
+  5-10 s (up to ~50 m, wall bounces) and rests 0.3-1.5 m off the line, often round a corner. Then (a) the car cannot see
+  it: 4 m range and 55 deg field of view; coming round a curve a ball 0.5 m off the car's line stays outside the view
+  until it is beside the car (Spielberg passes it 3 times; clip 30); the estimate (no wall bounces) is 2.5 m off and the
+  car drives through it and "pushes" a phantom; (b) APPROACH / REVERSE loops at a ball resting by the wall (the corner
+  pocket problem of E26); (c) the ball comes back past the car (clip 28: re-caught after a 7 m back-up).
+* **Actual vs predicted saving** (ball position 30 / 60 m past the release vs the dribble run): Budapest predicted up
+  to 13.7 s, actual **-7.4 s**; Montreal predicted up to 11.1 s, actual **-8.0 s** (30 m). The planner's model of the
+  release is not the problem (the kicks happen where planned); the missing piece is the re-catch, which it assumes
+  takes a chase at kick_accel to a ball in view.
+* **A called-off run-up drops the ball:** the run-up drives at the release speed, beyond the held-ball profile
+  (Hockenheim 2.5 -> 4.9 m/s); when the release check then fails, the car is too fast for the corner with the ball
+  still held (Austin, Hockenheim, Yas Marina: lost without a kick; clip 33).
+* phantom_time 0.5 (E30's phantom check) does not change this (`e34_kick_phantom`: 0/6).
+
+So the answer to "does kicking work there": it is chosen now, and the release itself works, but with this camera
+(4 m, 55 deg) a ball sent 20-50 m ahead round corners is not found again quickly enough; kicking would need the car to
+keep the ball in view (stay close behind it, or a wider / longer-range sensor) and a run-up that never leaves the car
+unable to keep the ball. Not attempted further here (owner: do not add tasks unless necessary).
+
+**Obstacle laps** (`e34_obs_*`; 8 tracks: the cluttered static layout `lap6x2` = up to 6 obstacles per straight >= 8 m
+and 2 per 3-8 m straight, and `lap4x2d4` = up to 4 / 2 + 4 obstacles crossing the track at 0.2-0.5 m/s; ideal obstacle
+perception, 8 m range). Cells: lap time, or how it ended.
+
+| Track / layout | obstacles (moving) | SIMMAX 5 m/s | SIMMAXKICK 5 m/s | SIMMAX capped 1.5 m/s |
+|---|---|---|---|---|
+| budapest lap4x2d4 | 36 (4) | collision | collision | 293.9 s |
+| budapest lap6x2 | 48 (0) | ball lost | ball lost | 295.9 s |
+| hockenheim lap4x2d4 | 43 (4) | ball lost | ball lost | 277.9 s |
+| hockenheim lap6x2 | 52 (0) | ball lost | ball lost | 280.4 s, but grazed one obstacle (0.0 mm, 1.1 m/s) |
+| ims lap4x2d4 | 8 (4) | 61.3 s | 61.3 s | 197.2 s |
+| ims lap6x2 | 6 (0) | 61.1 s | 61.1 s | 196.2 s |
+| monza lap4x2d4 | 22 (4) | stalled | stalled | 314.3 s |
+| monza lap6x2 | 26 (0) | ball lost | ball lost | 314.9 s |
+| oschersleben lap4x2d4 | 39 (4) | ball lost | stalled | 189.3 s |
+| oschersleben lap6x2 | 46 (0) | collision | collision | 188.0 s |
+| silverstone lap4x2d4 | 38 (4) | stalled | ball lost | 332.3 s, but grazed one obstacle (1 mm, 1.4 m/s) |
+| silverstone lap6x2 | 45 (0) | collision | ball lost | 330.1 s |
+| spielberg lap4x2d4 | 20 (4) | collision | collision | 246.5 s |
+| spielberg lap6x2 | 24 (0) | collision | collision | no finish: the ball passes the target 0.40 m wide (radius 0.35) on both laps |
+| zandvoort lap4x2d4 | 31 (4) | collision | ball lost | 279.2 s |
+| zandvoort lap6x2 | 38 (0) | ball lost | ball lost | 282.1 s |
+
+* **At the 5 m/s cap only the IMS oval finishes** (its obstacles sit by the walls). 6 (SIMMAX) / 4 (SIMMAXKICK) laps hit
+  an obstacle, all in PUSH with the ball held at 2.2-3.0 m/s, several at the first obstacle (clip 35). With the ball held
+  the car can brake at 0.18 m/s^2 (16 m from 2.4 m/s, twice what it sees) and turn at ~0.6 rad/s (0.08 rad of steering
+  at 2.4 m/s); the MPC's dodge flips between plans tick to tick, and the PUSH safety filter checks the MPC's own
+  prediction, which always "avoids" the obstacle, so it does not fire. safety_confirm 1 instead of 3 does not change
+  this (`e34_conf1` / `e34_conf3`: 3 vs 4 of 4 collide within 40 s).
+* **Capped at 1.5 m/s** (about the speed from which the held ball stops within the 8 m look-ahead): **13/16 laps
+  finish cleanly**, 0 ball losses on 14 (Monza lap6x2 and Silverstone lap4x2d4: 1 each, recovered); 2 more finish but graze one obstacle (0-1 mm at
+  1.1-1.4 m/s, mid-lap); Spielberg lap6x2 does not finish (the obstacle line passes the target 0.40 m to the side; the
+  planner's target pull loses against it). The price: IMS 61 -> 197 s. A speed limit from the sensing range (v <=
+  sqrt(2 budget (range - margin))), applied only where obstacles are known, would keep the empty stretches fast; not
+  added (owner: no new tasks unless necessary).
+* Kicks with obstacles (5 m/s): planned on 6 of 8 tracks, released 4 times; none of those laps finishes; no better
+  than SIMMAX.
+
+
+**Videos** (`videos/`, clips 24-38; index in videos/README.md): fast empty laps (27 Spielberg, 31 IMS at 5 m/s, 32
+Monza), obstacle laps (34 IMS with crossing obstacles at 5 m/s, 36 Budapest 48 obstacles, 37 Monza with crossing
+obstacles, 38 a real-time dodge of a crossing obstacle), a 5 m/s kick that is re-caught (28), and failures: false hard
+stop + reverse into the wall (24), target missed after a too-fast corner (25), lateral oscillation at the yaw limit
+(26), kicked ball lost off-line (29), unseen ball + phantom push (30), a called-off kick run-up (33), too fast to dodge
+with the ball held (35). `scripts/make_video.py` gained `--minimap` (whole-track inset) and `--duration` (sets the
+speed-up for long laps).
+
+Tests: pytest 49 passed; test/mock_ros_test.py passed; ROS smoke tests (ros_lidar_node_smoke, ros_detector_smoke)
+passed. Default behaviour (obstacle_mode false, and every preset other than SIMMAX / SIMMAXKICK) is unchanged: all new
+fields default to the previous behaviour.

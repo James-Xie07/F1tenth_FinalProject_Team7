@@ -61,11 +61,13 @@ MAPS = {
     'race2': dict(yaml=None, path=os.path.join(PKG, 'paths', 'ball_path.csv')),
 }
 # SpatialTrajoptRacing tracks (scripts/setup_trajopt_maps.py): maps/st_<name>.yaml + paths/st_<name>.csv -> map 'st<name>'
-for _y in sorted(glob.glob(os.path.join(PKG, 'maps', 'st_*.yaml'))):
-    _n = os.path.basename(_y)[3:-5]
-    _p = os.path.join(PKG, 'paths', 'st_%s.csv' % _n)
-    if os.path.exists(_p):
-        MAPS['st' + _n] = dict(yaml=_y, path=_p)
+# f1tenth_racetracks tracks (scripts/setup_racetracks.py, simulation only): maps/rt_<name>.yaml -> map 'rt<name>'
+for _pre in ('st', 'rt'):
+    for _y in sorted(glob.glob(os.path.join(PKG, 'maps', '%s_*.yaml' % _pre))):
+        _n = os.path.basename(_y)[3:-5]
+        _p = os.path.join(PKG, 'paths', '%s_%s.csv' % (_pre, _n))
+        if os.path.exists(_p):
+            MAPS[_pre + _n] = dict(yaml=_y, path=_p)
 _WALLS = {}
 
 

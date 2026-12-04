@@ -47,3 +47,13 @@ work (they now run on the measured plant unless `--legacy` is added).
 | `e32_maps_simfast`, `e32_maps_simkick` | E32: SpatialTrajoptRacing tracks at the car's limits, dribble vs kick (`run_e32_maps.sh`) |
 | `e33_kick_v0.8` | E33: Levine lap set at 0.8 m/s + kick stack / finish release (`run_e33_kick.sh`) |
 | `ros_live4/` | live ROS runs (gym + LiDAR detector in the loop with the real-car settings `lidar_params:=config/ball.yaml`, `lap08.yaml` = config/car_lap.yaml): lap5x2_s0/s1/s2 |
+
+### E34 (2026-12-04): f1tenth_racetracks, SIMULATION ONLY (SIMMAX / SIMMAXKICK presets, `run_e34_racetracks.sh`)
+| Folder | What |
+|---|---|
+| `e34_empty_simmax`, `e34_empty_simmaxkick` | all 23 tracks (`rt<name>_lap0x0_s0`), empty lap, dribble vs + relaxed kick planner |
+| `e34_obs_simmax`, `e34_obs_simmaxkick` | 8 tracks x 2 layouts: `lap6x2` (cluttered: up to 6 static obstacles per straight >= 8 m, 2 per 3-8 m straight) and `lap4x2d4` (up to 4 / 2 static + 4 obstacles crossing the track at 0.2-0.5 m/s) |
+| `e34_turn06`, `e34_turn06_brake06` | E34 fix 7: profile_turn_scale 0.6 alone (8 tracks) / + profile_brake_scale 0.6 (the 11 still failing) |
+| `e34_kick_phantom` | E34: SIMMAXKICK + phantom_time 0.5 on 6 kick tracks (no change: 0/6) |
+| `e34_obs_simmax_v1.5` | the same 16 obstacle laps, SIMMAX with the held-ball speed capped at 1.5 m/s |
+| `e34_conf1`, `e34_conf3` | E34: safety_confirm 1 vs 3 on the 4 early obstacle collisions (40 s) |

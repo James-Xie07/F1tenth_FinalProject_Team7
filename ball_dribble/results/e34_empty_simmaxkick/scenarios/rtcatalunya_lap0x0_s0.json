@@ -1,0 +1,41 @@
+{
+ "name": "rtcatalunya_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtcatalunya",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_catalunya.csv",
+ "start_s": 377.7419886446256,
+ "target_s": 376.2419886446257,
+ "target_xy": [
+  4.596394959405781,
+  31.96270535918705
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  5.431004951474582,
+  31.426526989593828,
+  -0.5279308312762026
+ ],
+ "ball_xy": [
+  5.869927774907727,
+  31.170573155730228
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 724,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

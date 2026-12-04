@@ -1,0 +1,10 @@
+image: rt_budapest.png
+resolution: 0.06446
+origin:
+- -60.229461062734515
+- -21.68761063512184
+- 0.0
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+source: f1tenth_racetracks-main/Budapest (simulation only)

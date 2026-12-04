@@ -53,6 +53,10 @@ def controller_config(name, scn, overrides=None):
         kw.update(SIMFAST)
     elif name == 'simkick':
         kw.update(SIMKICK)
+    elif name == 'simmax':
+        kw.update(SIMMAX)
+    elif name == 'simmaxkick':
+        kw.update(SIMMAXKICK)
     else:
         raise ValueError('unknown controller %s' % name)
     kw.update(overrides or {})
@@ -84,6 +88,30 @@ LAP = dict(FAST, max_speed=1.5, mpc_max_speed=1.5, chase_speed=1.6, profile_brak
 # ball still limits braking to hold_margin x ball_roll_decel.  SIMKICK = + the E25 kick stack.
 SIMFAST = dict(LAP, max_speed=3.0, mpc_max_speed=3.0, chase_speed=3.0, mpc_max_accel=3.0, mpc_max_brake=3.0)
 SIMKICK = dict(SIMFAST, kick_mode=True, kick_commit=True, track_walls=True, kick_pos_tol=0.25, recover_reverse=True)
+# SIMULATION ONLY, "as fast as the controller can" (owner, 2026-12-04: not conservative, sim only; the real car stays on
+# Levine with config/car_lap.yaml).  Run with `--car max_accel=5 --car max_brake=5`.  EXPERIMENT_LOG E34 has why each is here.
+SIMMAX = dict(SIMFAST,
+              # the car's limits, the sim ball's own rolling deceleration (0.187, no 0.8 factor)
+              max_speed=5.0, mpc_max_speed=5.0, chase_speed=5.0, mpc_max_accel=5.0, mpc_max_brake=5.0, speed_up=3.0,
+              ball_roll_decel=0.187, hold_margin=0.95,
+              # keep 40 % of the ball-hold budget in reserve in corners and when braking for them: at 3-4 m/s the turn
+              # itself uses most of it and the MPC (soft speed tracking) lags the profile, so there was none left to
+              # correct a lateral error or to brake (11 of 23 empty laps lost the ball before)
+              profile_brake_scale=0.6, profile_turn_scale=0.6,
+              # MPC: re-linearise around the reference when the first solve is infeasible-ish (full-lock plans at > 3 m/s)
+              mpc_relinearize=True,
+              # safety filter: the sim car brakes at 5 m/s^2; Stanley-mode look-ahead 0.4 s without the 1 m/s^2 governor;
+              # PUSH hard stop only after 3 ticks of predicted penetration (a one-tick MPC glitch dropped the ball)
+              safety_hard_brake=5.0, safety_governor=False, safety_time=0.4, safety_confirm=3,
+              # re-catching a lost ball quickly: chase / approach / search faster, brake into the final approach along a
+              # profile, back up to a ball just behind instead of a whole lap, look-reverse up to 9.5 m at 1 m/s
+              chase_brake=4.0, approach_decel=3.0, search_speed=2.0, lost_time=2.5, approach_speed=2.0, stage_speed=1.5,
+              chase_brake_profile=True, chase_back=8.0, track_walls=True, recover_reverse=True, recover_look=True,
+              recover_dist=8.0, recover_back_max=9.5, unstick_speed=1.0, unstick_stop_profile=True)
+# SIMMAXKICK: + a relaxed kick planner (a kick only needs to save 0.2 s, corners up to 30 m ahead, run-up / chase at
+# 3 m/s^2, release position tolerance off, heading tolerance 0.1 rad)
+SIMMAXKICK = dict(SIMMAX, kick_mode=True, kick_commit=True, kick_margin=0.2, kick_plan_ahead=30.0, kick_accel=3.0,
+                  kick_decel=5.0, kick_pos_tol=0.0, kick_heading_tol=0.1)
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
@@ -137,7 +165,8 @@ def scenario_from_name(name):
     if fam.startswith('lap') and 'x' in fam:                  # lap scenarios: levine2nd_lap5x2_s0 (laps.py)
         from .laps import generate_lap
         nl, ns = fam[3:].split('x')
-        return generate_lap(int(nl), int(ns), int(seed), map_name)
+        ns, nd = ns.split('d') if 'd' in ns else (ns, 0)        # lap6x2d3: + 3 moving obstacles
+        return generate_lap(int(nl), int(ns), int(seed), map_name, n_dyn=int(nd))
     if fam.startswith('level') and fam[5:].isdigit():
         return generate(int(fam[5:]), int(seed), map_name)
     return generate(0, int(seed), map_name, family=fam)
@@ -249,7 +278,7 @@ def run_suite(scns, controller, overrides, out, jobs=4, traces=False, run_kw=Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap', 'simfast', 'simkick'))
+    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap', 'simfast', 'simkick', 'simmax', 'simmaxkick'))
     ap.add_argument('--levels', nargs='*', type=int, default=[])
     ap.add_argument('--families', nargs='*', default=[], help='any of: ' + ' '.join(FAMILIES) + ' | all')
     ap.add_argument('--seeds', nargs='*', default=['0-9'])

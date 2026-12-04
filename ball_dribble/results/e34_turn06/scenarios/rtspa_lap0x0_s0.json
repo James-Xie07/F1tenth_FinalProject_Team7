@@ -1,0 +1,41 @@
+{
+ "name": "rtspa_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtspa",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_spa.csv",
+ "start_s": 35.29929212518729,
+ "target_s": 33.79929212518732,
+ "target_xy": [
+  -12.592362141169692,
+  26.65008184592152
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -11.705124267627495,
+  26.206675991878438,
+  -0.454629201900832
+ ],
+ "ball_xy": [
+  -11.248635074782994,
+  25.983554440216174
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 929,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

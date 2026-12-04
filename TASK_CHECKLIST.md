@@ -143,3 +143,15 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Phantom-ball check (`phantom_time`, opt-in) and `benchmark --obstacle-file` (prompt task 5)
 - [x] REAL_CAR_GUIDE §5f: findings and the next session's steps
 - [ ] Owner: camera mount / pitch, motor-stop bag, drive with the new config (REAL_CAR_GUIDE §5f)
+
+## Round 5b (owner message 2026-12-04: f1tenth_racetracks, "as fast as they can", sim only, videos)
+- [x] 23 f1tenth_racetracks tracks as sim maps + paths (scripts/setup_racetracks.py, scenarios `rt<name>_...`); moving
+      obstacles in lap layouts (`lap<n>x<m>d<k>`) (E34)
+- [x] SIMMAX / SIMMAXKICK presets (simulation only) at the car's limits; seven failure causes found and fixed with
+      opt-in fields (mpc_relinearize, safety_confirm, unstick_stop_profile, chase_brake_profile, chase_back,
+      profile turn / brake reserve, ...): empty laps 11/23 -> 23/23, 0 collisions (E34)
+- [x] Obstacle laps (cluttered static + crossing obstacles): 2/16 at 5 m/s; capped at 1.5 m/s 13/16 clean + 2 with a
+      0-1 mm graze (E34)
+- [x] Kicking at speed (relaxed planner): chosen and released on 18 tracks, but the kicked ball is re-caught only 3 of
+      22 times; predicted vs actual saving: +13.7 / +11.1 s predicted, -7.4 / -8.0 s actual (E34)
+- [x] Videos 24-38 (fast laps, obstacles, a kick, 9 failure cases) + make_video --minimap / --duration

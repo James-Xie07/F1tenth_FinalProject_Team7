@@ -66,6 +66,10 @@ class Config:
     chase_speed: float = 1.6           # speed while driving to a ball that is not in the scoop (car-only limits apply)
     chase_lat_accel: float = 1.5
     chase_brake: float = 1.0
+    chase_brake_profile: bool = False  # CHASE: slow down toward the final approach along sqrt(v_arr^2 + 2 chase_brake d) (fixed
+                                       # 0.6 /s ramp in the last 2 m otherwise: overshoots at > 2 m/s, E34)
+    chase_back: float = 0.0            # > 0: a ball this little behind the scoop (along the path, slower than 1 m/s): stop
+                                       # and back up to it instead of chasing it round the whole track [m] (E34)
     final_range: float = 1.6           # along the path, the last stretch before the ball that uses the aligned approach [m]
     stage_dist: float = 0.60           # staging point: this far behind the ball, pointing along the push direction [m]
     stage_clear: float = 0.05          # the approach curve must keep this distance from walls [m]
@@ -125,6 +129,9 @@ class Config:
     mpc_rd_accel: float = 0.0          # MPC: acceleration-change penalty
     mpc_max_speed: float = 0.0         # MPC speed cap [m/s] (obstacle_mode); 0 = MPCConfig default 0.5 (hard cap of the original)
     mpc_max_accel: float = 0.0         # MPC acceleration cap [m/s^2] (obstacle_mode); 0 = MPCConfig default 0.45
+    mpc_relinearize: bool = False      # (obstacle_mode) when the shifted previous plan is a poor linearisation point (its nominal
+                                       # hits a wall / needs slack), solve again around the reference's steering and keep the
+                                       # cheaper plan.  Above ~3 m/s caps the MPC otherwise locked the steering from standstill (E34)
     mpc_max_brake: float = 0.0         # MPC braking cap [m/s^2] (obstacle_mode); 0 = MPCConfig default 0.55
     mpc_lag_comp: bool = False         # when the MPC brakes: speed command = predicted speed + a0 * speed_tau; leads the
                                        # car's first-order speed loop, which otherwise realises only ~1/5 of the planned braking
@@ -132,6 +139,9 @@ class Config:
     search_unseen_speed: float = 0.0   # (obstacle_mode) SEARCH speed while the ball has never been seen; 0 = wait (original)
     safety_margin: float = 0.0         # safety filter: predicted footprint clearance that triggers a steer / stop [m]
     safety_time: float = 0.8           # safety filter look-ahead [s]
+    safety_confirm: int = 1            # PUSH + safety_speed_aware: hard stop only after the MPC plan's penetration was seen
+                                       # in this many consecutive control ticks (1 = at once).  At > 2 m/s a stop at the
+                                       # ball's pace never fits, so a one-tick prediction glitch threw the ball away (E34)
     safety_speed_aware: bool = False   # PUSH: look ahead as far as a hard stop needs; brake hard (ball let go) when braking at
                                        # the ball's pace would not stop before the MPC plan's first penetration
     safety_hard_brake: float = 1.5     # deceleration assumed for a hard stop (car-only) [m/s^2]
@@ -150,6 +160,8 @@ class Config:
     unstick_dist: float = 0.7          # how far to back up [m]
     unstick_speed: float = 0.3         # reverse speed [m/s]
     unstick_margin: float = 0.03       # footprint clearance kept while reversing [m]
+    unstick_stop_profile: bool = False # reverse: limit the speed so the car stops at the planned distance (needed when
+                                       # unstick_speed is well above 0.3 m/s; E34)
     wall_guard: bool = False           # run the safety filter (map walls; with obstacle_mode also obstacles) when obstacle_mode
                                        # is off too: the original controller has no wall check at all (real car 2026-12-03:
                                        # 'the car still went into the wall at times').  Margins: safety_margin(_free)
@@ -187,6 +199,8 @@ class Config:
                                        # ball held); cancel there if needed, otherwise release at the release point for sure
     kick_pos_tol: float = 0.0          # the plan must also work for a release this far earlier / later along the heading [m]
     kick_heading_tol: float = 0.25     # the plan must work for release headings +- this (the car may already be turning) [rad]
+    kick_accel: float = 1.0            # car acceleration the kick planner assumes for the run-up and the chase after the release
+                                       # [m/s^2] (1.0 = the real car's MPC limit; simulation presets at the car's limits: more)
 
     def __post_init__(self):
         if self.push_controller not in ('mpc', 'stanley'):
@@ -585,7 +599,7 @@ class BallPusher:
                     obs_margin=self.cfg.mpc_obs_margin, ball_hold=bool(self.cfg.mpc_ball_hold), x_b=self.rider,
                     hold_decel=self.cfg.hold_margin * self.cfg.ball_roll_decel, q_terminal=self.cfg.mpc_q_terminal,
                     rd_accel=self.cfg.mpc_rd_accel, solver=self.cfg.mpc_solver, walls=bool(self.cfg.mpc_walls),
-                    wall_margin=self.cfg.mpc_wall_margin,
+                    wall_margin=self.cfg.mpc_wall_margin, relinearize=bool(self.cfg.mpc_relinearize),
                 )
             self.push_mpc = TrackingMPC(mcfg)
         # ---- obstacle-aware state (used only with cfg.obstacle_mode) ----
@@ -832,8 +846,13 @@ class BallPusher:
             hit = self._mpc_first_penetration(t, horizon, -cfg.safety_penetration)
             if hit is None:
                 self._hard_stop = False
-            if hit is not None and (v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - cfg.safety_stop_slack
-                                    or (cfg.safety_latch and getattr(self, '_hard_stop', False))):
+            too_close = hit is not None and (v0 * delay + v0 * v0 / (2.0 * budget) >= hit[0] - cfg.safety_stop_slack
+                                             or (cfg.safety_latch and getattr(self, '_hard_stop', False)))
+            self._hit_ticks = getattr(self, '_hit_ticks', 0) + 1 if too_close else 0
+            if too_close and self._hit_ticks < cfg.safety_confirm:
+                too_close = False                                      # (one-tick MPC prediction glitch: brake at the
+                                                                       # ball's pace below until it is confirmed)
+            if too_close:
                 self._hard_stop = True                                 # (safety_latch: stay stopped while it persists)
                 return 0.0, steer_cmd, True                            # real penetration ahead, too close for the ball's pace
             graze = self._mpc_first_penetration(t, min(horizon, cfg.safety_time), cfg.safety_margin + 0.01)
@@ -995,9 +1014,25 @@ class BallPusher:
         self.recover_count = getattr(self, 'recover_count', 0) + 1
         self.unstick = dict(steer=steer, start=(pc[0], pc[1]), t0=t)
         if dist is not None:
-            self.unstick['dist'] = dist
+            self.unstick.update(dist=dist, look=tr.p.copy(), max_d=cfg.recover_back_max)
         if self.push_mpc is not None:
             self.push_mpc.reset()
+
+    def _start_look_reverse(self, t, pc, p, max_d):
+        """Back up along the arc that brings the point p into the camera's view soonest (at most max_d)."""
+        best = None
+        for steer in np.linspace(-self.cfg.max_steer, self.cfg.max_steer, 9):
+            d, _ = self._reverse_rollout(pc, float(steer), t, max_d=max_d, look=p)
+            if d >= 0.2 and (best is None or (self._rollout_seen, -d) > (best[0], -best[1])):
+                best = (self._rollout_seen, d, float(steer))
+        if best is None:
+            return False
+        self.unstick = dict(steer=best[2], start=(pc[0], pc[1]), t0=t, dist=best[1] + 0.1, look=np.asarray(p, float).copy(),
+                            max_d=max_d)
+        self.recover_count = getattr(self, 'recover_count', 0) + 1
+        if self.push_mpc is not None:
+            self.push_mpc.reset()
+        return True
 
     def _reverse_rollout(self, pc, steer, t, max_d=None, look=None):
         """Back up along a constant-steering arc; returns (distance reached before the clearance margin, end pose).
@@ -1041,11 +1076,23 @@ class BallPusher:
         cfg, u = self.cfg, self.unstick
         if not u.get('backing') and v <= 0.1:
             u['backing'] = True                    # stopped (or never moving): the reverse starts here
+            if 'look' in u and math.hypot(pc[0] - u['start'][0], pc[1] - u['start'][1]) > 0.3:
+                # it rolled on while stopping: the arc was chosen for another pose, choose again from here
+                best = None
+                for st in np.linspace(-cfg.max_steer, cfg.max_steer, 9):
+                    d, _ = self._reverse_rollout(pc, float(st), t, max_d=u['max_d'], look=u['look'])
+                    if d >= 0.2 and (best is None or (self._rollout_seen, -d) > (best[0], -best[1])):
+                        best = (self._rollout_seen, d, float(st))
+                if best is None:
+                    self.unstick = None
+                    return None
+                u['steer'], u['dist'] = best[2], best[1] + 0.1
             u['start'], u['t0'] = (pc[0], pc[1]), t
         travelled = float(np.hypot(pc[0] - u['start'][0], pc[1] - u['start'][1])) if u.get('backing') else 0.0
         dist = u.get('dist', cfg.unstick_dist)
         steer_ready = abs(self.steer_cmd - u['steer']) < 0.05 and t - u['t0'] > cfg.cmd_delay + 0.1
-        ahead = advance_pose((pc[0], pc[1], pc[2]), -0.15, u['steer'], 1.0, cfg.wheelbase)
+        d_look = max(0.15, v * v / 2.0 + abs(v) * (cfg.cmd_delay + cfg.speed_tau))   # what stopping from this speed needs
+        ahead = advance_pose((pc[0], pc[1], pc[2]), -d_look, u['steer'], 1.0, cfg.wheelbase)
         c_ahead = self._footprint_clearance([ahead], t, walls=True)
         blocked = c_ahead < cfg.unstick_margin and c_ahead < self._footprint_clearance([pc], t, walls=True) + 1e-3
         if travelled >= dist or (blocked and steer_ready) or t - u['t0'] > 4.0 + dist / cfg.unstick_speed \
@@ -1057,6 +1104,21 @@ class BallPusher:
                 return None
         else:
             target = -cfg.unstick_speed if steer_ready else 0.0
+            if cfg.unstick_stop_profile and steer_ready:
+                # stop AT the planned distance (the rollout's safe distance, without its 0.1 m allowance), braking at the
+                # 1 m/s^2 ramp below after the command / speed-loop delay; otherwise at unstick_speed > ~0.5 the car rolls
+                # v^2/2 + delay v past it into the wall (E34)
+                room = dist - (0.1 if 'look' in u else 0.0) - travelled
+                if u.get('backing'):                   # and never past the arc's free length from here (the plain
+                    d_safe, _ = self._reverse_rollout(pc, u['steer'], t, max_d=max(0.0, room) + 0.05)   # reverse's
+                    room = min(room, d_safe - 0.05)    # fixed unstick_dist may be longer than the room behind)
+                room -= abs(v) * (cfg.cmd_delay + cfg.speed_tau)
+                target = -min(cfg.unstick_speed, math.sqrt(2.0 * 1.0 * max(0.0, room)))
+                if room <= 0.0:
+                    target = 0.0
+                    if abs(v) <= 0.03:
+                        self.unstick = None
+                        return None
         a = 1.0 * dt
         self.v_cmd = float(np.clip(target, self.v_cmd - a, self.v_cmd + a))
         step = cfg.steer_rate_limit * dt
@@ -1118,7 +1180,8 @@ class BallPusher:
                 continue
             d = plan_release(self.base_path, s_bb, v, s_r, walls=self.walls, obstacles=self.obstacles, prm=prm,
                              e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), max_speed=v_cap, margin=cfg.kick_margin,
-                             target=target, target_s=self.target_s, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol)
+                             target=target, target_s=self.target_s, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol,
+                             accel=cfg.kick_accel)
             if 'J_kick_total' not in d:
                 continue
             saving = d['J_dribble_total'] - d['J_kick_total']
@@ -1166,7 +1229,8 @@ class BallPusher:
                          roll_decel=cfg.ball_roll_decel)
         d = kick_decision(bp, p_rel, vb, (kp['s_release'] - 0.5) % bp.length, kp['v_release'], walls=self.walls,
                           obstacles=self.obstacles, prm=prm, e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi),
-                          target=self.target, target_s=self.target_s, margin=-1e9, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol)
+                          target=self.target, target_s=self.target_s, margin=-1e9, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol,
+                          accel=cfg.kick_accel)
         self.kick_log.append(dict(t=t, commit_check=d['reason'], herr=herr, e_ball=e_b, p=p_rel.round(3).tolist(), hd=hd,
                                   v=kp['v_release'], rest=[r['rest'].round(2).tolist() for r in d['preds']]))
         return bool(d['kick'])
@@ -1247,7 +1311,7 @@ class BallPusher:
         s_car = self.base_path.project(np.array(pc[:2]))[0]
         d = kick_decision(self.base_path, tr.p, vb, s_car, v, walls=self.walls, obstacles=self.obstacles, prm=prm,
                           e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), target=self.target, target_s=self.target_s,
-                          margin=-1e9, heading_tol=0.5 * cfg.kick_heading_tol)
+                          margin=-1e9, heading_tol=0.5 * cfg.kick_heading_tol, accel=cfg.kick_accel)
         self.kick_log.append(dict(t=t, release_check=d['reason'], gain=d.get('gain'), p=np.round(tr.p, 3).tolist(), hd=hd, v=v,
                                   rest=[r['rest'].round(2).tolist() for r in d['preds']]))
         return bool(d['kick'])
@@ -1562,8 +1626,14 @@ class BallPusher:
                 steer, (s, e, psi, kap, vref) = self._stanley(F, pc[2], v)
                 v_ball_s = max(0.0, float(w @ np.array([math.cos(psi_b), math.sin(psi_b)])))
                 v_target = min(self.path.free_speed(s_c + max(v, 0) * cfg.lead), cfg.chase_speed)
-                if 0 < d < cfg.final_range + 2.0:                                  # about to start the final approach: slow down
+                if cfg.chase_brake_profile and d > 0:                              # arrive at the final approach no faster than
+                    v_arr = cfg.approach_speed + v_ball_s                          # approach speed + ball speed (chase_brake)
+                    v_target = min(v_target, math.sqrt(v_arr * v_arr + 2.0 * cfg.chase_brake * max(0.0, d - cfg.final_range)))
+                elif 0 < d < cfg.final_range + 2.0:                                # about to start the final approach: slow down
                     v_target = min(v_target, cfg.approach_speed + v_ball_s + 0.6 * (d - cfg.final_range))
+                self._chase_back_req = cfg.chase_back > 0 and -cfg.chase_back < d < -0.1 and v_ball_s < 1.0
+                if self._chase_back_req:                                           # the ball is just behind: stop, then back up
+                    v_target = 0.0                                                 # to it (not a whole lap round the track)
                 mode = 'CHASE'
             up = cfg.speed_up * 1.5
             if mode == 'APPROACH' and gap < 0.2:
@@ -1603,6 +1673,9 @@ class BallPusher:
             self._check_stuck(t, pc, v, F, mode, v_des if v_des is not None else v_target)
         if obstacle_mode and cfg.recover_reverse and self._stop_is_clear(t, pc, v):
             self._check_recover(t, pc, F, mode)
+        if (obstacle_mode and mode == 'CHASE' and getattr(self, '_chase_back_req', False) and self.unstick is None
+                and abs(v) < 0.1 and tr.has):
+            self._start_look_reverse(t, pc, tr.p, cfg.chase_back + 1.5)
         self.mode = mode
         self.info = dict(mode=mode, contact=in_contact, ball=tr.p.copy(), ball_std=tr.pos_std(), age=t - tr.last_seen)
         if obstacle_mode:

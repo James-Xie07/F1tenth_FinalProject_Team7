@@ -1,0 +1,10 @@
+image: rt_spa.png
+resolution: 0.09267
+origin:
+- -76.27387694462932
+- -147.33397683885576
+- 0.0
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+source: f1tenth_racetracks-main/Spa (simulation only)

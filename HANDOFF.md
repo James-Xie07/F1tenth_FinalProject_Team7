@@ -16,7 +16,22 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 0a. Round 5 (2026-12-04): real-car bag lidar_dbg_1203_1648, LAP speed, trajopt tracks, kicking — read this first
+## 0a. Round 5b (2026-12-04): f1tenth_racetracks at the car's limits — SIMULATION ONLY (EXPERIMENT_LOG E34)
+
+The real car stays on the Levine map with config/car_lap.yaml (0.8 m/s); nothing here changes its config.
+* **Tracks:** `scripts/setup_racetracks.py` -> 23 tracks (`maps/rt_*`, `paths/rt_*`), scenarios
+  `rt<name>_lap<n>x<m>[d<k>]_s<seed>` (`d<k>`: k obstacles crossing the track). `results/run_e34_racetracks.sh`.
+* **Presets `simmax` / `simmaxkick`** (benchmark.py; `--car max_accel=5 --car max_brake=5 --obs-range 8`): 5 m/s, the
+  sim ball's own rolling deceleration, plus the fixes E34 needed (all opt-in Config fields; defaults unchanged).
+  Empty laps **23/23, 0 collisions** (mean 1.5-2.4 m/s, IMS oval 4.8: the held ball, not the cap, limits the laps).
+* **Obstacles:** at 5 m/s 2/16 (the held ball cannot stop or turn within the 8 m it sees); with `--set max_speed=1.5
+  --set mpc_max_speed=1.5` 13/16 clean + 2 finished with a 0-1 mm graze.
+* **Kicking:** now chosen and released, but the ball, sent 20-50 m ahead round corners, is rarely found again with the
+  4 m / 55 deg camera (3 of 22 re-caught; actual saving -7 to -8 s where predicted +11 to +14 s). Open if kicking is
+  ever wanted: keep the ball in view after a release, and a run-up that cannot leave the car too fast to keep the ball.
+* Videos 24-38 in videos/ (index: videos/README.md).
+
+## 0b. Round 5 (2026-12-04): real-car bag lidar_dbg_1203_1648, LAP speed, trajopt tracks, kicking — read this first
 
 Owner's second car session (bag, deadman held throughout) and questions. Details: EXPERIMENT_LOG E30-E33,
 REAL_CAR_GUIDE §5f (what the owner does next).
@@ -49,7 +64,7 @@ REAL_CAR_GUIDE §5f (what the owner does next).
   rests against the wall beside the nose (the >= 1 m/s failure), and the held-ball braking budget (hold_margin,
   scoop shape) which limits every track.
 
-## 0b. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt)
+## 0c. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt)
 
 The owner ran the car on 2026-12-01. Results and what was done (details: EXPERIMENT_LOG E28, REAL_CAR_GUIDE §5e):
 * **`car.launch.py` without obstacles works well** on the car: it detects, recovers and dribbles the ball for most of
