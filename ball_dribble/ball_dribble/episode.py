@@ -381,6 +381,12 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
         mpc_ms_max=stat(times, np.max), mpc_failures=mstats['failures'], mpc_infeasible=mstats['infeasible'],
         mpc_soft_violations=mstats['soft_violations'], mpc_slack_max=mstats['slack_max'], controller_errors=ctrl_errors,
         mpc_fail_status=mstats['statuses'], safety_events=getattr(pusher, 'safety_events', 0),
+        kicks=getattr(pusher, 'kick_count', 0), phantom_events=getattr(pusher, 'phantom_events', 0),
+        kick_evals=sum(1 for r in (getattr(pusher, 'kick_log', []) or []) if 'corner' in r),
+        kick_plans=sum(1 for r in (getattr(pusher, 'kick_log', []) or []) if 's_release' in r),
+        kick_saving_max=max([r['saving'] for r in (getattr(pusher, 'kick_log', []) or []) if r.get('saving') is not None],
+                            default=None),
+        ball_wall_rejected=getattr(pusher, 'wall_rejected', 0),
         modes={k: round(v, 2) for k, v in modes.items()}, wall_time=time.perf_counter() - wall_t0, init_time=init_time,
     )
     for k, v in list(m.items()):

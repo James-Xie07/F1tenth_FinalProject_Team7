@@ -118,7 +118,28 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [ ] Owner: re-run identify_actuators, path check, pitch log, LiDAR hand-push bag (REAL_CAR_GUIDE §5e)
 - [x] LiDAR detector validated in sim against regressions (E28 set 5/12 = reference, 0 collisions); harmful filters
       found by ablation and fixed (confirm 5, move_tol, min_width vs occlusion slivers) (E28/E29)
-- [~] prompt.txt task 1: LAP preset + config/car_lap.yaml exist, but NOT robust: 2-3/7 laps at 1.5 m/s (ball losses;
-      held-ball LiDAR shadow) (E29). Next: ball-loss robustness at 1.5 m/s on lap5x2
-- [ ] prompt.txt tasks 2-5 (kick gain, finish release, live ROS runs, phantom-ball check)
-- [ ] SpatialTrajoptRacing maps/racelines for more test tracks (owner: after the rest)
+- [x] prompt.txt task 1: LAP speed with the real-car detector: 0.8 m/s 7/7, 1.0 m/s 4/7, 1.5 m/s 2-3/7 ->
+      config/car_lap.yaml at 0.8 m/s (E31). Above 1 m/s the ball escapes in corners and rests beside the nose; the new
+      estimator cap / look-reverse find it again but do not get it out of the corner (opt-in, off)
+- [x] prompt.txt task 2 (kick lap gain): measured, none to get: at 0.8 m/s on Levine the planner never predicts a saving;
+      on the trajopt tracks only Spielberg / wall1 (E32, E33). Kick metrics added (kicks, kick_evals/plans/saving_max)
+- [x] prompt.txt task 3 (finish release on laps): never predicted to pay at 0.8 m/s (E33)
+- [x] prompt.txt task 4: live ROS runs of car_lap.yaml (0.8 m/s) with the LiDAR detector in the loop (real-car settings,
+      new `lidar_params:=` launch argument): lap5x2_s0/s1/s2 3/3, 0 collisions, /drive 20 Hz (results/ros_live4)
+- [x] prompt.txt task 5: phantom-ball check (`phantom_time`, opt-in) and `benchmark --obstacle-file` (E30)
+- [x] SpatialTrajoptRacing maps: 7 tracks + centred paths + lap generation (scripts/setup_trajopt_maps.py); simfast /
+      simkick presets at the car's limits: empty laps 6/7, sparse obstacle laps 2-3/7, 0 collisions (E32)
+- [x] Reverse manoeuvre at speed steered into the wall: fixed (E32)
+
+## Round 5 (real-car bag lidar_dbg_1203_1648, 2026-12-03; owner message 2026-12-04)
+- [x] Bag analysis: motor ignores /drive for 16.5 s (downstream of the controller: mux / joystick / VESC), MPC below the
+      VESC deadband from standstill, 16 % of ball detections inside walls, camera pitch 23-24 deg (E30)
+- [x] min_drive_speed 0.3, ball_wall_reject, motor-stop warning in ball_push_node (E30)
+- [x] Obstacle memory (owner's question): free-space clearing (seen through 3 scans -> dropped) + stale_time; bag
+      replay 3.5 -> 1.2 obstacles (E30)
+- [x] Walls: wall_guard (the footprint safety filter without obstacle_mode = discrete CBF-style filter), wider margins
+- [x] Servo offset / wheelbase: kept as they are (owner)
+- [x] Simulator: VESC deadband and servo trim (`--car speed_deadband=0.2`, `--car steer_offset=...`)
+- [x] Phantom-ball check (`phantom_time`, opt-in) and `benchmark --obstacle-file` (prompt task 5)
+- [x] REAL_CAR_GUIDE §5f: findings and the next session's steps
+- [ ] Owner: camera mount / pitch, motor-stop bag, drive with the new config (REAL_CAR_GUIDE §5f)

@@ -49,6 +49,10 @@ def controller_config(name, scn, overrides=None):
         kw.update(FAST)
     elif name == 'lap':
         kw.update(LAP)
+    elif name == 'simfast':
+        kw.update(SIMFAST)
+    elif name == 'simkick':
+        kw.update(SIMKICK)
     else:
         raise ValueError('unknown controller %s' % name)
     kw.update(overrides or {})
@@ -73,6 +77,13 @@ FAST = dict(IMPROVED, mpc_lag_comp=True, safety_speed_aware=True, avoid_kappa_sp
 # (hold_margin 0.9 = 0.9 x the controller's 0.15 m/s^2, itself 0.8 x the measured median: owner to confirm).  Needs an
 # 8 m obstacle look-ahead: the LiDAR detector's max_range (8 m) or --obs-range 8 with ideal perception.
 LAP = dict(FAST, max_speed=1.5, mpc_max_speed=1.5, chase_speed=1.6, profile_brake_scale=0.7, hold_margin=0.9)
+
+
+# Simulation-only presets at the car's own limits (HANDOFF §0: 5 m/s, 5 m/s^2 longitudinal, 3 m/s^2 lateral), for the
+# SpatialTrajoptRacing tracks (owner, 2026-12-03).  Run with `--car max_accel=5 --car max_brake=5` for the plant.  The held
+# ball still limits braking to hold_margin x ball_roll_decel.  SIMKICK = + the E25 kick stack.
+SIMFAST = dict(LAP, max_speed=3.0, mpc_max_speed=3.0, chase_speed=3.0, mpc_max_accel=3.0, mpc_max_brake=3.0)
+SIMKICK = dict(SIMFAST, kick_mode=True, kick_commit=True, track_walls=True, kick_pos_tol=0.25, recover_reverse=True)
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
@@ -238,7 +249,7 @@ def run_suite(scns, controller, overrides, out, jobs=4, traces=False, run_kw=Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap'))
+    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap', 'simfast', 'simkick'))
     ap.add_argument('--levels', nargs='*', type=int, default=[])
     ap.add_argument('--families', nargs='*', default=[], help='any of: ' + ' '.join(FAMILIES) + ' | all')
     ap.add_argument('--seeds', nargs='*', default=['0-9'])
@@ -266,6 +277,9 @@ def main(argv=None):
                          'e.g. --cam pitch_deg=18')
     ap.add_argument('--car', action='append', default=[],
                     help='simulated car override CarParams key=value, e.g. --car speed_deadband=0.2 (the real VESC)')
+    ap.add_argument('--obstacle-file', default=None,
+                    help='replace every scenario\'s obstacles with these (JSON/YAML list or scenario, map frame), e.g. '
+                         'the positions the owner placed on the real track')
     ap.add_argument('--obs-range', type=float, default=None,
                     help="ideal perception: report obstacles this far ahead (scenario default 4 m; the LiDAR detector: 8 m)")
     ap.add_argument('--t-max', type=float, default=None, help='cap every scenario at this simulated time [s]')
@@ -281,6 +295,11 @@ def main(argv=None):
     if a.t_max is not None:
         for sc in scns:
             sc.t_max = min(sc.t_max, a.t_max)
+    if a.obstacle_file:
+        from .ros_obstacles import load_obstacles
+        obs = [o.to_dict() for o in load_obstacles(a.obstacle_file)]
+        for sc in scns:
+            sc.obstacles = list(obs)
     if a.obs_range is not None:
         for sc in scns:
             sc.obstacle_sensing = dict(sc.obstacle_sensing or {}, range=a.obs_range)

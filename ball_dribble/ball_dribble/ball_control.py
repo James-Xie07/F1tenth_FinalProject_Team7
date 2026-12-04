@@ -81,6 +81,18 @@ class Config:
     gate: float = 25.0
     track_walls: bool = False          # the tracker's free-ball prediction bounces off the map walls (needs the map)
     lost_time: float = 1.2             # not seen for this long and not in contact -> lost [s]
+    unseen_roll_max: float = 0.0       # > 0: a ball estimate not seen for > 0.2 s moves at most this far from where it was
+                                       # last seen (in the scoop: where it was last seen being pushed), then stays [m].  A ball that left the scoop in a corner rubs along the
+                                       # wall and stops within ~0.4 m; the estimate rolled on ~4 m at the push speed and the
+                                       # car searched in the wrong place (E31).  0 = off
+    phantom_time: float = 0.0          # > 0: the estimate is where the camera clearly sees (phantom_r_min..max from the camera,
+                                       # |bearing| < phantom_fov, line of sight free of known obstacles) but nothing was
+                                       # detected for this long -> lost, also when the prediction says 'held' (the contact-
+                                       # aware prediction can keep a ball that stuck on something in the scoop: HANDOFF §7)
+    phantom_r_min: float = 0.4         # clearly visible range from the camera [m]
+    phantom_r_max: float = 2.0
+    phantom_fov: float = 0.4           # [rad] half angle (the real colour FOV is +-27.6 deg)
+    cam_x: float = 0.295               # camera ahead of the rear axle [m] (phantom check)
     # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
     obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
                                        # obstacle-aware approach staging, safety filter, stop at the target / before a block
@@ -154,6 +166,9 @@ class Config:
                                        # SEARCHing forward along the path (a forward-only car then needs a lap)
     recover_dist: float = 1.5          # estimate within this of the scoop [m]
     recover_window: float = 10.0       # last seen at most this long ago [s]
+    recover_look: bool = False         # recovery reverse: back up along the arc that brings the ball estimate into the camera's
+    recover_back_max: float = 1.5      # view soonest (_should_see), at most this far [m]; stops when the ball is seen.  The
+                                       # fixed 0.7 m reverse left a ball beside the nose outside the camera's view (E31)
     recover_max: int = 2               # reverse attempts per loss (reset when the ball is seen again)
     # ---- hybrid dribble / kick (HYBRID_KICK_DESIGN.md; needs obstacle_mode).  kick_mode = False: dribble only ----
     kick_mode: bool = False            # plan a release before corners when it saves time (J = min(J_dribble, J_kick))
@@ -388,6 +403,7 @@ class BallTracker:
         self.has = False
         self.t = 0.0
         self.p = np.zeros(2)
+        self.p_seen = None
         self.v = np.zeros(2)
         self.P = np.diag([1.0, 1.0, 1.0, 1.0])
         self.snaps = collections.deque(maxlen=80)
@@ -442,6 +458,15 @@ class BallTracker:
                 self.touch_t = ta
                 self.P[2, 2] += 0.03 ** 2 * dt * 20
                 self.P[3, 3] += 0.03 ** 2 * dt * 20
+                if ta - self.last_seen <= 0.2:
+                    self.p_seen = self.p.copy()                # seen in the scoop: the prediction follows the car
+            cap = self.cfg.unseen_roll_max
+            if cap > 0 and ta - self.last_seen > 0.2 and getattr(self, 'p_seen', None) is not None:
+                d = self.p - self.p_seen
+                n = float(np.hypot(*d))
+                if n > cap:                                    # do not believe an unobserved roll farther than this
+                    self.p = self.p_seen + d * (cap / n)
+                    self.v = np.zeros(2)
             self.t = ta
         self.snaps.append((self.t, self.p.copy(), self.v.copy(), self.P.copy()))
 
@@ -457,6 +482,7 @@ class BallTracker:
         self.snaps.clear()
         self.snaps.append((t, self.p.copy(), self.v.copy(), self.P.copy()))
         self.rej_buf.clear()
+        self.p_seen = self.p.copy()
 
     def update(self, t_meas, z_car):
         """z_car: ball centre in the car frame (x forward, y left) as seen at time t_meas."""
@@ -508,6 +534,7 @@ class BallTracker:
             self.P = (np.eye(4) - K @ np.eye(4)[:2]) @ self.P
             self.rej_buf.clear()
         self.last_seen = max(self.last_seen, t_meas)
+        self.p_seen = self.p.copy()
         self._propagate(t_now)
 
     # ---- outputs ----
@@ -620,6 +647,25 @@ class BallPusher:
         """Target point for the ball (map frame).  With obstacle_mode the car slows so the ball stops on it."""
         self.target = (np.asarray(xy, float), float(self.cfg.target_radius if radius is None else radius))
         self.target_s = self.base_path.project(self.target[0])[0]
+
+    def _should_see(self, pose, p, t):
+        """True if the camera would clearly see a ball at p (phantom check): range / bearing and no known obstacle on the
+        line of sight."""
+        cfg = self.cfg
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        cam = np.array([pose[0] + cfg.cam_x * c, pose[1] + cfg.cam_x * s])
+        d = np.asarray(p, float) - cam
+        r = float(np.hypot(*d))
+        if not (cfg.phantom_r_min <= r <= cfg.phantom_r_max):
+            return False
+        if abs(wrap(math.atan2(d[1], d[0]) - pose[2])) > cfg.phantom_fov:
+            return False
+        if self.obstacles:
+            q = cam + np.outer(np.linspace(0.1, 0.95, 10), d)
+            for o in self.obstacles:
+                if float(np.min(o.sdf(q[:, 0], q[:, 1], t))) < 0.0:
+                    return False
+        return True
 
     def _discs_world(self, pose):
         xs, rs = self.discs
@@ -900,6 +946,16 @@ class BallPusher:
         if self.push_mpc is not None:
             self.push_mpc.reset()
 
+    def _stop_is_clear(self, t, pc, v):
+        """The reverse manoeuvre first stops the car (1 m/s^2, no safety filter): only start one when the stopping arc
+        keeps the footprint clear (E32: started from CHASE at 1.8 m/s, the car rolled 1.6 m on into the wall)."""
+        d_stop = max(v, 0.0) ** 2 / 2.0 + max(v, 0.0) * self.cfg.cmd_delay
+        if d_stop < 0.05:
+            return True
+        poses = [advance_pose((pc[0], pc[1], pc[2]), d, self.steer_cmd, 1.0, self.cfg.wheelbase)
+                 for d in np.linspace(0.05, d_stop, max(2, int(d_stop / 0.1) + 1))]
+        return self._footprint_clearance(poses, t, walls=True) >= self.cfg.unstick_margin
+
     def _check_recover(self, t, pc, F, mode):
         """recover_reverse: the ball was lost from view but its estimate is close -> back up so the camera sees it."""
         cfg, tr = self.cfg, self.tracker
@@ -923,26 +979,43 @@ class BallPusher:
         if (mode != 'SEARCH' or self.unstick is not None or not tr.has or t - tr.last_seen > cfg.recover_window
                 or self._recover_tries >= cfg.recover_max or float(np.hypot(*(tr.p - F))) > cfg.recover_dist):
             return
-        steer = self._choose_reverse(t, pc, F)
+        dist = None
+        if cfg.recover_look:                       # back up along the arc that brings the estimate into view soonest
+            best = None
+            for steer in np.linspace(-cfg.max_steer, cfg.max_steer, 9):
+                d, _ = self._reverse_rollout(pc, float(steer), t, max_d=cfg.recover_back_max, look=tr.p)
+                if d >= 0.2 and (best is None or (self._rollout_seen, -d) > (best[0], -best[1])):
+                    best = (self._rollout_seen, d, float(steer))
+            steer, dist = (None, None) if best is None else (best[2], best[1] + 0.1)
+        else:
+            steer = self._choose_reverse(t, pc, F)
         if steer is None:
             return
         self._recover_tries += 1
         self.recover_count = getattr(self, 'recover_count', 0) + 1
         self.unstick = dict(steer=steer, start=(pc[0], pc[1]), t0=t)
+        if dist is not None:
+            self.unstick['dist'] = dist
         if self.push_mpc is not None:
             self.push_mpc.reset()
 
-    def _reverse_rollout(self, pc, steer, t):
-        """Back up along a constant-steering arc; returns (distance reached before the clearance margin, end pose)."""
+    def _reverse_rollout(self, pc, steer, t, max_d=None, look=None):
+        """Back up along a constant-steering arc; returns (distance reached before the clearance margin, end pose).
+        look = a world point: stop at the first pose from which the camera would see it (then `seen` is set True)."""
         cfg = self.cfg
+        max_d = cfg.unstick_dist if max_d is None else max_d
         pose, d, step = (pc[0], pc[1], pc[2]), 0.0, 0.05
         c = self._footprint_clearance([pose], t, walls=True)
-        while d < cfg.unstick_dist - 1e-9:
+        self._rollout_seen = False
+        while d < max_d - 1e-9:
             nxt = advance_pose(pose, -step, steer, 1.0, cfg.wheelbase)
             c_n = self._footprint_clearance([nxt], t, walls=True)
             if c_n < cfg.unstick_margin and c_n < c + 1e-3:           # (a nose already touching may back away)
                 break
             pose, d, c = nxt, d + step, c_n
+            if look is not None and d >= 0.2 and self._should_see(pose, look, t):
+                self._rollout_seen = True
+                break
         return d, pose
 
     def _choose_reverse(self, t, pc, F):
@@ -966,12 +1039,17 @@ class BallPusher:
     def _unstick_step(self, t, pc, v, dt, mode):
         """One tick of the reverse manoeuvre; None when it is over (normal control resumes this tick)."""
         cfg, u = self.cfg, self.unstick
-        travelled = float(np.hypot(pc[0] - u['start'][0], pc[1] - u['start'][1]))
+        if not u.get('backing') and v <= 0.1:
+            u['backing'] = True                    # stopped (or never moving): the reverse starts here
+            u['start'], u['t0'] = (pc[0], pc[1]), t
+        travelled = float(np.hypot(pc[0] - u['start'][0], pc[1] - u['start'][1])) if u.get('backing') else 0.0
+        dist = u.get('dist', cfg.unstick_dist)
         steer_ready = abs(self.steer_cmd - u['steer']) < 0.05 and t - u['t0'] > cfg.cmd_delay + 0.1
         ahead = advance_pose((pc[0], pc[1], pc[2]), -0.15, u['steer'], 1.0, cfg.wheelbase)
         c_ahead = self._footprint_clearance([ahead], t, walls=True)
         blocked = c_ahead < cfg.unstick_margin and c_ahead < self._footprint_clearance([pc], t, walls=True) + 1e-3
-        if travelled >= cfg.unstick_dist or (blocked and steer_ready) or t - u['t0'] > 4.0 + cfg.unstick_dist / cfg.unstick_speed:
+        if travelled >= dist or (blocked and steer_ready) or t - u['t0'] > 4.0 + dist / cfg.unstick_speed \
+                or ('dist' in u and t - self.tracker.last_seen < 0.1):     # (look-reverse: the ball is in view again)
             if abs(v) > 0.03:                                          # stop first, then hand back
                 target = 0.0
             else:
@@ -982,7 +1060,9 @@ class BallPusher:
         a = 1.0 * dt
         self.v_cmd = float(np.clip(target, self.v_cmd - a, self.v_cmd + a))
         step = cfg.steer_rate_limit * dt
-        self.steer_cmd = float(np.clip(u['steer'], self.steer_cmd - step, self.steer_cmd + step))
+        if u.get('backing'):                       # still rolling forward: keep the steering until stopped (E32: full
+                                                   # reverse lock while braking from 1.7 m/s turned the car into the wall)
+            self.steer_cmd = float(np.clip(u['steer'], self.steer_cmd - step, self.steer_cmd + step))
         self.act.add(t, self.v_cmd, self.steer_cmd)
         self.mode = 'REVERSE'
         self.info = dict(mode='REVERSE', contact=self.tracker.contact(t), ball=self.tracker.p.copy(),
@@ -1284,6 +1364,13 @@ class BallPusher:
             near = (self.apex - 0.04 < bc[0] < self.apex + 0.25) and abs(bc[1]) < 0.20
         held = in_contact or near
         lost = (not tr.has) or ((t - tr.last_seen) > cfg.lost_time and not held)
+        disproved = getattr(self, '_phantom_seen', None) == tr.last_seen          # this estimate was in clear view, not there
+        lost = lost or disproved
+        if not lost and cfg.phantom_time > 0 \
+                and t - tr.last_seen > cfg.phantom_time and self._should_see(pc, tr.p, t):
+            lost = disproved = True                                              # a phantom: it would be seen if it were there
+            self.phantom_events = getattr(self, 'phantom_events', 0) + 1
+            self._phantom_seen = tr.last_seen
         steer = 0.0
         steer_rate = cfg.steer_rate_limit
         v_target, down = 0.0, cfg.approach_decel
@@ -1514,7 +1601,7 @@ class BallPusher:
             mode = 'BLOCKED'
         if obstacle_mode and cfg.unstick_time > 0:
             self._check_stuck(t, pc, v, F, mode, v_des if v_des is not None else v_target)
-        if obstacle_mode and cfg.recover_reverse:
+        if obstacle_mode and cfg.recover_reverse and self._stop_is_clear(t, pc, v):
             self._check_recover(t, pc, F, mode)
         self.mode = mode
         self.info = dict(mode=mode, contact=in_contact, ball=tr.p.copy(), ball_std=tr.pos_std(), age=t - tr.last_seen)

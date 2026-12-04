@@ -1,0 +1,41 @@
+{
+ "name": "stlevineblocked_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "stlevineblocked",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/st_levineblocked.csv",
+ "start_s": 24.751984801428105,
+ "target_s": 23.251984801428108,
+ "target_xy": [
+  -9.980791515257826,
+  -0.08047648697955784
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -8.989115677820577,
+  -0.059917563977970795,
+  0.004553934952498956
+ ],
+ "ball_xy": [
+  -8.48102094638257,
+  -0.05760371762617447
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 400.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

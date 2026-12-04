@@ -1,0 +1,41 @@
+{
+ "name": "strace2_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "strace2",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/st_race2.csv",
+ "start_s": 16.53855410915787,
+ "target_s": 15.038554109157872,
+ "target_xy": [
+  -1.8924801522587946,
+  -4.697084255956421
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -1.0024172054983906,
+  -4.256677795095064,
+  0.3161212096489965
+ ],
+ "ball_xy": [
+  -0.5194943672892396,
+  -4.098718489145657
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 400.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

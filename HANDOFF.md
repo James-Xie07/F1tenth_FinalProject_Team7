@@ -16,7 +16,40 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 0b. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt) — read this first
+## 0a. Round 5 (2026-12-04): real-car bag lidar_dbg_1203_1648, LAP speed, trajopt tracks, kicking — read this first
+
+Owner's second car session (bag, deadman held throughout) and questions. Details: EXPERIMENT_LOG E30-E33,
+REAL_CAR_GUIDE §5f (what the owner does next).
+* **Stalls, type 1 (16.5 s of 99 s): the motor ignored /drive.** 0.5 m/s commanded, free road, VESC speed exactly 0
+  for 1-5 s. Downstream of the controller (mux priority / joystick link / safety node / VESC fault). ball_push_node now
+  warns when it happens; REAL_CAR_GUIDE §5f lists what to record.
+* **Stalls, type 2: commands below the VESC deadband** (~0.2 m/s; MPC from standstill asks 0.05 m/s). Fixed:
+  `min_drive_speed: 0.3` (ball.yaml). Simulator: `--car speed_deadband=0.2` reproduces the stall.
+* **"Avoids the ball": phantom balls inside walls** (16 % of detections). Fixed: `ball_wall_reject`. Camera pitch
+  measures 23-24° (configured 19°, camera drooped): owner to fix the mount or set cam_pitch_deg.
+* **Obstacle memory (owner's question):** remembered obstacles are now removed as soon as the scan sees through their
+  place for 3 scans (`clear_scans`), or after 20 s unseen when > 2 m away (`stale_time`). Bag replay: 3.5 -> 1.2
+  obstacles on average.
+* **Walls:** `wall_guard` runs the footprint safety filter (a discrete CBF-style filter) also without obstacle mode;
+  wider margins in car_obstacles.yaml. Servo offset / wheelbase unchanged (owner).
+* **LAP speed (task 1):** 0.8 m/s 7/7, 1.0 m/s 4/7 (ball escapes in a corner, rests beside the nose, out of the
+  camera's view). config/car_lap.yaml is now 0.8 m/s. Opt-in estimator / recovery options for that case
+  (`unseen_roll_max`, `recover_look`) find the ball again but do not get it out of the corner: off.
+* **Kicking / finish release (tasks 2, 3):** at 0.8 m/s never predicted to save time; on the trajopt tracks only on
+  Spielberg / wall1. No lap gain exists to tune for at the current ball (roll decel 0.15) and held-ball braking.
+* **Live ROS (task 4):** car_lap.yaml + LiDAR detector with the real-car settings in the loop: 3/3 laps, 0 collisions,
+  20 Hz (results/ros_live4). New launch argument `lidar_params:=` (sim_obstacles.launch.py).
+* **SpatialTrajoptRacing tracks:** `scripts/setup_trajopt_maps.py` -> maps/st_*.yaml + paths/st_*.csv, scenario names
+  `st<name>_lap<n>x<m>_s<seed>`; presets `simfast` / `simkick` (`--car max_accel=5 --car max_brake=5`). Empty laps 6/7,
+  sparse obstacle laps 2-3/7, 0 collisions; mean speed 0.6-1.1 m/s (2.1 on Spielberg): the held-ball braking budget,
+  not the 3 m/s cap, limits the lap.
+* **Bug fixed:** a reverse manoeuvre started at speed turned to full lock while braking and drove into the wall
+  (recover_reverse at > 1 m/s; E32).
+* Next: owner's car session (REAL_CAR_GUIDE §5f); then, if faster laps matter, getting a ball out of a corner when it
+  rests against the wall beside the nose (the >= 1 m/s failure), and the held-ball braking budget (hold_margin,
+  scoop shape) which limits every track.
+
+## 0b. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt)
 
 The owner ran the car on 2026-12-01. Results and what was done (details: EXPERIMENT_LOG E28, REAL_CAR_GUIDE §5e):
 * **`car.launch.py` without obstacles works well** on the car: it detects, recovers and dribbles the ball for most of

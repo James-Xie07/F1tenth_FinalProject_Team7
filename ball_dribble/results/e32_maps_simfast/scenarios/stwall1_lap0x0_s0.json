@@ -1,0 +1,41 @@
+{
+ "name": "stwall1_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "stwall1",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/st_wall1.csv",
+ "start_s": 22.449870593469377,
+ "target_s": 20.94987059346937,
+ "target_xy": [
+  -3.701641215790034,
+  -0.09461188831018932
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -2.7129801659655466,
+  -0.013143662146390293,
+  0.04522089331331586
+ ],
+ "ball_xy": [
+  -2.2053995917019993,
+  0.009825243580427644
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 400.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

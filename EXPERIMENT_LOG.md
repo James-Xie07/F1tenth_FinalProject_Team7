@@ -818,3 +818,97 @@ Original controller (car.launch.py without obstacles), lap0x0 + level0 s0-s4: re
 ~1 s faster each; + wall_guard identical (the guard never had to act); with a 0.05 rad servo trim also 0 wall contacts
 (e30_base_*, e30_trim_*). The sim does not reproduce the real wall contacts; the likeliest real cause in the bag is the
 car staging behind in-wall phantom balls (ball_wall_reject), plus localisation lag (PF at 11 Hz).
+
+## E31 — LAP speed for the car; ball losses in corners; recovery options (2026-12-04)
+
+Question (prompt task 1): at what speed is the LAP preset robust with the real-car LiDAR detector? Set: levineclosed
+lap0x0_s0 + lap5x2_s0..s5, `--controller lap --perception lidar --lidar-det car --t-max 200`, `--set max_speed=v
+mpc_max_speed=v chase_speed=v+0.1` (`results/run_e31_speed.sh`, summary `results/lapsum.py`).
+
+| v [m/s] | success | collisions | lap time (clean laps) | folder |
+|---|---|---|---|---|
+| 0.8 | **7/7** | 0 | 78.1-79.8 s (lap5x2_s0: 108.6 s, 5 losses recovered; s5 165 s) | e31_lap_v0.8, e31_lap_v0.8b |
+| 1.0 | 4/7 | 0 | 65.0-65.8 s | e31_lap_v1.0 |
+| 1.5 (E29) | 2-3/7 | 0-1 | | e29_* |
+
+(1.25 m/s was not run: 1.0 already fails.) The 1.0 m/s failures are all the same: in PUSH at ~1 m/s the ball leaves the
+scoop faster than the car (1.3 m/s) going into a corner, hits the wall and stops ~0.4 m away **beside the nose**, outside
+the camera's ±27.6° view. Two estimator / recovery faults kept it lost:
+1. The ball estimate kept rolling (the unobserved prediction): 0.85 m (pushed on by the predicted scoop contact) up to 4 m
+   from the real ball, so SEARCH and recover_reverse looked in the wrong place.
+2. recover_reverse backs up a fixed 0.7 m, which leaves a ball beside the nose still out of view.
+
+New opt-in fields (defaults off):
+* `unseen_roll_max` [m]: an estimate not seen for > 0.2 s moves at most this far from where it was last seen (also while
+  the prediction says it is in the scoop). With 0.5 the s1 estimate stayed within 6 cm of the real ball. Unit test.
+* `recover_look`, `recover_back_max` 1.5 m: the recovery reverse picks the arc that brings the estimate into the
+  camera's view soonest (`_should_see`) and stops when the ball is seen.
+* kicks, phantom_events and ball_wall_rejected are now episode metrics.
+* (tried and removed: APPROACH an unseen close estimate instead of SEARCH: it drove on past the ball, 0/3.)
+
+| 1.0 m/s, failing laps s1/s3/s5 | result |
+|---|---|
+| + recover_reverse | 0/3 (wrong estimate) |
+| + recover_reverse + track_walls | 0/3 (re-acquires, loses again: 2-5 losses) |
+| + recover_reverse + track_walls + unseen_roll_max 0.5 + recover_look (all 7 laps) | 4/7: the ball is found again every time, but it sits in the corner against the wall and the APPROACH / lose / reverse cycle repeats until t_max (e31_look_v1.0) |
+| same at 0.8 m/s (all 7) | 6/7, slower lap5x2_s0 (118.8 s); s5 fails where the plain 0.8 run succeeds (e31_look_v0.8) |
+
+Decision: **config/car_lap.yaml -> 0.8 m/s** (the validated speed); the LAP preset in benchmark.py stays at 1.5 m/s so
+E27-E29 remain reproducible. The recovery options stay off (not better overall). The open problem at >= 1 m/s is getting a
+ball out of a corner when it rests against the wall beside the nose (a reverse-and-re-stage manoeuvre aimed at a push
+direction along the wall), not finding it.
+
+## E32 — SpatialTrajoptRacing tracks at the car's limits; does kicking ever pay off? (2026-12-04)
+
+Owner (2026-12-03): run the controller on the SpatialTrajoptRacing maps, simulation only, with the car's real limits.
+Tracks: `scripts/setup_trajopt_maps.py` (cleaned maps + centred ball paths; laps via `laps.generate_lap`): race1 25.7 m,
+race2 27.2, operngasse 29.4, levineblocked 63.0, wall1 87.0, f1aut 94.6, spielberg 342.0. Presets `simfast` (LAP at up
+to 3 m/s, MPC accel / brake 3 m/s^2) and `simkick` (+ kick_mode, kick_commit, track_walls, kick_pos_tol 0.25,
+recover_reverse); plant `--car max_accel=5 --car max_brake=5`, ideal obstacle perception with 8 m range, an empty lap
+(lap0x0) and a sparse one (lap3x1: 3 obstacles per side class) per track (`results/run_e32_maps.sh`).
+
+| track | simfast empty | simkick empty | simfast lap3x1 | simkick lap3x1 | mean / max speed (empty) |
+|---|---|---|---|---|---|
+| race1 | 38.0 s | 38.0 s | lost | stalled | 0.62 / 1.05 m/s |
+| race2 | 39.5 s | 39.5 s | 114.1 s | 131.6 s | 0.63 / 1.14 |
+| operngasse | 38.3 s | 38.3 s | lost | lost | 0.73 / 1.16 |
+| levineblocked | lost | 73.4 s | 226.3 s | 269.7 s | (0.83 / 1.91 simkick) |
+| wall1 | 78.9 s | 78.9 s | lost | stalled | 1.08 / 1.74 |
+| f1aut | 91.2 s | 91.2 s | lost | lost | 1.01 / 1.70 |
+| spielberg | 161.1 s | lost (after its kick) | lost | 216.1 s | 2.11 / 3.00 |
+| **total** | 6/7 | 6/7 | 2/7 | 3/7 | |
+
+0 collisions in both sets (after the fix below). The speed cap (3 m/s) is reached only on Spielberg's long straights:
+everywhere else the held-ball braking budget (hold_margin x roll_decel = 0.135 m/s^2) sets the corner entry speed, so the
+mean speed is 0.6-1.1 m/s on the tight tracks. Obstacle laps fail mostly by ball losses at dodges on narrow tracks.
+
+**Kicking (metrics kick_evals / kick_plans / kick_saving_max added):** the planner evaluated 5-20 corners per lap. The
+predicted saving exceeded kick_margin (0.5 s) only on Spielberg (1.6 s, one hairpin) and wall1 (1.9 s; cancelled at the
+commit check). Elsewhere the best saving was <= 0.3 s: a kicked ball rolls only v^2 / (2 x 0.15) and the car must still
+slow for the corner, so on tracks this tight the release gains nothing. The 2 real kicks (Spielberg) released cleanly at
+1.1 m/s, but the ball rolled 1.3 m wide of the path in the corner, left the camera view while the car approached slowly
+and was lost once (lap0x0) and recovered after 9 losses once (lap3x1). Answer to the owner: in simulation kicking works
+mechanically but practically never pays off at these ball / track parameters; it would need wide, fast corners after
+long straights (higher entry speed than the held-ball budget allows) and a reliable re-acquisition.
+
+**Bug found and fixed (affects recover_reverse / unstick at speed):** the reverse manoeuvre could start while the car was
+still driving forward (here from CHASE at 1.8 m/s). It turned the wheels to the reverse arc's full lock at once while
+braking at 1 m/s^2, so the car steered itself into the wall (2 wall collisions in the first simkick run). Now the
+steering is held until the car has stopped, the reverse distance counts from there, and a recovery reverse starts only
+if the straight stopping distance is clear (`_stop_is_clear`). Both collisions gone; strace2 lap3x1 now succeeds.
+(The real-car configs do not use recover_reverse; unstick starts only at standstill, so it is unchanged.)
+
+## E33 — Kicking and finish release on the Levine lap set at 0.8 m/s (prompt tasks 2, 3) (2026-12-04)
+
+`results/run_e33_kick.sh`: E31's 7 laps at 0.8 m/s, real-car LiDAR detector, + kick_mode, kick_commit, track_walls,
+kick_pos_tol 0.25, recover_reverse (with the E32 fix). kick_target (finish release) is on with kick_mode.
+
+| | success | collisions | kicks | lap5x2_s0 | lap5x2_s5 | other 5 laps |
+|---|---|---|---|---|---|---|
+| plain LAP 0.8 (E31) | 7/7 | 0 | - | 108.6 s | 165.2 s | 78.1-79.8 s |
+| + kick stack (e33_kick_v0.8) | 7/7 | 0 | **0** (0 plans; best saving 0.0 s) | 106.4 s | 86.4 s | identical |
+
+No corner kick and no finish release was ever predicted to save time at 0.8 m/s: the finish release needs a run-up faster
+than the ball-held braking allows near the target, and dribbling is slow enough that braking the ball to rest costs
+almost nothing. The gains on s0 / s5 come from recover_reverse + track_walls (a lost ball is found again faster). Tasks 2
+and 3: answered negatively for the current ball (roll decel 0.15) and speeds; no kick lap gain exists to tune for.

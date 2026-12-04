@@ -36,3 +36,14 @@ work (they now run on the measured plant unless `--legacy` is added).
 | `e28_ball_car` | same, real-car detector settings (`--lidar-det car`, final: confirm 3, move_tol off) |
 | `e28_badcam_old`, `e28_badcam_car` | 5 runs with a degraded camera (`--cam p_detect=0.5 --cam range_sigma2=0.03`) |
 | `e29_lap_car_ball`, `e29_lap_car_noball`, `e29_lap_old_ball`, `e29_A_oldnoball`, `e29_C_ideal8` | E29: LAP preset, 7 laps, LiDAR detector variants / ideal 8 m |
+
+### E30-E32 (2026-12-04): real-car bag, LAP speed, SpatialTrajoptRacing tracks
+| Folder | What |
+|---|---|
+| `e30_clear`, `e30_db02`, `e30_db02_floor`, `e30_carcfg` | E30: E28 set with detector clearing, VESC deadband 0.2 (`--car speed_deadband=0.2`), min_drive_speed floor, full car config |
+| `e30_base_*`, `e30_trim_*` | E30: original controller (no obstacles) with deadband / floor / wall_guard / 0.05 rad servo trim |
+| `e31_lap_v0.8`, `e31_lap_v0.8b`, `e31_lap_v1.0` | E31: LAP preset at 0.8 / 1.0 m/s, real-car LiDAR detector, 7 laps (`run_e31_speed.sh`, `lapsum.py`) |
+| `e31_look_v0.8`, `e31_look_v1.0` | E31: + recover_reverse, track_walls, unseen_roll_max 0.5, recover_look |
+| `e32_maps_simfast`, `e32_maps_simkick` | E32: SpatialTrajoptRacing tracks at the car's limits, dribble vs kick (`run_e32_maps.sh`) |
+| `e33_kick_v0.8` | E33: Levine lap set at 0.8 m/s + kick stack / finish release (`run_e33_kick.sh`) |
+| `ros_live4/` | live ROS runs (gym + LiDAR detector in the loop with the real-car settings `lidar_params:=config/ball.yaml`, `lap08.yaml` = config/car_lap.yaml): lap5x2_s0/s1/s2 |

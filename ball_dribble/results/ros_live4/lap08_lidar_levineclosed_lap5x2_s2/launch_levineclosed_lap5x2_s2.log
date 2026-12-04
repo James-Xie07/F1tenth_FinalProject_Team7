@@ -1,0 +1,196 @@
+[INFO] [launch]: All log files can be found below /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live4/lap08_lidar_levineclosed_lap5x2_s2/log/2026-12-04-02-06-56-030493-aniruddah-35090
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [35112]
+[INFO] [map_server-2]: process started with pid [35113]
+[INFO] [lifecycle_manager-3]: process started with pid [35114]
+[INFO] [python3-4]: process started with pid [35115]
+[INFO] [python3-5]: process started with pid [35116]
+[INFO] [python3-6]: process started with pid [35117]
+[lifecycle_manager-3] [INFO] [1796368016.298916434] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-3] [INFO] [1796368016.301326978] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[map_server-2] [INFO] [1796368016.342083308] [map_server]: 
+[map_server-2] 	map_server lifecycle node launched. 
+[lifecycle_manager-3] [INFO] [1796368016.345094352] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1796368016.345132561] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-2] 	Waiting on external lifecycle transitions to activate
+[map_server-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-2] [INFO] [1796368016.345392686] [map_server]: Creating
+[map_server-2] [INFO] [1796368016.519971765] [map_server]: Configuring
+[map_server-2] [INFO] [1796368016.520038349] [map_io]: Loading yaml file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd_closed.yaml
+[map_server-2] [INFO] [1796368016.520242724] [map_io]: resolution: 0.05
+[map_server-2] [INFO] [1796368016.520251599] [map_io]: origin[0]: -15.174
+[map_server-2] [INFO] [1796368016.520254932] [map_io]: origin[1]: -43.331
+[map_server-2] [INFO] [1796368016.520257807] [map_io]: origin[2]: 0
+[map_server-2] [INFO] [1796368016.520260807] [map_io]: free_thresh: 0.196
+[map_server-2] [INFO] [1796368016.520263516] [map_io]: occupied_thresh: 0.65
+[map_server-2] [INFO] [1796368016.520266766] [map_io]: mode: trinary
+[map_server-2] [INFO] [1796368016.520270224] [map_io]: negate: 0
+[map_server-2] [INFO] [1796368016.520413307] [map_io]: Loading image_file: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd_closed.png
+[map_server-2] [INFO] [1796368016.553636838] [map_io]: Read map /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/maps/levine_2nd_closed.png: 912 X 815 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1796368016.571082230] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-2] [INFO] [1796368016.571561647] [map_server]: Activating
+[map_server-2] [INFO] [1796368016.572045272] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1796368016.679667914] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1796368016.679708123] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1796368016.679714414] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[python3-4] [INFO] [1796368017.135866257] [lidar_obstacle_node]: lidar_obstacle_node: waiting for /map, pose and scans
+[python3-5] [INFO] [1796368017.147436476] [ball_sim_node]: ball_sim_node ready (14 obstacles): waiting for the map and the first odom
+[python3-4] [INFO] [1796368017.186954304] [lidar_obstacle_node]: map received: 912x815
+[python3-5] [INFO] [1796368017.224567548] [ball_sim_node]: map received: ball walls are on
+[python3-6] [INFO] [1796368018.092817109] [ball_push_node]: ball_push_node ready: path 63.09 m from /home/aniruddah/roboracer_ws/install/ball_dribble/share/ball_dribble/paths/ball_path_levine2nd.csv, scoop=channel, ball_roll_decel=0.15 m/s^2 (MEASURE IT), max_speed=0.8 m/s, push=mpc, enable=True, obstacle_mode=True (0 obstacles from file)
+[python3-6] [INFO] [1796368018.093667818] [ball_push_node]: executor: EventsExecutor
+[python3-6] [INFO] [1796368018.139206486] [ball_push_node]: map received: approach planning with wall clearance is on
+[python3-6] [WARN] [1796368018.139793278] [ball_push_node]: no fresh pose: stopped
+[python3-1] [INFO] [1796368018.374256664] [bridge]: Loading map from path: /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live4/lap08_lidar_levineclosed_lap5x2_s2/tmp/ball_obstacles_c3juvedm/levine_2nd_closed_obstacles.yaml
+[python3-1] [WARN] [1796368018.391653055] [bridge]: Map has no centerline/raceline; disabling frenet frame and lap counting.
+[python3-1] [INFO] [1796368018.481516889] [bridge]: Start poses: ego_racecar=(-3.48, -25.75, -0.74)
+[python3-1] [INFO] [1796368018.761134484] [bridge]: Running in asynchronous mode. Simulation will step using a timer callback.
+[python3-6] [WARN] [1796368020.148748407] [ball_push_node]: no fresh pose: stopped
+[python3-6] [INFO] [1796368020.624623728] [ball_push_node]: obstacle message: 1 markers
+[python3-6] [INFO] [1796368020.798645057] [ball_push_node]: obstacles known: 2 (tracked 2), plan: no, mode SEARCH
+[python3-4] [INFO] [1796368022.646047790] [lidar_obstacle_node]: scans 41 | obstacles 2 (tracks 2) | non-wall pts/scan 31.3, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368022.800007892] [ball_push_node]: obstacles known: 2 (tracked 2), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368023.161679899] [ball_push_node]: tick: 20.0 Hz, period mean 50.1 / max 117.6 ms; duration mean 7.8 / p95 15.8 / max 113.1 ms; replan mean 1.3 / max 44.5; mpc mean 9.8 / max 16.1
+[python3-4] [INFO] [1796368024.695590007] [lidar_obstacle_node]: scans 41 | obstacles 2 (tracks 2) | non-wall pts/scan 43.6, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368024.848518359] [ball_push_node]: obstacles known: 3 (tracked 3), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368026.697267057] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 90.2, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368026.900127248] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368028.164788358] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 56.2 ms; duration mean 15.8 / p95 19.3 / max 23.6 ms; replan mean 0.5 / max 1.3; mpc mean 10.7 / max 16.7
+[python3-4] [INFO] [1796368028.726968180] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 68.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368028.948692056] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368030.776532074] [lidar_obstacle_node]: scans 41 | obstacles 5 (tracks 5) | non-wall pts/scan 67.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368031.000130119] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368032.776691884] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 73.5, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368033.048676725] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368033.217019552] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 51.9 ms; duration mean 16.3 / p95 18.7 / max 27.9 ms; replan mean 0.5 / max 1.1; mpc mean 10.7 / max 14.9
+[python3-4] [INFO] [1796368034.825827369] [lidar_obstacle_node]: scans 41 | obstacles 5 (tracks 5) | non-wall pts/scan 90.1, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368035.098426461] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368036.875492691] [lidar_obstacle_node]: scans 41 | obstacles 5 (tracks 5) | non-wall pts/scan 28.0, ball pts/scan 0.1 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368037.098711820] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368038.263595387] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 15.4 / p95 18.0 / max 20.9 ms; replan mean 0.5 / max 0.8; mpc mean 10.2 / max 14.4
+[python3-4] [INFO] [1796368038.905378457] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 21.1, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368039.148649480] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368040.905937698] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 40.7, ball pts/scan 0.2 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368041.148662263] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368042.954785114] [lidar_obstacle_node]: scans 41 | obstacles 5 (tracks 5) | non-wall pts/scan 5.4, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368043.198376388] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode PUSH
+[python3-6] [INFO] [1796368043.313421832] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.2 ms; duration mean 14.8 / p95 18.6 / max 22.8 ms; replan mean 0.4 / max 1.1; mpc mean 9.5 / max 11.8
+[python3-4] [INFO] [1796368044.956001195] [lidar_obstacle_node]: scans 40 | obstacles 7 (tracks 7) | non-wall pts/scan 11.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 2 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 0
+[python3-6] [INFO] [1796368045.199866762] [ball_push_node]: obstacles known: 7 (tracked 7), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368046.976381382] [lidar_obstacle_node]: scans 40 | obstacles 6 (tracks 6) | non-wall pts/scan 31.2, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 1
+[python3-6] [INFO] [1796368047.248398352] [ball_push_node]: obstacles known: 6 (tracked 6), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368048.313971708] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 16.2 / p95 19.9 / max 24.8 ms; replan mean 0.5 / max 1.4; mpc mean 10.7 / max 14.1
+[python3-4] [INFO] [1796368048.976567387] [lidar_obstacle_node]: scans 40 | obstacles 6 (tracks 6) | non-wall pts/scan 67.8, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 1
+[python3-6] [INFO] [1796368049.248684107] [ball_push_node]: obstacles known: 6 (tracked 6), plan: yes, mode APPROACH
+[python3-4] [INFO] [1796368050.977249687] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 74.3, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 2
+[python3-6] [INFO] [1796368051.298407496] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode APPROACH
+[python3-4] [INFO] [1796368053.004951183] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 46.4, ball pts/scan 5.1 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 2
+[python3-6] [INFO] [1796368053.298414258] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode APPROACH
+[python3-6] [INFO] [1796368053.361541110] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 13.4 / p95 18.6 / max 21.7 ms; replan mean 0.6 / max 1.3; mpc mean 10.3 / max 12.8
+[python3-4] [INFO] [1796368055.055530371] [lidar_obstacle_node]: scans 41 | obstacles 4 (tracks 4) | non-wall pts/scan 11.6, ball pts/scan 28.2 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 3
+[python3-6] [INFO] [1796368055.299955649] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368057.063856355] [lidar_obstacle_node]: scans 40 | obstacles 3 (tracks 3) | non-wall pts/scan 23.4, ball pts/scan 10.8 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 4
+[python3-6] [INFO] [1796368057.348717839] [ball_push_node]: obstacles known: 3 (tracked 3), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368058.362645821] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.2 ms; duration mean 13.8 / p95 17.3 / max 26.6 ms; replan mean 0.4 / max 1.8; mpc mean 9.5 / max 18.3
+[python3-4] [INFO] [1796368059.064325043] [lidar_obstacle_node]: scans 40 | obstacles 3 (tracks 3) | non-wall pts/scan 0.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 4
+[python3-6] [INFO] [1796368059.398446492] [ball_push_node]: obstacles known: 3 (tracked 3), plan: no, mode PUSH
+[python3-4] [INFO] [1796368061.095570931] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 6.0, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 4
+[python3-6] [INFO] [1796368061.448523774] [ball_push_node]: obstacles known: 3 (tracked 3), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368063.145151692] [lidar_obstacle_node]: scans 41 | obstacles 3 (tracks 3) | non-wall pts/scan 12.3, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 5
+[python3-6] [INFO] [1796368063.412408437] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 14.3 / p95 16.6 / max 18.0 ms; replan mean 0.3 / max 0.6; mpc mean 9.7 / max 11.9
+[python3-6] [INFO] [1796368063.448623709] [ball_push_node]: obstacles known: 3 (tracked 3), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368065.145207451] [lidar_obstacle_node]: scans 40 | obstacles 3 (tracks 3) | non-wall pts/scan 19.6, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 5
+[python3-6] [INFO] [1796368065.498469363] [ball_push_node]: obstacles known: 3 (tracked 3), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368067.185613796] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 45.1, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 5
+[python3-6] [INFO] [1796368067.500252362] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368068.418602516] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 61.2 ms; duration mean 15.2 / p95 18.3 / max 20.5 ms; replan mean 0.4 / max 1.1; mpc mean 10.1 / max 15.7
+[python3-4] [INFO] [1796368069.196090830] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 73.1, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 5
+[python3-6] [INFO] [1796368069.548490422] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368071.196150955] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 41.6, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 5
+[python3-6] [INFO] [1796368071.548517995] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368073.205357195] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 92.8, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 6
+[python3-6] [INFO] [1796368073.467457227] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 16.2 / p95 18.6 / max 28.0 ms; replan mean 0.5 / max 1.1; mpc mean 10.5 / max 13.4
+[python3-6] [INFO] [1796368073.548676178] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368075.255534646] [lidar_obstacle_node]: scans 41 | obstacles 4 (tracks 4) | non-wall pts/scan 49.3, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 6
+[python3-6] [INFO] [1796368075.598395240] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368077.285518135] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 78.8, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368077.600277366] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368078.516745826] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.0 ms; duration mean 16.4 / p95 20.7 / max 44.6 ms; replan mean 0.5 / max 0.9; mpc mean 10.5 / max 15.3
+[python3-4] [INFO] [1796368079.295464498] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 51.9, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368079.648521753] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368081.306033852] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 89.9, ball pts/scan 0.0 | wall residual median 0.032 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368081.648556163] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368083.355555394] [lidar_obstacle_node]: scans 41 | obstacles 5 (tracks 5) | non-wall pts/scan 40.6, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368083.563516165] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.5 ms; duration mean 15.5 / p95 18.3 / max 21.3 ms; replan mean 0.5 / max 1.2; mpc mean 10.1 / max 13.5
+[python3-6] [INFO] [1796368083.648615767] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368085.355578616] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 50.6, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368085.698440245] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368087.363941194] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 0.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 7
+[python3-6] [INFO] [1796368087.698445817] [ball_push_node]: obstacles known: 5 (tracked 5), plan: no, mode PUSH
+[python3-6] [INFO] [1796368088.612617126] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 55.4 ms; duration mean 14.2 / p95 16.3 / max 18.4 ms; replan mean 0.4 / max 0.7; mpc mean 9.4 / max 11.2
+[python3-4] [INFO] [1796368089.365273024] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 0.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 8
+[python3-6] [INFO] [1796368089.698461751] [ball_push_node]: obstacles known: 4 (tracked 4), plan: no, mode PUSH
+[python3-4] [INFO] [1796368091.375588175] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 6.6, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 13 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 8
+[python3-6] [INFO] [1796368091.748483350] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368093.395995740] [lidar_obstacle_node]: scans 40 | obstacles 6 (tracks 6) | non-wall pts/scan 17.1, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 11 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 8
+[python3-6] [INFO] [1796368093.662585157] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.1 ms; duration mean 14.5 / p95 17.1 / max 19.3 ms; replan mean 0.4 / max 0.8; mpc mean 9.7 / max 13.0
+[python3-6] [INFO] [1796368093.798308638] [ball_push_node]: obstacles known: 6 (tracked 6), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368095.405187768] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 45.8, ball pts/scan 0.0 | wall residual median 0.031 p90 0.031 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 9
+[python3-6] [INFO] [1796368095.798452779] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368097.416247384] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 65.1, ball pts/scan 0.0 | wall residual median 0.032 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 9
+[python3-6] [INFO] [1796368097.800352715] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-6] [INFO] [1796368098.710905696] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 51.8 ms; duration mean 15.3 / p95 18.2 / max 23.0 ms; replan mean 0.5 / max 1.3; mpc mean 9.8 / max 13.0
+[python3-4] [INFO] [1796368099.424680628] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 52.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 10
+[python3-6] [INFO] [1796368099.848574944] [ball_push_node]: obstacles known: 4 (tracked 4), plan: no, mode PUSH
+[python3-4] [INFO] [1796368101.424853198] [lidar_obstacle_node]: scans 40 | obstacles 5 (tracks 5) | non-wall pts/scan 2.0, ball pts/scan 0.0 | wall residual median 0.031 p90 0.034 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 10
+[python3-6] [INFO] [1796368101.848679961] [ball_push_node]: obstacles known: 5 (tracked 5), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368103.445208818] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 8.8, ball pts/scan 0.0 | wall residual median 0.031 p90 0.032 m | pose age at scan median +0.004 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 11
+[python3-6] [INFO] [1796368103.711268486] [ball_push_node]: tick: 20.0 Hz, period mean 50.0 / max 52.3 ms; duration mean 13.9 / p95 16.1 / max 18.9 ms; replan mean 0.4 / max 0.7; mpc mean 9.2 / max 11.3
+[python3-6] [INFO] [1796368103.898763552] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[python3-4] [INFO] [1796368105.465238505] [lidar_obstacle_node]: scans 40 | obstacles 4 (tracks 4) | non-wall pts/scan 13.4, ball pts/scan 0.0 | wall residual median 0.030 p90 0.031 m | pose age at scan median +0.005 s | clusters rejected: narrow 0 large 0 | tracks dropped: moving 0 large 0 ball 0 cleared (seen through / stale) 12
+[python3-6] [INFO] [1796368105.948595126] [ball_push_node]: obstacles known: 4 (tracked 4), plan: yes, mode PUSH
+[map_server-2] [INFO] [1796368106.345448862] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-2] [INFO] [1796368106.345527613] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-2] [INFO] [1796368106.345597447] [map_server]: Deactivating
+[map_server-2] [INFO] [1796368106.345606155] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1796368106.346452496] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1796368106.346499163] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1796368106.346521413] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-2] [INFO] [1796368106.355928667] [map_server]: Cleaning up
+[map_server-2] [INFO] [1796368106.355977125] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[map_server-2] [INFO] [1796368106.358070103] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1796368106.363171567] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[python3-1] Traceback (most recent call last):
+[python3-1]   File "/home/aniruddah/roboracer_ws/install/f1tenth_gym_ros/lib/f1tenth_gym_ros/gym_bridge", line 33, in <module>
+[python3-1]     sys.exit(load_entry_point('f1tenth-gym-ros', 'console_scripts', 'gym_bridge')())
+[python3-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[python3-1]   File "/home/aniruddah/roboracer_ws/build/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py", line 898, in main
+[python3-1]     rclpy.spin(gym_bridge)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 247, in spin
+[python3-1]     executor.spin_once()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+[python3-1]     self._spin_once_impl(timeout_sec)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 918, in _spin_once_impl
+[python3-1]     raise handler.exception()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/task.py", line 286, in _execute_coroutine_step
+[python3-1]     result = coro.send(None)
+[python3-1]              ^^^^^^^^^^^^^^^
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 592, in handler
+[python3-1]     await call_coroutine()
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 454, in _execute
+[python3-1]     await await_or_execute(tmr.callback)
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 115, in await_or_execute
+[python3-1]     return callback(*args)
+[python3-1]            ^^^^^^^^^^^^^^^
+[python3-1]   File "/home/aniruddah/roboracer_ws/build/f1tenth_gym_ros/f1tenth_gym_ros/gym_bridge.py", line 718, in timer_callback
+[python3-1]     self.ego_collision_pub.publish(Bool(data=self.ego_collision))
+[python3-1]   File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/publisher.py", line 70, in publish
+[python3-1]     self.__publisher.publish(msg)
+[python3-1] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:423
+[INFO] [map_server-2]: process has finished cleanly [pid 35113]
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 35114]
+[INFO] [python3-4]: process has finished cleanly [pid 35115]
+[INFO] [python3-5]: process has finished cleanly [pid 35116]
+[INFO] [python3-6]: process has finished cleanly [pid 35117]
+[ERROR] [python3-1]: process has died [pid 35112, exit code 1, cmd '/home/aniruddah/roboracer_ws/.venv/bin/python3 /home/aniruddah/roboracer_ws/install/f1tenth_gym_ros/lib/f1tenth_gym_ros/gym_bridge --ros-args -r __node:=bridge --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live4/lap08_lidar_levineclosed_lap5x2_s2/tmp/ball_obstacles_c3juvedm/gym.yaml --params-file /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/results/ros_live4/lap08_lidar_levineclosed_lap5x2_s2/tmp/launch_params_257cbhwb'].
+[INFO] [launch]: process[python3-1] was required: shutting down launched system

@@ -1,0 +1,41 @@
+{
+ "name": "stoperngasse_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "stoperngasse",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/st_operngasse.csv",
+ "start_s": 16.388702416951183,
+ "target_s": 14.888702416951187,
+ "target_xy": [
+  -2.6279369324817,
+  -0.14546144421238705
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -1.6499349278705133,
+  0.02401420504856497,
+  0.09778793045866571
+ ],
+ "ball_xy": [
+  -1.1442623404822492,
+  0.0736211034000894
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 400.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

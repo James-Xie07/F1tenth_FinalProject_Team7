@@ -86,6 +86,7 @@ def setup(context):
             launch_arguments={'config': gym_file, 'map_path': gym_map,
                               'open_foxglove': LaunchConfiguration('open_foxglove')}.items())]
     lidar = LaunchConfiguration('lidar_obstacles').perform(context) == 'true'
+    lid_file = LaunchConfiguration('lidar_params').perform(context).strip()
     extra = []
     push_over = {}
     if lidar:
@@ -95,12 +96,14 @@ def setup(context):
         if py:      # run the module from this tree (works without a rebuild that installs the lidar_obstacle_node entry point)
             from launch.actions import ExecuteProcess
             args = [py, '-m', 'ball_dribble.lidar_obstacle_node', '--ros-args', '-r', '__node:=lidar_obstacle_node']
+            if lid_file:
+                args += ['--params-file', lid_file]
             for k, v in lid_par.items():
                 args += ['-p', '%s:=%s' % (k, str(v).lower() if isinstance(v, bool) else v)]
             extra.append(ExecuteProcess(cmd=args, cwd=pkg, output='screen'))
         else:
             extra.append(Node(package='ball_dribble', executable='lidar_obstacle_node', name='lidar_obstacle_node',
-                              output='screen', parameters=[lid_par]))
+                              output='screen', parameters=([lid_file] if lid_file else []) + [lid_par]))
         # the LiDAR circles are already inflated: the smaller margins (EXPERIMENT_LOG E16)
         push_over = {'obstacle_topic': '/lidar_obstacles', 'avoid_margin': 0.02, 'mpc_obs_margin': 0.01}
     return sim + extra + [
@@ -134,5 +137,8 @@ def generate_launch_description():
                               description='obstacles for ball_push_node from lidar_obstacle_node (/scan vs the clean /map) '
                                           "instead of ball_sim_node's ground truth"),
         DeclareLaunchArgument('params', default_value='', description='extra ball_push_node parameter file (overrides)'),
+        DeclareLaunchArgument('lidar_params', default_value='',
+                              description='parameter file for lidar_obstacle_node, e.g. config/ball.yaml = the real-car '
+                                          'detector settings (topics / pose source are set for the gym)'),
         OpaqueFunction(function=setup),
     ])

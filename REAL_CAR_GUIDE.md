@@ -335,6 +335,67 @@ at the lap start) fit a LiDAR that sees the ball.
    `obstacles:=true lidar_obstacles:=true`, recording the same bag. If it still swerves from the ball or stalls,
    send that bag. It contains everything needed to replay the detector and see the controller's mode at every moment.
 
+## 5f. After the 2026-12-03 bag (`lidar_dbg_1203_1648`): what it showed, what changed, what to do next
+
+**What the bag showed (EXPERIMENT_LOG E30):**
+* **"Stalls" type 1: the motor ignored /drive (16.5 s of the 99 s).** `ball_push_node` sent 0.5 m/s, nothing was within
+  1 m ahead, the car was 0.4–0.55 m from the walls, yet the VESC speed (`/odom`) dropped from 0.49 to exactly 0 within
+  0.2 s (an active brake), stayed there 1–5 s, then the car took off again. With the deadman held, something between
+  `/drive` and the motor holds the car: a higher-priority `ackermann_mux` input (joystick `/teleop`), the joystick link
+  dropping (a wireless pad going to sleep), a safety / AEB node, or a VESC fault (under-voltage, over-current). The
+  controller cannot cause or fix this. `ball_push_node` now logs a warning when it happens
+  ("/drive asks ... but the VESC speed has been 0 ...").
+* **"Stalls" type 2: the controller asked for less than the motor can do (fixed).** The VESC does not turn the wheels
+  below ~0.2 m/s (0.2–0.3 m/s: only half the time). From standstill the MPC asks for one tick of acceleration
+  (0.05–0.07 m/s), the car does not move, and it asks the same again forever (91–98 s: PUSH with the ball in the scoop,
+  0.07 m/s). The final approach to a resting ball (0.15 m/s) creeps or stops the same way. Fixed: `min_drive_speed: 0.3`
+  (a command meant to move the car is at least 0.3 m/s; stops are still stops).
+* **"Avoids the ball" = phantom balls on the walls (filtered).** 16 % of the ball detections are *inside* the mapped
+  walls, 2–4 m ahead on the right. Each one sends the car to CHASE / APPROACH a ball that is not there and stages it
+  behind a "ball" at the wall, which may also explain the wall contacts. Fixed: `ball_wall_reject: 0.05`.
+* **Camera pitch: the detector measures 23–24°, not 19°,** in every 5 s log line ("pitch that fits"), and the
+  detected ball height grows with range exactly as a 4.5° error predicts. The size check of `detector: core` uses the
+  ground plane from `cam_pitch_deg`, so with the wrong pitch it accepts and rejects the wrong blobs. This fits the
+  "glitchy, does not surround the ball" impression.
+* **Obstacle memory.** Localisation was fine (wall residual 1–3 cm). The detector remembers static obstacles (so an
+  obstacle hidden behind the held ball or another obstacle is not forgotten) and dropped one only after 15 scans in
+  which it was not detected. Any detection near it reset that count, and obstacles behind the car were never
+  re-checked. Now (your suggestion): **a remembered obstacle whose place the scan sees through for 3 scans in a row is
+  removed at once** (`clear_scans: 3`), and one not seen for 20 s that is more than 2 m away is dropped
+  (`stale_time: 20`). On the bag: on average 1.2 obstacles reported instead of 3.5, 1 at the end instead of 6. A person
+  walking beside the car (the bag has a trail of points along the upper wall that follows the car) is cleared as soon
+  as the scan sees past where they stood.
+* Walls: `wall_guard: true` (the safety filter now also runs without obstacle mode: nearest steering that keeps 5 cm of
+  predicted footprint clearance, else slow down) and wider wall margins with obstacles (`mpc_wall_margin` 0.06,
+  `safety_margin_free` 0.05). A CBF would do the same job as this filter, which is already a rollout-based safety
+  filter on the footprint.
+
+**Next session, in this order:**
+1. `git pull`; `colcon build --packages-select ball_dribble --symlink-install`; `source install/setup.bash`.
+2. **Camera mount:** fix the droop (or re-measure). Then put the ball at 1 / 2 / 3 m and read the detector's
+   `pitch that fits` line. Set `cam_pitch_deg` in `config/ball.yaml` to that value if the mount stays as it is. Record
+   the camera bag of §5e step 4 (30–60 s) so the detector can be tuned offline (`scripts/ball_detect_tune.py`).
+3. **Motor stops (type 1):** before driving, find what else can command the motor:
+   ```bash
+   ros2 topic info /drive -v          # who publishes /drive (should be ball_push_node only)
+   ros2 node list                     # any safety / AEB / teleop node?
+   ros2 param dump /ackermann_mux     # (if the mux runs) topics, priorities, timeouts, locks
+   ```
+   Then drive as before and record, in addition to the §5e topics:
+   ```bash
+   ros2 bag record -s mcap -o drive_dbg_$(date +%m%d_%H%M) /drive /teleop /joy /ackermann_cmd \
+       /commands/motor/speed /commands/motor/brake /commands/servo/position /sensors/core /odom /pf/pose/odom /scan \
+       /ball/position /ball_push_node/mode /ball_push_node/ball /lidar_obstacles /rosout
+   ```
+   (`/sensors/core` has the VESC voltage, currents and fault code; `/commands/motor/*` is what actually reaches the
+   VESC.) Watch the `ball_push_node` log for the new motor warning, and note the time when the car stops.
+4. Drive `car.launch.py` (no obstacles), then `obstacles:=true lidar_obstacles:=true`, both at 0.5 m/s, recording the
+   bag of step 3. In the `lidar_obstacle_node` log, `cleared (seen through / stale)` counts the removed obstacles.
+5. Obstacle laps: `params:=car_lap.yaml` is now **0.8 m/s** (simulation: 7/7 laps; 1.0 m/s: 4/7), only after 0.5 m/s
+   (car_obstacles.yaml) works.
+6. Optional: `phantom_time: 0.5` in `config/ball.yaml` (a ball estimate in clear view of the camera that is not
+   detected for 0.5 s counts as lost). It is off by default because it is not tested on the car yet.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

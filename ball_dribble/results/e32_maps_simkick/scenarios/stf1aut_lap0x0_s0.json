@@ -1,0 +1,41 @@
+{
+ "name": "stf1aut_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "stf1aut",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/st_f1aut.csv",
+ "start_s": 66.28762073021575,
+ "target_s": 64.78762073021574,
+ "target_xy": [
+  14.85899982694991,
+  -15.010000272035017
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  14.428358049675435,
+  -14.116091955227212,
+  1.9216184009145445
+ ],
+ "ball_xy": [
+  14.25373936052978,
+  -13.638940068087432
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 400.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}
