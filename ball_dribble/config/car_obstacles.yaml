@@ -14,6 +14,7 @@ ball_push_node:
     avoid_async: 1             # planner in a background thread: the 20 Hz control tick never waits for a replan
     search_unseen_speed: 0.4
     unstick_time: 2.0          # back up when wedged (the car reverses at unstick_speed 0.3 m/s for unstick_dist 0.7 m)
-    safety_margin_free: 0.02
+    safety_margin_free: 0.05   # 2026-12-04: 0.02 -> 0.05, and walls 0.03 -> 0.06 (car went into walls at times; checked in
+    mpc_wall_margin: 0.06      # sim with the VESC deadband: same success, 0 collisions, EXPERIMENT_LOG E30)
     safety_governor: true
     # target_x / target_y (map frame) make the car stop the ball on a target; leave unset to dribble round the loop.

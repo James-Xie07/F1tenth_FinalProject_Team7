@@ -137,3 +137,49 @@ def test_confirmed_obstacle_is_kept_when_only_a_sliver_is_visible():
         r = simulate_scan((x, 0.0, 0.0), walls, [o, blocker], 0.0, det.lidar, rng)
         det.update(r, scan_angles(det.lidar), (x, 0.0, 0.0))
     assert any(math.hypot(q.x - o.x, q.y - o.y) < 0.2 for q in det.obstacles())
+
+
+# ---- obstacle memory (2026-12-04, owner: "if a newer scan shows no obstacle where one was remembered, remove it") ----
+def test_seen_through_obstacle_is_cleared_quickly():
+    """A remembered obstacle whose place the scan now sees through (it moved, a person walked on) is dropped within
+    clear_scans scans, although a detection nearby (a second object 0.4 m away) keeps resetting the plain `forget` count."""
+    rng = np.random.default_rng(3)
+    walls = Corridor()
+    a, b = Obstacle('circle', 3.0, 0.3, radius=0.15), Obstacle('circle', 3.0, -0.25, radius=0.08)
+    for clear, expect in ((0, 2), (3, 1)):
+        det = _car_det(walls, clear_scans=clear, stale_time=0.0)
+        drive(det, [a, b], [0.0] * 6, rng)
+        assert len(det.obstacles()) == 2
+        found = drive(det, [b], [0.0] * 5, rng)                                  # a is gone: 5 scans of free space
+        assert len(found) == expect, (clear, found)
+        if clear:
+            assert abs(found[0].y - b.y) < 0.1                                   # the one that is still there stays
+
+
+def test_hidden_obstacle_is_not_cleared():
+    """An obstacle hidden behind a nearer object is not 'seen through': it stays remembered."""
+    rng = np.random.default_rng(4)
+    walls = Corridor()
+    far, near = Obstacle('circle', 4.0, 0.0, radius=0.15), Obstacle('circle', 1.5, 0.0, radius=0.25)
+    det = _car_det(walls)
+    drive(det, [far], [0.0] * 6, rng)
+    assert len(det.obstacles()) == 1
+    found = drive(det, [far, near], [0.0] * 40, rng)                            # near one now hides the far one
+    assert any(abs(o.x - 4.0) < 0.3 for o in found)
+
+
+def test_stale_obstacle_behind_the_car_is_dropped():
+    rng = np.random.default_rng(5)
+    walls = Corridor()
+    o = Obstacle('circle', 1.5, 0.4, radius=0.12)
+    det = _car_det(walls, stale_time=1.0)                                       # 40 scans/s: 1 s = 40 scans
+    drive(det, [o], [0.0] * 6, rng)
+    assert len(det.obstacles()) == 1
+    lid, ang = det.lidar, scan_angles(det.lidar)
+    pose = (5.0, 0.0, 0.0)                                                      # 3.5 m past it: behind, out of view
+    for _ in range(30):
+        det.update(simulate_scan(pose, walls, [o], 0.0, lid, rng), ang, pose)
+    assert len(det.obstacles()) == 1                                            # < 1 s: kept
+    for _ in range(20):
+        det.update(simulate_scan(pose, walls, [o], 0.0, lid, rng), ang, pose)
+    assert det.obstacles() == []

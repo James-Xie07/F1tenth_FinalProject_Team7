@@ -1,0 +1,1 @@
+12 scenarios, controller improved, overrides {'min_drive_speed': 0.3, 'mpc_wall_margin': 0.06, 'safety_margin_free': 0.05, 'ball_wall_reject': 0.05}

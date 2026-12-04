@@ -1,0 +1,10 @@
+image: st_race2.png
+resolution: 0.05
+origin:
+- -13.115
+- -10.466
+- 0.0
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+source: SpatialTrajoptRacing-main/maps/race2_remapped_edited.pgm

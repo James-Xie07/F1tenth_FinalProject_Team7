@@ -16,8 +16,11 @@ points near a wall to the map wall: a few cm = good localisation; >~0.08 m = the
 phantom obstacles), pose age at the scan, clusters rejected (narrow = ball-sized, large), tracks dropped (moving,
 large, ball).  The pose is interpolated to the scan time from the last poses (`pose_interp`).
 
-Obstacles must be tall enough to cross the LiDAR's scan plane.  Static obstacles are remembered once confirmed and
-dropped when they should be visible but are not seen for `forget` scans (an obstacle that was moved).
+Obstacles must be tall enough to cross the LiDAR's scan plane.  Static obstacles are remembered once confirmed (so an
+obstacle hidden behind the held ball or another obstacle is not forgotten) and dropped when (a) the scan sees through
+where they were for `clear_scans` scans in a row (free space: the obstacle moved, a person walked on, a phantom), (b)
+they should be visible but are not detected for `forget` scans, or (c) they were not detected for `stale_time` s and are
+more than `stale_dist` away (out of view behind the car).
 
     ros2 run ball_dribble lidar_obstacle_node
     (or: ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true)
@@ -134,7 +137,7 @@ class LidarObstacleNode(Node):
         self.detector.lidar.range_min, self.detector.lidar.range_max = msg.range_min, msg.range_max
         self.detector.lidar.fov = float(angles[-1] - angles[0]) if len(angles) > 1 else self.detector.lidar.fov
         pose = self.pose_at(t_scan)
-        obs = self.detector.update(ranges, angles, pose, self.ball)
+        obs = self.detector.update(ranges, angles, pose, self.ball, t=t_scan)
         self._stats(t_scan, msg.header.stamp)
         out = MarkerArray()
         clear = Marker()
@@ -176,10 +179,11 @@ class LidarObstacleNode(Node):
             self.get_logger().info(
                 'scans %d | obstacles %d (tracks %d) | non-wall pts/scan %.1f, ball pts/scan %.1f | wall residual median '
                 '%.3f p90 %.3f m | pose age at scan median %+.3f s | clusters rejected: narrow %d large %d | tracks dropped: '
-                'moving %d large %d ball %d' % (st['n'], len(self.detector.obstacles()), len(self.detector.tracks),
+                'moving %d large %d ball %d cleared (seen through / stale) %d' % (st['n'], len(self.detector.obstacles()), len(self.detector.tracks),
                                                  st['nonwall'] / st['n'], st['ball_pts'] / st['n'], np.nanmedian(res),
                                                  np.nanpercentile(res, 90), float(np.median(st['age'])), st['narrow'],
-                                                 st['large'], dr.get('moving', 0), dr.get('large', 0), dr.get('ball', 0)))
+                                                 st['large'], dr.get('moving', 0), dr.get('large', 0), dr.get('ball', 0),
+                                                 dr.get('cleared', 0)))
             self._st = dict(n=0, nonwall=0, resid=[], age=[], narrow=0, large=0, ball_pts=0, t_log=now)
 
 

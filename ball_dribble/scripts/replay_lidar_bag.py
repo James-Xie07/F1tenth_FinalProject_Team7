@@ -146,7 +146,7 @@ def main():
             for k, d in dets.items():
                 d.lidar.range_min, d.lidar.range_max = m.range_min, m.range_max
                 d.lidar.fov = float(ang[-1] - ang[0])
-                d.update(r, ang, pose, ball)
+                d.update(r, ang, pose, ball, t=ts)
                 st = d.stats
                 ac = acc[k]
                 ac['n'] += 1

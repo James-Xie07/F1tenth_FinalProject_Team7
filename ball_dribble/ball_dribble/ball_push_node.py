@@ -312,11 +312,32 @@ class BallPushNode(Node):
             self.get_logger().error(f'controller error, stopped: {exc!r}', throttle_duration_sec=1.0)
             return
         self.publish_drive(v_cmd, steer)
+        self._check_motor(v_cmd)
         info = self.pusher.info
         self.mode_pub.publish(String(data=info['mode']))
         self.publish_marker(info)
         if self.plan_pub is not None and self.pusher.path is not self.plan_sent:
             self.publish_plan()
+
+    def _check_motor(self, v_cmd):
+        """Warn when /drive asks for >= 0.3 m/s but the VESC speed (/odom) stays at 0 for > 0.7 s: something between
+        /drive and the motor is holding the car (a higher-priority mux input, the joystick link, an AEB/safety node, a
+        VESC fault), not the controller.  Bag lidar_dbg_1203_1648: 16.5 s of such stops at 0.5 m/s with free space."""
+        with self.lock:
+            vs, vw = self.vesc_speed, self.vesc_wall
+        now = time.monotonic()
+        if vs is None or vw is None or now - vw > float(self.p['vesc_timeout']) or v_cmd < 0.3 or abs(vs) > 0.02:
+            if getattr(self, '_motor_t0', None) is not None and now - self._motor_t0 > 0.7:
+                self.get_logger().warning('motor moving again after %.1f s held at 0 m/s' % (now - self._motor_t0))
+            self._motor_t0 = None
+            return
+        if getattr(self, '_motor_t0', None) is None:
+            self._motor_t0 = now
+        elif now - self._motor_t0 > 0.7:
+            self.get_logger().warning(
+                '/drive asks %.2f m/s but the VESC speed has been 0 for %.1f s: the command is not reaching the motor '
+                '(mux priority input / joystick link / safety node / VESC fault?), not a controller stall'
+                % (v_cmd, now - self._motor_t0), throttle_duration_sec=1.0)
 
     def publish_plan(self):
         """The active ball path around the car (2 m behind to 8 m ahead), as a LINE_STRIP."""

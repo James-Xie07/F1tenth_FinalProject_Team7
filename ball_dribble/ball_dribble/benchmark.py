@@ -264,6 +264,8 @@ def main(argv=None):
     ap.add_argument('--cam', action='append', default=[],
                     help='simulated camera override CameraParams key=value (angles in degrees with a _deg suffix), '
                          'e.g. --cam pitch_deg=18')
+    ap.add_argument('--car', action='append', default=[],
+                    help='simulated car override CarParams key=value, e.g. --car speed_deadband=0.2 (the real VESC)')
     ap.add_argument('--obs-range', type=float, default=None,
                     help="ideal perception: report obstacles this far ahead (scenario default 4 m; the LiDAR detector: 8 m)")
     ap.add_argument('--t-max', type=float, default=None, help='cap every scenario at this simulated time [s]')
@@ -301,6 +303,12 @@ def main(argv=None):
         overrides = {**LEGACY_CFG, **overrides}
         ball_kw = dict(LEGACY_BALL)
         run_kw.update(car_prm=CarParams(**LEGACY_CAR), scoop_apex=LEGACY_SCOOP_APEX_X, cam_prm=CameraParams(**LEGACY_CAMERA))
+    if a.car:
+        car_kw = dict(run_kw['car_prm'].__dict__) if 'car_prm' in run_kw else {}
+        for it in a.car:
+            k, v = it.split('=', 1)
+            car_kw[k] = float(v)
+        run_kw['car_prm'] = CarParams(**car_kw)
     if a.sim_roll_decel is not None:
         ball_kw['roll_decel'] = a.sim_roll_decel
     if ball_kw:

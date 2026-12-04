@@ -138,6 +138,17 @@ class Config:
     unstick_dist: float = 0.7          # how far to back up [m]
     unstick_speed: float = 0.3         # reverse speed [m/s]
     unstick_margin: float = 0.03       # footprint clearance kept while reversing [m]
+    wall_guard: bool = False           # run the safety filter (map walls; with obstacle_mode also obstacles) when obstacle_mode
+                                       # is off too: the original controller has no wall check at all (real car 2026-12-03:
+                                       # 'the car still went into the wall at times').  Margins: safety_margin(_free)
+    ball_wall_reject: float = 0.0      # > 0: ignore ball detections whose centre is deeper than this (+ 0.02 m per metre of
+                                       # range) inside a mapped wall [m] (bag lidar_dbg_1203_1648: 16 % of the detections,
+                                       # 2-4 m ahead on the wall, sent the car after phantom balls).  Real car: 0.05
+    min_drive_speed: float = 0.0       # real-car motor deadband (0 = off): a forward command below this that is meant to MOVE
+                                       # the car (not to stop it) is raised to this.  The real VESC does not turn below
+                                       # ~0.2 m/s; from standstill the MPC asks for ~0.07 m/s (one tick of acceleration),
+                                       # the car stays put, and the controller asks for 0.07 again: the 'PUSH stall' and
+                                       # the creeping final approach of bag lidar_dbg_1203_1648.  Real car: 0.3
     recover_reverse: bool = False      # (obstacle_mode, unstick_* settings) a ball lost from view while its estimate is close
                                        # (beside the scoop, out of the camera's view) -> back up to see it again instead of
                                        # SEARCHing forward along the path (a forward-only car then needs a lap)
@@ -586,6 +597,16 @@ class BallPusher:
         self.kick_log = []                 # (t, decision dict) for analysis
 
     def observe(self, t_meas, z_car):
+        if self.cfg.ball_wall_reject > 0 and self.walls is not None and self.tracker.hist:
+            # a detection whose centre lies inside a mapped wall cannot be the ball (false positive on the wall, its
+            # floor reflection): ignored.  Tolerance grows with range (depth / pose error).
+            zc = np.asarray(z_car, float)
+            zw = car_to_world(self.tracker.pose_at(t_meas)[:3], zc)[0]
+            wf = self.walls.sdist if hasattr(self.walls, 'sdist') else self.walls.dist
+            tol = self.cfg.ball_wall_reject + 0.02 * float(np.hypot(*zc))
+            if float(wf(np.array([zw[0]]), np.array([zw[1]]))[0]) < -tol:
+                self.wall_rejected = getattr(self, 'wall_rejected', 0) + 1
+                return
         self.tracker.update(t_meas, z_car)
 
     # ---- obstacles and target (obstacle_mode) ----
@@ -1273,6 +1294,7 @@ class BallPusher:
         blocked_stop = False
         mpc_failed = False
         v_des = None
+        v_plan = None                                                       # PUSH: speed plan before the MPC
         if obstacle_mode:
             if self.obs_world is not None:
                 self.obs_world.set_time(t)
@@ -1359,6 +1381,7 @@ class BallPusher:
                             v_target = self.kick_plan['v_release']
                             kick_path = copy.copy(self.path)
                             kick_path.v_ref = np.full(len(self.path.v_ref), v_target)
+            v_plan = v_target
             if self.push_mpc is None:
                 steer, _ = self._stanley(rider, pc[2], v, s_proj=progress)
             else:
@@ -1467,12 +1490,16 @@ class BallPusher:
                 v_target = cfg.search_unseen_speed                             # creep along the obstacle-free path to find it
             up = 0.8
 
+        v_intent = v_plan if v_plan is not None else v_target                 # what the mode wants (PUSH: the speed plan)
         self._slew(max(v_target, 0.0), dt, up, down)
         if mode == 'PUSH' and self.push_mpc is not None:
             self.v_cmd = min(self.v_cmd, self.push_mpc.cfg.max_speed)
+        floor = cfg.min_drive_speed
+        if floor > 0.0 and 0.02 < self.v_cmd < floor and v_intent > 0.05 and (mode != 'PUSH' or v_intent >= floor):
+            self.v_cmd = min(floor, cfg.max_speed)                             # move, or not at all (motor deadband)
         steer = float(np.clip(steer, -cfg.max_steer, cfg.max_steer))
         fired = False
-        if obstacle_mode:
+        if obstacle_mode or (cfg.wall_guard and self.walls is not None):
             v_safe, steer_safe, fired = self._safety_filter(pc, predicted_speed, self.v_cmd, steer, t, mode=mode,
                                                             mpc_ok=self.push_mpc is not None and not mpc_failed)
             if fired:

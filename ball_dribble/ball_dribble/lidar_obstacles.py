@@ -54,6 +54,16 @@ class DetectorParams:
                                    # but up to ~6-9 cm of a box can stick out; off by default)
     unseen_pad: float = 0.02       # extra radius for the part of the object no viewpoint has seen [m]
     forget: int = 15               # scans in which a confirmed track should have been seen but was not -> dropped
+    # --- free-space clearing (0 = off): the scan SEES THROUGH a remembered obstacle -> it is gone (moved, a person who
+    # walked on, a phantom).  Positive evidence, unlike `forget` (only "not detected", which any detection associated
+    # with the track resets).  Beams aimed at the core of the track's circle (clear_core x radius) that return from
+    # beyond its far side (+ clear_margin), or not at all, in clear_frac of those beams for clear_scans scans in a row.
+    clear_scans: int = 0
+    clear_core: float = 0.6
+    clear_margin: float = 0.15
+    clear_frac: float = 0.8
+    stale_time: float = 0.0        # a track not detected for this long [s] and farther than stale_dist from the LiDAR is
+    stale_dist: float = 2.0        # dropped (0 = off): out of view (behind the car) it can never be cleared otherwise
     # --- real-car robustness (0 = off; the real-car values are in config/ball.yaml; see REAL_CAR_GUIDE "LiDAR obstacles")
     wall_reject_per_m: float = 0.0  # wall_reject grows by this per metre of range (pose yaw error / scan-pose timing:
                                     # 0.02 rad of yaw error moves a wall point 10 cm at 5 m) [m/m]
@@ -77,8 +87,10 @@ class DetectorParams:
 # /lidar_obstacles log showed obstacles on an empty track): the ball is never an obstacle (min_width, ball_track_clear,
 # a wider ball_exclude), people / the pushed ball are not static (move_tol, max_track_radius), wall points with pose
 # error stay walls at long range (wall_reject_per_m). confirm stays 3: 5 confirmed obstacles too late (E28); move_tol off (E28).
+# Free-space clearing (clear_scans 3) and stale_time 20 s added 2026-12-04 (bag lidar_dbg_1203_1648: a track the scan
+# saw through in 26 of 30 scans stayed reported ~2 s; obstacles behind the car were never re-checked).
 CAR_DETECTOR = dict(wall_reject=0.12, wall_reject_per_m=0.02, min_width=0.10, ball_exclude=0.25, ball_track_clear=0.12,
-                    max_track_radius=0.5, move_tol=0.0, confirm=3)
+                    max_track_radius=0.5, move_tol=0.0, confirm=3, clear_scans=3, stale_time=20.0)
 
 
 def scan_angles(prm):
@@ -181,9 +193,13 @@ class LidarObstacleDetector:
             dets.append((m + away * (rad - p.radius_pad) * 0.8, rad, q))
         return dets
 
-    def update(self, ranges, angles, lidar_pose, ball_xy=None):
-        """One scan -> list of confirmed static obstacles (Obstacle circles, map frame)."""
+    def update(self, ranges, angles, lidar_pose, ball_xy=None, t=None):
+        """One scan -> list of confirmed static obstacles (Obstacle circles, map frame).  t: scan time [s] (default: scans
+        counted at the LiDAR rate), used by stale_time."""
         p = self.p
+        self._n_scans = getattr(self, '_n_scans', 0) + 1
+        t = self._n_scans / max(self.lidar.rate, 1e-3) if t is None else float(t)
+        self._t = t
         dets = self.detect(ranges, angles, lidar_pose, ball_xy)
         used = set()
         if not hasattr(self, '_moving_zones'):
@@ -201,7 +217,7 @@ class LidarObstacleDetector:
                 moved = any(float(np.hypot(*(np.asarray(c) - z[0]))) < 0.5 for z in self._moving_zones)
                 self.tracks.append(dict(id=self._next_id, c=np.array(c, float), r=float(r), c1=np.array(c, float), r1=float(r),
                                         hits=1, misses=0, pts=np.array(q, float), anchor=None, cs=[np.array(c, float)],
-                                        moved=moved))
+                                        moved=moved, t_hit=t, clear=0))
                 self._next_id += 1
                 used.add(len(self.tracks) - 1)
             else:
@@ -212,6 +228,7 @@ class LidarObstacleDetector:
                 tr['pts'] = np.vstack([tr['pts'], q])[-p.max_points:]
                 tr['hits'] += 1
                 tr['misses'] = 0
+                tr['t_hit'] = t
                 if p.move_tol > 0:
                     if tr.get('hits_anchor', 0) > 10 ** 8:
                         pass
@@ -241,9 +258,28 @@ class LidarObstacleDetector:
             if np.isfinite(ranges[k]) and ranges[k] < dist - tr['r'] - 0.15:
                 continue                                         # occluded by something nearer
             tr['misses'] += 1
+        self.dropped = getattr(self, 'dropped', dict(moving=0, large=0, ball=0))
+        if p.clear_scans > 0 or p.stale_time > 0:
+            for tr in self.tracks:
+                if p.clear_scans > 0:
+                    tr['clear'] = tr.get('clear', 0) + 1 if self._sees_through(tr, ranges, ang_all, lidar_pose) else 0
+            lp = np.asarray(lidar_pose[:2], float)
+            keep = []
+            for tr in self.tracks:
+                cleared = p.clear_scans > 0 and tr.get('clear', 0) >= p.clear_scans
+                stale = (p.stale_time > 0 and t - tr.get('t_hit', t) > p.stale_time
+                         and float(np.hypot(*(tr['c'] - lp))) > p.stale_dist)
+                if not (cleared or stale):
+                    keep.append(tr)
+                    continue
+                self.dropped['cleared'] = self.dropped.get('cleared', 0) + 1
+                if cleared and t - tr.get('t_hit', -1e9) < 0.5:
+                    # detected a moment ago and now free space: it moved (a person walking on), so new tracks next to it
+                    # are moving too (as for tracks dropped as 'large')
+                    self._moving_zones.append([tr['c1'].copy(), 40])
+            self.tracks = keep
         self.tracks = [tr for tr in self.tracks if not (tr['misses'] >= p.forget or (tr['hits'] < p.confirm and tr['misses'] >= 3))]
         self._merge()
-        self.dropped = getattr(self, 'dropped', dict(moving=0, large=0, ball=0))
         keep = []
         for tr in self.tracks:
             if tr.get('moved'):
@@ -259,6 +295,29 @@ class LidarObstacleDetector:
                 keep.append(tr)
         self.tracks = keep
         return self.obstacles()
+
+    def _sees_through(self, tr, ranges, angles, lidar_pose):
+        """True if the beams aimed at the core of the track's circle pass beyond its far side (free space where the
+        obstacle was remembered).  Out of range / field of view, or too few beams: False (no evidence)."""
+        p = self.p
+        rel = tr['c'] - np.asarray(lidar_pose[:2], float)
+        d = float(np.hypot(*rel))
+        if d > p.max_range - 0.3 or d < p.car_exclude + tr['r'] + 0.05:
+            return False
+        b = math.atan2(rel[1], rel[0]) - lidar_pose[2]
+        b = (b + math.pi) % (2 * math.pi) - math.pi
+        half = math.asin(min(1.0, p.clear_core * tr['r'] / d))
+        if abs(b) + half > self.lidar.fov / 2:
+            return False
+        rr = np.asarray(ranges, float)
+        m = np.abs(angles - b) <= max(half, 1e-6)
+        valid = m & ~(np.isfinite(rr) & (rr <= self.lidar.range_min))          # invalid (too close) returns: no evidence
+        n = int(np.count_nonzero(valid))
+        if n < 2:
+            return False
+        r = rr[valid]
+        far = ~np.isfinite(r) | (r > d + tr['r'] + p.clear_margin) | (r >= self.lidar.range_max - 0.05)
+        return float(np.mean(far)) >= p.clear_frac
 
     def _fit(self, tr):
         """Circle of a track: the smallest circle enclosing the points seen from all viewpoints so far (Badoiu-Clarkson),
@@ -347,5 +406,5 @@ class SimLidarPerception:
             if self.ball_in_scan and ball_true is not None:
                 obs = obs + [Obstacle('circle', float(ball_true[0][0]), float(ball_true[0][1]), radius=float(ball_true[1]))]
             ranges = simulate_scan(lidar_pose(pose), self.walls, obs, t, self.lidar, self.rng)
-            self.last = self.det.update(ranges, self.angles, lidar_pose(pose_est if pose_est is not None else pose), ball_xy)
+            self.last = self.det.update(ranges, self.angles, lidar_pose(pose_est if pose_est is not None else pose), ball_xy, t=t)
         return self.last

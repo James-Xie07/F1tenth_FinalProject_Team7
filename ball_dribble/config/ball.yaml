@@ -18,6 +18,13 @@ ball_push_node:
     ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce
     kick_e_wall_lo: 0.547      # measured wall restitution: min 0.547, median 0.563, max 0.609
     kick_e_wall_hi: 0.609
+    # 2026-12-04, from bag lidar_dbg_1203_1648 (EXPERIMENT_LOG E30):
+    min_drive_speed: 0.3       # the VESC does not move the car below ~0.2 m/s (0.2-0.3: half the time). Without this the
+                               # MPC asked for 0.05-0.07 m/s from standstill forever (PUSH stall) and the final approach crept
+    wall_guard: true           # safety filter against the map walls also without obstacle_mode (0.3 ms per tick): the
+    safety_margin_free: 0.05   # nearest steering that keeps 5 cm of predicted footprint clearance, else slow down / stop
+    ball_wall_reject: 0.05     # ignore ball detections deeper than 0.05 m (+2 cm per m of range) inside a mapped wall:
+                               # 16 % of the detections in the bag, 2-4 m ahead on the right wall, sent the car after phantoms
 ball_detector_node:
   ros__parameters:
     cam_x: 0.295               # measured at the 19 deg mount (owner, 2026-12-01): RGB lens 29.5 cm ahead of the rear axle
@@ -45,4 +52,7 @@ lidar_obstacle_node:
     ball_track_clear: 0.12     # a ball-sized track (r <= 0.11) centred this close to the ball estimate: dropped [m]
     max_track_radius: 0.5      # a track that grows beyond this radius is a moving person / smeared wall: dropped [m]
     move_tol: 0.0              # off: a static box seen from changing viewpoints looked 'moving' and was dropped (E28)
+    clear_scans: 3             # free-space clearing: an obstacle whose place the scan SEES THROUGH for 3 scans in a row is
+                               # removed at once (moved, a person who walked on, a phantom); was only 'not detected for 15 scans'
+    stale_time: 20.0           # an obstacle not detected for 20 s and > 2 m away (behind the car, never re-checked) is dropped
     pose_interp: true          # pose interpolated to the scan time (stale poses put wall points off the walls in turns)

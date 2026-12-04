@@ -24,6 +24,7 @@ A scenario failing either is flagged `feasible = False`; the generator re-draws 
 a blocked passage on purpose.
 """
 import json
+import glob
 import math
 import os
 from dataclasses import asdict, dataclass, field
@@ -59,6 +60,12 @@ MAPS = {
                          path=os.path.join(PKG, 'paths', 'ball_path_levine2nd.csv')),
     'race2': dict(yaml=None, path=os.path.join(PKG, 'paths', 'ball_path.csv')),
 }
+# SpatialTrajoptRacing tracks (scripts/setup_trajopt_maps.py): maps/st_<name>.yaml + paths/st_<name>.csv -> map 'st<name>'
+for _y in sorted(glob.glob(os.path.join(PKG, 'maps', 'st_*.yaml'))):
+    _n = os.path.basename(_y)[3:-5]
+    _p = os.path.join(PKG, 'paths', 'st_%s.csv' % _n)
+    if os.path.exists(_p):
+        MAPS['st' + _n] = dict(yaml=_y, path=_p)
 _WALLS = {}
 
 

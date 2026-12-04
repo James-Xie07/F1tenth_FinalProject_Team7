@@ -757,3 +757,64 @@ Findings:
   scoop and raise the LiDAR if it sees the ball.
 * Regression set (E28 12 runs, IMPROVED 0.5 m/s, ball in scan, final car detector): 5/12, 0 collisions, the same as
   the no-ball old-detector reference.
+
+## E30 — Real-car bag lidar_dbg_1203_1648 (owner, 2026-12-03): stalls, ball avoidance, obstacle memory (2026-12-04)
+
+Bag: 99 s, `car.launch.py obstacles:=true lidar_obstacles:=true`, max_speed 0.5, deadman held throughout (owner).
+Topics: /scan, /pf/pose/odom (11 Hz: the particle filter runs at 11-15 iterations/s), /odom (VESC, 50 Hz), /drive, modes,
+/ball/position (2.8 Hz), /lidar_obstacles, ~/points, /rosout. Analysis scripts: scratch (replay of the detector on the bag
+in the venv, no ROS).
+
+Findings (all from the bag; "certain" = directly visible in the data):
+* **Two different stalls.**
+  (a) 16.5 s in 9 episodes where /drive asks 0.50 m/s, nothing is within 1 m ahead (scan ±40°), the car is 0.4-0.55 m
+  from the mapped walls, yet the VESC speed is exactly 0 (0.49 -> 0 within ~0.2 s, i.e. an active brake, then a sudden
+  restart after 1-5 s). Certain: the command does not reach the motor; not the controller, not a wall. Cause downstream
+  of /drive (mux priority input, joystick link, a safety/AEB node, VESC fault) -- not in the bag. ball_push_node now
+  warns live ("/drive asks ... but the VESC speed has been 0 ..."); REAL_CAR_GUIDE §5f lists what to record.
+  (b) Controller stall (certain, reproduced offline and in sim): the VESC does not turn below ~0.2 m/s (commands
+  < 0.1: moving 6 %, 0.1-0.2: 17 %, 0.2-0.3: 50 %, 0.3-0.4: 91 %). From standstill the MPC outputs one tick of
+  acceleration (~0.05-0.07 m/s); the car does not move, so it asks for the same again: 91-98 s in PUSH with the ball in
+  the scoop. The final APPROACH (touch speed 0.15) creeps / stops the same way (37-40 s).
+* **Ball "avoidance".** 16 % of the 282 ball detections lie INSIDE mapped walls (up to 0.36 m deep), 2-4 m ahead on the
+  right wall, plus static yellow false positives at the walls (5.15,-35.1), (9.75,-39.3). They flip the controller
+  between CHASE/APPROACH/SEARCH and stage the car behind a "ball" at the wall. The detector's pitch self-check reports
+  23-24° throughout (configured 19°: the camera drooped, owner), and the detection height grows with range exactly as a
+  4.5° pitch error predicts (z = 0.07 at 0.74 m, 0.2 at 2 m, 0.28 at 3 m): the ground-plane size check works with a
+  wrong plane.
+* **Obstacles.** Localisation was good (wall residual 1-3 cm). Remembered obstacles: 0 -> 7 tracks, mostly 0.15-0.3 m
+  from the corridor walls (real things the LiDAR sees, plus a trail of points along the upper wall that follows the car
+  over time: very likely a person walking alongside). Replay: one track was reported for 2 s although the scan saw through
+  it in 26 of 30 scans; the plain `forget` rule ("not detected for 15 scans in view") is reset by any detection associated
+  with the track. Tracks behind the car (outside the 270° FOV) are never re-checked. ball_push_node keeps no memory of its
+  own (DELETEALL each message), so all memory is the detector's.
+
+Changes (opt-in Config / DetectorParams fields; defaults keep earlier behaviour; real-car values in config/ball.yaml):
+* `min_drive_speed` (car 0.3): a forward command meant to move the car (mode intent > 0.05; PUSH: speed plan >= floor,
+  so target / blocked stops still stop) is raised to the floor. Unit test reproduces the 0.048 m/s PUSH stall.
+* Simulator: `CarParams.speed_deadband` (`benchmark --car speed_deadband=0.2`) and `steer_offset` (servo trim).
+* Detector free-space clearing `clear_scans` 3 (beams through the core of a remembered circle return from beyond its far
+  side, or not at all, for 3 scans -> dropped; a track detected < 0.5 s earlier leaves a moving zone, so a walking
+  person stays rejected) and `stale_time` 20 s (> 2 m away, not detected: dropped). Bag replay: obstacles reported mean
+  3.5 -> 1.2, end 6 -> 1; every remaining seen-through case is outside the scan's field of view.
+* `ball_wall_reject` (car 0.05 + 0.02 m per m of range): ball detections inside mapped walls ignored (bag: 26 of the 46
+  in-wall detections, none outside a wall).
+* `wall_guard` (car true, safety_margin_free 0.05): the safety filter (footprint rollout, nearest steering that keeps the
+  margin, else slow / stop: already a discrete CBF-style filter) also without obstacle_mode. 0.3 ms per tick.
+  car_obstacles.yaml: mpc_wall_margin 0.03 -> 0.06, safety_margin_free 0.02 -> 0.05.
+* ball_push_node: motor-not-following-/drive warning.
+
+Simulation checks (E28 regression set, 12 runs, IMPROVED 0.5 m/s, `--perception lidar --lidar-ball --lidar-det car`):
+
+| run | success | vehicle collisions | lap5x2 | folder |
+|---|---|---|---|---|
+| E28 reference (no deadband) | 5/12 | 0 | 2/2, 140.0 s | e28_ball_car |
+| + free-space clearing (no deadband) | 5/12 | 0 | 2/2, 139.9 s | e30_clear |
+| VESC deadband 0.2, old controller | 3/12 | 0 | **0/2 stalled at the start** (the bag's PUSH stall) | e30_db02 |
+| deadband 0.2 + min_drive_speed 0.3 | 6/12 | 0 | 2/2, 127.7 s | e30_db02_floor |
+| deadband + floor + wall margins + ball_wall_reject (= car config) | 5/12 | 0 | 2/2, 126.8 s | e30_carcfg |
+
+Original controller (car.launch.py without obstacles), lap0x0 + level0 s0-s4: reference 6/6; with deadband + floor 6/6 and
+~1 s faster each; + wall_guard identical (the guard never had to act); with a 0.05 rad servo trim also 0 wall contacts
+(e30_base_*, e30_trim_*). The sim does not reproduce the real wall contacts; the likeliest real cause in the bag is the
+car staging behind in-wall phantom balls (ball_wall_reject), plus localisation lag (PF at 11 Hz).

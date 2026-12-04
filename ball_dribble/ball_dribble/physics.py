@@ -209,6 +209,9 @@ class CarParams:
     max_accel: float = 4.0
     max_brake: float = 2.0         # the real car brakes weakly (measured median ~0.9 m/s^2)
     cmd_latency: float = 0.06      # drive command -> actuator [s] (measured, 2026-11-30)
+    steer_offset: float = 0.0      # servo trim error: the wheels sit this far from the commanded angle [rad] (0 = off)
+    speed_deadband: float = 0.0    # |speed command| below this -> the motor does not turn (0 = off).  Real VESC (bag
+                                   # lidar_dbg_1203_1648): < 0.2 m/s the car stands / stops, 0.2-0.3 only half the time
 
 
 class Car:
@@ -233,12 +236,13 @@ class Car:
         while self.queue and self.queue[0][0] <= t:
             _, self.v_cmd, self.s_cmd = self.queue.pop(0)
         p = self.prm
-        target = float(np.clip(self.s_cmd, -p.max_steer, p.max_steer))
+        target = float(np.clip(self.s_cmd + p.steer_offset, -p.max_steer, p.max_steer))
         d_delta = np.clip((target - self.delta) / p.steer_tau, -p.steer_rate, p.steer_rate) * dt
         self.delta += d_delta
-        a = np.clip((self.v_cmd - self.v) / p.speed_tau, -p.max_brake, p.max_accel)
+        v_cmd = self.v_cmd if abs(self.v_cmd) >= p.speed_deadband else 0.0
+        a = np.clip((v_cmd - self.v) / p.speed_tau, -p.max_brake, p.max_accel)
         v_new = self.v + a * dt
-        if (self.v >= 0) != (v_new >= 0) and abs(self.v_cmd) < 1e-3:      # stopping: do not pass through zero
+        if (self.v >= 0) != (v_new >= 0) and abs(v_cmd) < 1e-3:      # stopping: do not pass through zero
             v_new = 0.0                                                      # (was: snapped any reversing car to 0)
         self.yaw_rate = v_new * math.tan(self.delta) / p.wheelbase
         self.yaw += self.yaw_rate * dt

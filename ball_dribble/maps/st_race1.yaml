@@ -1,0 +1,10 @@
+image: st_race1.png
+resolution: 0.05
+origin:
+- -7.622
+- -13.66
+- 0.0
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+source: SpatialTrajoptRacing-main/maps/race1.pgm
