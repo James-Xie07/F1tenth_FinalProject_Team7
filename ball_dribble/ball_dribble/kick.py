@@ -232,11 +232,38 @@ def _runup(path, s_from, s_release, v_from, accel, max_speed=None, ds=0.1):
 
 
 def plan_release(path, s_from, v_from, s_release, walls=None, obstacles=(), prm=None, e_walls=(0.45, 0.85), accel=1.0,
-                 max_speed=None, margin=0.5, **kw):
+                 max_speed=None, margin=0.5, solenoid_dv=0.0, **kw):
     """Planned kick: from the decision point (s_from, speed v_from, ball held) the car dribbles WITHOUT the ball-hold
     braking up to s_release (it only accelerates, up to max_speed / its car-only profile), releases the ball there along
     the path heading, then follows and re-catches it (kick_decision's model).  Compared with dribbling from s_from under
-    the ball-hold profile.  Returns kick_decision's dict plus t_to_release, v_release, J_dribble_total, J_kick_total."""
+    the ball-hold profile.  Returns kick_decision's dict plus t_to_release, v_release, J_dribble_total, J_kick_total.
+
+    solenoid_dv > 0 (E35, a solenoid kicker; simulation model): no run-up - the car dribbles under the ball-held profile
+    to s_release and the plunger adds dv (the best of 1/4 .. 4/4 of solenoid_dv: a variable pulse) to the ball; the car
+    does not brake to let it go (release_loss 0).  v_release is then the CAR speed and 'dv' the kick."""
+    if solenoid_dv > 0:
+        t_r, v_c = travel_time(path, s_from, s_release, v_from, path.v_ref, accel, return_v=True)
+        xy, yaw = path.at(s_release)[:2]
+        best = None
+        for f in (0.25, 0.5, 0.75, 1.0):
+            vb = v_c + f * solenoid_dv
+            d = kick_decision(path, xy, (vb * math.cos(yaw), vb * math.sin(yaw)), (s_release - 0.5) % path.length, v_c,
+                              walls=walls, obstacles=obstacles, prm=prm, e_walls=e_walls, accel=accel, margin=0.0,
+                              release_loss=0.0, **kw)
+            d.update(t_to_release=t_r, v_release=v_c, dv=f * solenoid_dv)
+            if not math.isfinite(d['J_kick']):
+                d['kick'] = False
+                if best is None:
+                    best = d
+                continue
+            d['J_kick_total'] = t_r + d['J_kick']
+            d['J_dribble_total'] = travel_time(path, s_from, d['s_cmp'], v_from, path.v_ref, accel)
+            d['kick'] = bool(d['J_kick_total'] + margin < d['J_dribble_total'])
+            d['reason'] = 'ok' if d['kick'] else 'dribbling is faster'
+            if best is None or 'J_kick_total' not in best or \
+                    d['J_dribble_total'] - d['J_kick_total'] > best['J_dribble_total'] - best['J_kick_total']:
+                best = d
+        return best
     t_r, v_r = _runup(path, s_from, s_release, v_from, accel, max_speed)
     xy, yaw = path.at(s_release)[:2]
     d = kick_decision(path, xy, (v_r * math.cos(yaw), v_r * math.sin(yaw)), (s_release - 0.5) % path.length, v_r,

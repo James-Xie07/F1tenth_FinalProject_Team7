@@ -1,0 +1,1 @@
+11 scenarios, controller lap, overrides {'max_speed': 0.8, 'mpc_max_speed': 0.8, 'chase_speed': 0.9, 'ablate_planner': True}

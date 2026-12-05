@@ -155,3 +155,13 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Kicking at speed (relaxed planner): chosen and released on 18 tracks, but the kicked ball is re-caught only 3 of
       22 times; predicted vs actual saving: +13.7 / +11.1 s predicted, -7.4 / -8.0 s actual (E34)
 - [x] Videos 24-38 (fast laps, obstacles, a kick, 9 failure cases) + make_video --minimap / --duration
+
+## Round 5c (owner messages 2026-12-04: kick aids; presentation overview + ablations)
+- [x] Solenoid kicker model (`kick_solenoid_dv`, planner + simulator) and wider / longer-range cameras on the 23 tracks:
+      no kick saves time; the re-catch fails because the car overtakes the wall-bounced ball and drives on (E35, clip 39)
+- [x] `_stop_is_clear` uses the commanded speed too (recovery reverse rolled into walls while accelerating) (E35)
+- [x] `kick_follow` re-catch (opt-in) and its sweep (E35b)
+- [x] Look-reverse deadlock with an all-round sensor fixed; 360 deg runs repeated (E35c)
+- [x] Ablation study of the car configuration, one component at a time (`ablate_planner`, `ablate_safety_filter`, ...) (E36)
+- [x] PROJECT_OVERVIEW.md: problem, method, results, baseline, demos, ablations, challenges (for the presentation)
+- [ ] Team: record the whole method on the real car (PROJECT_OVERVIEW §5, REAL_CAR_GUIDE §5f)

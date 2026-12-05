@@ -210,6 +210,21 @@ def run(scn, cfg=None, dt=0.002, control_period=0.05, trace_dt=0.05, car_prm=Non
                 if not events or events[-1].get('kind') != 'controller_error' or t - events[-1]['t'] > 1.0:
                     events.append(dict(kind='controller_error', t=t, x=car.x, y=car.y, msg=repr(exc)[:120]))
             car.command(t, vc, sc)
+            imp = getattr(pusher, 'kick_impulse', 0.0)
+            if imp > 0:
+                # E35 solenoid model: a flat plunger at the scoop apex hits the ball along the car's heading, if the ball is
+                # seated in the scoop (within 4 cm of its pushed position, 5 cm of the centre line); +-5 % speed and
+                # +-0.03 rad direction scatter (1 sigma) for the stroke
+                pusher.kick_impulse = 0.0
+                c, s_ = math.cos(car.yaw), math.sin(car.yaw)
+                rel = ball_p - np.array([car.x, car.y])
+                bx, by = rel[0] * c + rel[1] * s_, -rel[0] * s_ + rel[1] * c
+                seated = abs(bx - x_b) < 0.04 and abs(by) < 0.05
+                if seated:
+                    hd = car.yaw + rng.normal(0, 0.03)
+                    ball_v = ball_v + imp * (1.0 + rng.normal(0, 0.05)) * np.array([math.cos(hd), math.sin(hd)])
+                events.append(dict(kind='solenoid' if seated else 'solenoid_miss', t=t, x=float(ball_p[0]),
+                                   y=float(ball_p[1]), dv=float(imp)))
             if hook is not None:                                  # debugging: inspect the controller at every tick
                 hook(t, pusher, car, ball_p.copy())
             eff_acc += ((vc - v_prev_cmd) / control_period) ** 2 * control_period

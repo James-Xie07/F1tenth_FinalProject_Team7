@@ -1053,3 +1053,122 @@ speed-up for long laps).
 Tests: pytest 49 passed; test/mock_ros_test.py passed; ROS smoke tests (ros_lidar_node_smoke, ros_detector_smoke)
 passed. Default behaviour (obstacle_mode false, and every preset other than SIMMAX / SIMMAXKICK) is unchanged: all new
 fields default to the previous behaviour.
+
+## E35 — What would make kicking pay: solenoid kicker, wider / longer-range camera (2026-12-04, simulation only)
+
+Owner (2026-12-04): would a solenoid ("hit it like a snooker ball") make kicking more likely to be used, and would a
+wider camera help? Run both. All on the 23 f1tenth_racetracks empty laps, SIMMAXKICK, `--car max_accel=5 --car
+max_brake=5 --obs-range 8`; control = `e34_empty_simmax` (dribbling, 23/23). `results/run_e35_kick_aids.sh`.
+
+**Solenoid model** (opt-in `kick_solenoid_dv`, default 0 = off). `kick.plan_release(solenoid_dv=)`: the car stays on the
+held-ball profile up to the release (no run-up) and the solenoid adds dv in {1/4, 1/2, 3/4, 1} x kick_solenoid_dv along
+the heading; release loss 0; the planner keeps the dv with the best predicted saving, and the release check uses v + dv.
+Simulator (`episode.py`): the impulse is applied only if the ball is seated (|bx - x_b| < 0.04 m, |by| < 0.05 m in the
+car frame), with 5 % speed and 0.03 rad direction scatter (events `solenoid` / `solenoid_miss`). **Cameras:** `--cam
+fov_deg=45 --cam max_range=8` (90 deg / 8 m; fov is the half angle) and `--cam fov_deg=180 --cam max_range=10` (all
+round, 10 m); the depth noise grows with range (0.004 + 0.004 r^2).
+
+| Sweep | Laps | Kicks released | Re-caught (after) | Collisions |
+|---|---|---|---|---|
+| E34 stock (`e34_empty_simmaxkick`) | 2/23 | 22 on 18 tracks | 3 | 0 |
+| `e35_kick_sol3` (solenoid 3 m/s) | 2/23 (IMS; Spa 238.0 s vs 233.2 dribbling) | 27 on 22 | 6 (5.8-139 s) | 1 wall (Moscow, reverse bug) |
+| `e35_kick_cam90` | 2/23 | 20 on 18 | 4 (3.8-284 s) | 1 wall (Zandvoort, reverse bug) |
+| `e35_kick_cam360` | 2/23 | 18 on 18 | 0 | 0 |
+| `e35_kick_sol3_cam360` | 1/23 | 24 on 22 | 3 (6.7-16.4 s) | 1 wall touch at ~0 m/s in a corner pocket (Silverstone) |
+| `e35_drib_cam90`, `e35_drib_cam360` (no kicks) | 23/23 | - | - | 0; identical to the control |
+
+Actual saving (the ball's progress 60 / 100 m past the release vs the dribble run): every re-caught kick lost time
+(solenoid: -7.5, -24.8, -4.8, -150 s; best case sol3+cam360 Spielberg -0.4 s). Solenoid: the planner's best predicted
+saving per lap fell from 5-17 s to 1.3-7 s: without a run-up the ball starts at most 3 m/s faster than the held-ball
+speed and then rolls out at the same 0.187 m/s^2 the profile already brakes at, so a kick buys little per corner.
+
+**Diagnosis of the re-catch failure** (clip 39, cam360 Brands Hatch; scratch `postkick.py`, `los.py`): after a 5 m/s
+release the ball hits the outer wall of the next corner (4.7 -> 2.6 m/s in 0.5 s) and the car, still at ~5 m/s,
+overtakes it. CHASE works on the signed path distance d; a ball behind the car with forward speed >= 1 m/s is not
+covered by `chase_back`, so CHASE drives on at up to 5 m/s: in effect a lap round to the ball. (The 360 deg sensor's 0
+re-catches were first read as "not a perception problem"; they were a look-reverse deadlock instead, found and fixed in
+E35c below.)
+
+**Reverse-start bug** (Moscow sol3, Zandvoort cam90): `_stop_is_clear` checked the stop distance with the measured speed
+while the car was still accelerating to its command (SEARCH 2.0 m/s / CHASE); the REVERSE manoeuvre then brakes at 1
+m/s^2 and rolled into the wall. Fix: use max(v, v_cmd) (unconditional; affects only `recover_reverse`, which LAP and the car config do not enable).
+Applied after the last E35 sweep had loaded its code, so E35 is consistent.
+
+**Follow-up: `kick_follow`** (opt-in; `kick_follow_gap` 1.0 m, `kick_follow_time` 30 s): for 30 s after a release (or
+until the ball is pushed for 1 s), CHASE limits the car to v_ball + sqrt(2 chase_brake (d - gap)) while the ball is
+ahead, and stops while the ball is up to chase_back + 2 m behind (it rolls back to the car). Smoke test (Brands Hatch,
+Sepang): 2 of 4 kicks re-caught (20.3, 10.9 s); Sepang +7.8 s at 100 m (-2.8 s at 60 m); both laps still lost the
+ball later. Full sweep: see E35b / E35c.
+
+Clips 42-44 (owner request): solenoid best case (Spielberg sol3+cam360, re-caught after 6.7 s, -0.4 s), Spa (re-caught
+after 12 s, lap 238.0 vs 233.2 s), typical failure (Sakhir: ball rests by the wall outside the view, car drives past).
+
+Also `ablate_planner` / `ablate_safety_filter` (default false) for E36.
+
+## E35b / E35c — kick_follow; a look-reverse deadlock with an all-round sensor (2026-12-04, simulation only)
+
+`results/run_e35b_kick_follow.sh`, `results/run_e35c_cam360_fix.sh`; the 23 empty laps as E35; control `e35b_drib`
+(SIMMAX after the `_stop_is_clear` fix: identical to `e34_empty_simmax`, 23/23, same lap times and losses).
+Analysis: kick -> re-catch time, and the ball's progress 60 / 100 m past the release vs the control.
+
+| Sweep | Laps | Kicks | Re-caught (after) | Ahead of dribbling |
+|---|---|---|---|---|
+| `e35b_kick_follow` | 3/23 (IMS, Monza, **Budapest 208.4 s with 3 kicks** vs 199.2 s) | 24 on 18 | **8** (9.9-20.3 s, one 287 s) | Sepang +7.8 s at 100 m (-2.8 at 60), Budapest +0.8 s at 100 m |
+| `e35b_kick_follow_sol3` | 1/23 | 28 on 22 | 8 (4 within 12-16 s, others 150-290 s) | none |
+| `e35b_kick_follow_cam360` | 2/23 | 18 on 18 | 0 | - (deadlock, below) |
+| `e35c_kick_cam360` (fix) | 3/23 (Melbourne 225.7 s) | 21 on 18 | 4 (9.6, 12.4, 14.0, 219 s) | none (best -4.3 s) |
+| `e35c_kick_follow_cam360` (fix) | 3/23 (Melbourne 224.9 s) | 21 on 18 | 4 (6.4-12.6 s) | Sepang +6.9 s at 60 m |
+
+**Deadlock with the 360 deg sensor** (all 360 deg sweeps of E35 / E35b): a ball resting up to chase_back behind the
+scoop -> CHASE starts the look-reverse (`_start_look_reverse`), which ends when the ball is detected (`_unstick_step`:
+"in view again"). The all-round sensor detects it at once, so it ended in the same tick and CHASE restarted it: the car
+stood still (60k+ REVERSE episodes < 0.25 s on 19-22 of 23 tracks; e.g. Sepang: ball 1.44 m behind from 30 s to the
+end). With the stock / 90 deg camera the ball behind is out of view and the reverse runs (Sepang: 4.4 s, re-caught).
+Fix: the look-reverse also needs the ball ahead of the camera (car-frame x > cam_x), always true for a camera of
+less than 180 deg (stock-camera Budapest / Sepang kick runs bit-identical after the fix). After it, 5.8k / 17k short
+episodes remain: the car stopped 0.3-0.6 m from a ball resting against a wall (Spa, Sochi, Nuerburgring, Montreal),
+the reverse blocked: the corner-pocket problem (E26), not addressed.
+
+Melbourne (both fixed 360 deg runs) is the only lap that finished faster with a kick (224.9-225.7 vs 232.0 s), but
+it reached the kick point 11.7 s ahead of the dribble run (the runs had diverged earlier: two recovered losses); from
+the kick point it took 69.8 s vs 64.4 s. The kick cost 5.4 s.
+
+Conclusion: the re-catch behaviour, not the sensor, limits kicking (kick_follow 3 -> 8 re-caught with the stock
+camera; the 360 deg sensor alone 3 -> 4); no kick pays over a lap. Clip 45: the Sepang kick of `e35b_kick_follow`.
+
+Tests: pytest 49 passed, mock_ros_test passed, ROS smoke tests (lidar node, detector) passed.
+
+## E36 — Ablation of the car configuration, one component at a time (2026-12-04, simulation)
+
+Owner (2026-12-04): ablation studies for the report. The deployed method (`config/car_lap.yaml` = benchmark LAP at 0.8
+m/s, `--perception lidar --lidar-det car`: the real-car LiDAR detector in the loop) on the closed Levine loop: the
+empty lap + `lap5x2` s0-s9 (14 obstacles each; s6-s9 never used in development), t_max 200 s.
+`results/run_e36_ablation.sh`; table `python3 results/ablsum.py results/e36_*`. New opt-in fields for it:
+`ablate_planner` (always the base path, no re-planning) and `ablate_safety_filter` (filter returns the commands
+unchanged); both default false.
+
+| Variant | Laps | Runs with obstacle collision (contacts) | Wall coll. | Ball-obs contacts | Losses | Median lap [s] |
+|---|---|---|---|---|---|---|
+| `e36_full` | **11/11** | 0 | 0 | 0 | 6 | 79.8 |
+| `e36_baseline` (original controller; keeps its own 0.5 m/s, the max_speed override does not reach it) | 1/11 | 10 (171) | 0 | 29 | 19 | 124.2 |
+| `e36_no_planner` | 8/11 | 0 | 0 | 0 | 13 | 81.7 |
+| `e36_no_safety` | 9/11 | 1 (1) | 2 | 0 | 4 | 79.5 |
+| `e36_no_ballhold` | 1/11 | 0 | 0 | 1 | 26 | 78.4 |
+| `e36_stanley` | 5/11 | 0 | 0 | 0 | 61 | 79.6 |
+| `e36_no_lagcomp` | 10/11 | 0 | 0 | 0 | 10 | 79.7 |
+| `e36_no_reserve` | 10/11 | 0 | 0 | 0 | 10 | 79.9 |
+| `e36_lidar4m` | 10/11 | 0 | 0 | 0 | 3 | 79.2 |
+| `e36_no_unstick` | 11/11 | 0 | 0 | 0 | 4 | 79.8 |
+
+* No planner: the MPC's own soft obstacle constraints (push_mpc obstacle rows) still dodge obstacles near the path
+  (car path error up to 0.57 m); on s1 / s4 / s7 an obstacle needs a wider detour, the safety filter holds the car in
+  front of it (2910-3821 interventions), the ball is lost, and 145-194 s of SEARCH do not find it. Successful laps 81.1-82.6 s.
+  It finishes s0 and s5 faster than the full method (82.5 / 82.3 vs 113.5 / 165.2 s, where the full method lost and
+  recovered the ball): single losses are chaotic.
+* No safety filter: 0 interventions; s7 hits an obstacle at 81 s, s6 at 163 s; 2 wall collisions.
+* No ball hold in the MPC: 26 losses, 10 laps end in SEARCH. Stanley: 61 losses, 6 fail.
+* Lag compensation / reserve / 4 m range: each fails one different lap (one loss, then 130-160 s of search without
+  finding the ball); within run-to-run noise at 0.8 m/s. These were added for higher speeds (E15, E24, E34).
+* Unstick: the full method reversed once (s0, 7.2 s); without it s0 also finishes (108.6 vs 113.5 s). No effect here.
+
+Demo clips 40 (full method, s7, 80.2 s) and 41 (baseline, s7: first obstacle hit at 8.4 s).

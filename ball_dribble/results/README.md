@@ -57,3 +57,37 @@ work (they now run on the measured plant unless `--legacy` is added).
 | `e34_kick_phantom` | E34: SIMMAXKICK + phantom_time 0.5 on 6 kick tracks (no change: 0/6) |
 | `e34_obs_simmax_v1.5` | the same 16 obstacle laps, SIMMAX with the held-ball speed capped at 1.5 m/s |
 | `e34_conf1`, `e34_conf3` | E34: safety_confirm 1 vs 3 on the 4 early obstacle collisions (40 s) |
+
+### E35 (2026-12-04): kick aids, SIMULATION ONLY (23 f1tenth_racetracks empty laps, SIMMAXKICK; `run_e35_kick_aids.sh`)
+| Folder | What |
+|---|---|
+| `e35_kick_sol3` | + solenoid kicker, up to 3 m/s (`kick_solenoid_dv=3`) |
+| `e35_kick_cam90`, `e35_kick_cam360` | + camera 90 deg / 8 m, all-round / 10 m (`--cam fov_deg=45|180 --cam max_range=8|10`); the 360 deg runs hit the look-reverse deadlock (E35c) |
+| `e35_kick_sol3_cam360` | both (deadlock as above) |
+| `e35_drib_cam90`, `e35_drib_cam360` | SIMMAX (no kicks) with the two cameras: identical to `e34_empty_simmax` |
+
+### E35b (2026-12-04): `kick_follow` re-catch, SIMULATION ONLY (`run_e35b_kick_follow.sh`)
+| Folder | What |
+|---|---|
+| `e35b_drib` | SIMMAX again after the `_stop_is_clear` fix (control) |
+| `e35b_kick_follow`, `e35b_kick_follow_sol3`, `e35b_kick_follow_cam360` | SIMMAXKICK + kick_follow; + solenoid 3 m/s; + all-round camera | (the cam360 one hit the look-reverse deadlock: superseded by E35c) |
+
+### E35c (2026-12-04): 360 deg sensor re-runs after the look-reverse fix, SIMULATION ONLY (`run_e35c_cam360_fix.sh`)
+| Folder | What |
+|---|---|
+| `e35c_kick_cam360`, `e35c_kick_follow_cam360` | as `e35_kick_cam360` / `e35b_kick_follow_cam360`, with the fix |
+
+### E36 (2026-12-04): ablation of the car configuration (`run_e36_ablation.sh`; table: `python3 results/ablsum.py results/e36_*`)
+LAP at 0.8 m/s with the real-car LiDAR detector (`--perception lidar --lidar-det car`), Levine closed loop: empty lap + `lap5x2` s0-s9.
+| Folder | Removed / changed |
+|---|---|
+| `e36_full` | nothing (the method as deployed) |
+| `e36_baseline` | the original controller (`--controller baseline`); it drives at its own 0.5 m/s (the max_speed override does not reach its speed setting) |
+| `e36_no_planner` | `ablate_planner`: no obstacle-avoiding path (always the base path) |
+| `e36_no_safety` | `ablate_safety_filter`: no safety filter (no stops / no command overrides) |
+| `e36_no_ballhold` | `mpc_ball_hold=false`: MPC without the held-ball acceleration / yaw-rate limit |
+| `e36_no_lagcomp` | `mpc_lag_comp=false`: no speed-lag compensation |
+| `e36_stanley` | Stanley path tracker instead of the MPC in PUSH |
+| `e36_lidar4m` | LiDAR obstacle detection range 4 m (instead of 8 m) |
+| `e36_no_unstick` | `unstick_time=0`: no reverse when wedged |
+| `e36_no_reserve` | `profile_brake_scale=1, hold_margin=1`: speed profile uses the whole ball-hold budget |

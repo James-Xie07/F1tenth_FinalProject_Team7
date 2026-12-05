@@ -16,7 +16,28 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 0a. Round 5b (2026-12-04): f1tenth_racetracks at the car's limits — SIMULATION ONLY (EXPERIMENT_LOG E34)
+## 0a. Round 5c (2026-12-04): kick aids, presentation overview, ablations (EXPERIMENT_LOG E35, E35b / E35c, E36)
+
+* **For the presentation / report: `PROJECT_OVERVIEW.md`** (repo root): problem, method, results, baseline comparison,
+  demos (sim clips 40 / 41; the real-car run is still to be recorded), ablations, challenges.
+* **E36 ablation** (`results/run_e36_ablation.sh`, table `python3 results/ablsum.py results/e36_*`): the car config
+  (LAP 0.8 m/s, real-car LiDAR detector) on the closed loop, empty + 10 layouts with 14 obstacles: full method
+  **11/11, 0 collisions**; baseline 1/11 (10 runs collide).
+  Removing the MPC's held-ball limits (1/11), the MPC itself (Stanley, 5/11), the planner (8/11) or the safety filter
+  (9/11, with collisions) hurts; lag compensation / reserve / 8 m range / unstick show no clear effect at 0.8 m/s
+  (they matter at higher speeds: E15, E24, E34).
+* **E35 kick aids (sim only):** solenoid kicker (`kick_solenoid_dv`), 90 deg / 8 m and 360 deg / 10 m cameras: no kick
+  paid over a lap. The re-catch fails because the car overtakes the wall-bounced ball and CHASE drives on (clip 39).
+  `kick_follow` (opt-in, E35b) keeps the car behind the kicked ball: re-caught 3 -> 8 of ~23 kicks, 2 kicks ahead of
+  dribbling, still no lap gain. The 360 deg sensor exposed a look-reverse deadlock (fixed, E35c: the reverse now also
+  needs the ball ahead of the camera; no change for a forward camera); open: the car stalls beside a ball resting
+  against a wall (corner pocket, E26).
+* `_stop_is_clear` now uses max(measured, commanded) speed (recovery reverse rolled into walls while accelerating);
+  only `recover_reverse` uses it, which the car config does not enable.
+* Videos 39-45: kick re-catch failure (39), whole method / baseline demos (40 / 41), solenoid kicks (42-44), a
+  kick_follow re-catch (45).
+
+## 0b. Round 5b (2026-12-04): f1tenth_racetracks at the car's limits — SIMULATION ONLY (EXPERIMENT_LOG E34)
 
 The real car stays on the Levine map with config/car_lap.yaml (0.8 m/s); nothing here changes its config.
 * **Tracks:** `scripts/setup_racetracks.py` -> 23 tracks (`maps/rt_*`, `paths/rt_*`), scenarios
@@ -31,7 +52,7 @@ The real car stays on the Levine map with config/car_lap.yaml (0.8 m/s); nothing
   ever wanted: keep the ball in view after a release, and a run-up that cannot leave the car too fast to keep the ball.
 * Videos 24-38 in videos/ (index: videos/README.md).
 
-## 0b. Round 5 (2026-12-04): real-car bag lidar_dbg_1203_1648, LAP speed, trajopt tracks, kicking — read this first
+## 0c. Round 5 (2026-12-04): real-car bag lidar_dbg_1203_1648, LAP speed, trajopt tracks, kicking — read this first
 
 Owner's second car session (bag, deadman held throughout) and questions. Details: EXPERIMENT_LOG E30-E33,
 REAL_CAR_GUIDE §5f (what the owner does next).
@@ -64,7 +85,7 @@ REAL_CAR_GUIDE §5f (what the owner does next).
   rests against the wall beside the nose (the >= 1 m/s failure), and the held-ball braking budget (hold_margin,
   scoop shape) which limits every track.
 
-## 0c. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt)
+## 0d. Round 4 (2026-12-02): first real-car test findings (owner_findings.txt)
 
 The owner ran the car on 2026-12-01. Results and what was done (details: EXPERIMENT_LOG E28, REAL_CAR_GUIDE §5e):
 * **`car.launch.py` without obstacles works well** on the car: it detects, recovers and dribbles the ball for most of
