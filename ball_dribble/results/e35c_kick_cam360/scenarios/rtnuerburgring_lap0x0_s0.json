@@ -1,0 +1,41 @@
+{
+ "name": "rtnuerburgring_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtnuerburgring",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_nuerburgring.csv",
+ "start_s": 279.0878548441902,
+ "target_s": 277.5878548441902,
+ "target_xy": [
+  -42.59256112063311,
+  -21.647968016112006
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -43.41936935332098,
+  -21.099683688305056,
+  2.629499829052213
+ ],
+ "ball_xy": [
+  -43.8622907567352,
+  -20.85071332782498
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 767,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "name": "rtmelbourne_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtmelbourne",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_melbourne.csv",
+ "start_s": 421.2087448239009,
+ "target_s": 419.7087448239009,
+ "target_xy": [
+  39.005889277486304,
+  -20.230662328925032
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  38.327395726651325,
+  -20.95394603308017,
+  -2.252889501806073
+ ],
+ "ball_xy": [
+  38.00707971023642,
+  -21.34836111852707
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 809,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

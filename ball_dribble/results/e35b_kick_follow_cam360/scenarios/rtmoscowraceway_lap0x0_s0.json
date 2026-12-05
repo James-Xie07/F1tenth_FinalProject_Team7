@@ -1,0 +1,41 @@
+{
+ "name": "rtmoscowraceway_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtmoscowraceway",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_moscowraceway.csv",
+ "start_s": 228.98251516128283,
+ "target_s": 227.4825151612829,
+ "target_xy": [
+  -71.35439250093579,
+  34.86961787841258
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -70.4455487349064,
+  34.47154307060531,
+  -0.5354419314671616
+ ],
+ "ball_xy": [
+  -70.00856076950113,
+  34.21229969442963
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 582,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "name": "rtspielberg_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtspielberg",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_spielberg.csv",
+ "start_s": 179.09451500143263,
+ "target_s": 177.59451500143263,
+ "target_xy": [
+  -12.865837321998903,
+  43.86861810345491
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -13.466954200304272,
+  43.080085655521415,
+  -2.2357713480960917
+ ],
+ "ball_xy": [
+  -13.780471958252049,
+  42.68024540560728
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 613,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

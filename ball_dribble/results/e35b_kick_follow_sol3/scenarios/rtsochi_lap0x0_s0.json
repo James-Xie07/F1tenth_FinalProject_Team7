@@ -1,0 +1,41 @@
+{
+ "name": "rtsochi_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtsochi",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_sochi.csv",
+ "start_s": 457.68884595487316,
+ "target_s": 456.18884595487316,
+ "target_xy": [
+  3.235905473633023,
+  4.904532811798413
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  2.712504084765345,
+  4.062294422905226,
+  -2.2136444918262783
+ ],
+ "ball_xy": [
+  2.407909558313151,
+  3.6556154531325515
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 793,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "name": "rtbrandshatch_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtbrandshatch",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_brandshatch.csv",
+ "start_s": 276.0741728326718,
+ "target_s": 274.5741728326718,
+ "target_xy": [
+  11.561899034966773,
+  -43.97924644513667
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  10.75648367361234,
+  -43.39856724153103,
+  2.6793254322003444
+ ],
+ "ball_xy": [
+  10.301711986532199,
+  -43.17196555876967
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 634,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

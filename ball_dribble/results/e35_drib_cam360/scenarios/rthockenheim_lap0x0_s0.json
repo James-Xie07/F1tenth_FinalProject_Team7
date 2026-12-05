@@ -1,0 +1,41 @@
+{
+ "name": "rthockenheim_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rthockenheim",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_hockenheim.csv",
+ "start_s": 78.40516568235937,
+ "target_s": 76.90516568235938,
+ "target_xy": [
+  23.072215040326054,
+  43.31661143285096
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  23.784952766559364,
+  42.627027903512975,
+  -0.6740284538102587
+ ],
+ "ball_xy": [
+  24.181938257117086,
+  42.30990311689634
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 637,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

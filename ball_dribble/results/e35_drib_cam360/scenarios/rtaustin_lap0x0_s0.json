@@ -1,0 +1,41 @@
+{
+ "name": "rtaustin_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtaustin",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_austin.csv",
+ "start_s": 201.55362291981453,
+ "target_s": 200.05362291981453,
+ "target_xy": [
+  128.46777504067612,
+  51.15584934138353
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  127.51882953702679,
+  50.8670333485573,
+  -2.819146025638609
+ ],
+ "ball_xy": [
+  127.03691551190015,
+  50.70602253405643
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 729,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

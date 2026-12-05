@@ -1,0 +1,41 @@
+{
+ "name": "rtmonza_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtmonza",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_monza.csv",
+ "start_s": 319.7021427334718,
+ "target_s": 318.2021427334719,
+ "target_xy": [
+  25.749237995386487,
+  42.572845983454556
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  25.49295343643355,
+  41.614989885708674,
+  -1.770700194847261
+ ],
+ "ball_xy": [
+  25.392057420924647,
+  41.11700835587607
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 767,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

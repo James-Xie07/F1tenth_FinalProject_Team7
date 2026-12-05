@@ -1,0 +1,41 @@
+{
+ "name": "rtsakhir_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtsakhir",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_sakhir.csv",
+ "start_s": 405.8551415443586,
+ "target_s": 404.3551415443586,
+ "target_xy": [
+  0.5837389760308044,
+  -36.23669348729866
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  0.2279925197739901,
+  -35.31118881421343,
+  2.0256868039697946
+ ],
+ "ball_xy": [
+  0.004751706389785542,
+  -34.85475793309389
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 761,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "name": "rtbudapest_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtbudapest",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_budapest.csv",
+ "start_s": 354.71076241046836,
+ "target_s": 353.2107624104684,
+ "target_xy": [
+  10.502942338301807,
+  6.722266188011432
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  11.051925990429506,
+  5.894691393374829,
+  -0.8134406322591095
+ ],
+ "ball_xy": [
+  11.400991884937739,
+  5.52547788970633
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 702,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

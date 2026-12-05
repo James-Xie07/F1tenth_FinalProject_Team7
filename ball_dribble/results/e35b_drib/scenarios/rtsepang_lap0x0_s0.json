@@ -1,0 +1,41 @@
+{
+ "name": "rtsepang_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtsepang",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_sepang.csv",
+ "start_s": 143.65205077230053,
+ "target_s": 142.15205077230058,
+ "target_xy": [
+  -7.306970054543404,
+  40.81220706646096
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -7.126850204326321,
+  39.837299050715906,
+  -1.4907300821568428
+ ],
+ "ball_xy": [
+  -7.086211997160158,
+  39.330826794695575
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 828,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

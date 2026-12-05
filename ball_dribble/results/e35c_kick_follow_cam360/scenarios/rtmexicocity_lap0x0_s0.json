@@ -1,0 +1,41 @@
+{
+ "name": "rtmexicocity_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtmexicocity",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_mexicocity.csv",
+ "start_s": 316.48181880466126,
+ "target_s": 314.98181880466126,
+ "target_xy": [
+  -35.34418813276216,
+  -4.534542296207239
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -35.08140486445592,
+  -3.577632146136912,
+  1.1964027950772829
+ ],
+ "ball_xy": [
+  -34.89558855933324,
+  -3.104728444786885
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 632,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}
