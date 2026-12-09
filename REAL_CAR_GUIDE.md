@@ -465,6 +465,43 @@ then `ros2 bag info /tmp/hzcheck` (~300 messages each = 30 Hz).
    cam_dbg, plus `/ball/position`), 20-30 s is enough. `scripts/ball_detect_tune.py <bag> --floor` replays it offline.
 5. Send the log lines (detection rate, floor fit, ball height) and the LiDAR bags you planned.
 
+## 5h. LiDAR obstacle-mode bags (2026-12-09): what to record
+
+Two bags, so the heavy camera one can run only around the interesting moments. Free space first (`df -h ~`): the
+camera bag is ~45 MB/s (~2.7 GB/min), the LiDAR bag a few MB/min.
+
+**Bag 1, LiDAR + controller, the whole session.** Start it BEFORE the map server / PF / car.launch.py (latched /map,
+start-up logs), stop it last:
+
+    mkdir -p ~/bags && cd ~/bags
+    ros2 bag record -s mcap -o lidar_dbg_$(date +%m%d_%H%M) \
+        /scan /pf/pose/odom /odom /map /tf /tf_static \
+        /lidar_obstacles /lidar_obstacle_node/points \
+        /ball/position /ball_push_node/ball /ball_push_node/mode /ball_push_node/plan \
+        /drive /teleop /joy /commands/motor/speed /commands/servo/position /sensors/core /rosout
+
+**Bag 2, camera, only during the runs** (20-60 s each; one bag per run, stop with one Ctrl-C):
+
+    cd ~/bags
+    ros2 bag record -s mcap -o cam_dbg_$(date +%m%d_%H%M%S) \
+        /camera/camera/color/image_raw /camera/camera/aligned_depth_to_color/image_raw \
+        /camera/camera/color/camera_info /ball/position
+
+The recorder is one more subscriber to the images: check that the detector's `pairs` stays >= ~25 Hz while it runs.
+If it drops clearly, record bag 2 only around failures. No debug image (drawing it costs the detector time; the raw
+images replay through the detector offline).
+
+**Runs** (`car.launch.py obstacles:=true lidar_obstacles:=true`), bag 1 throughout:
+1. Deadman NOT held: push the car by hand once round the loop, the ball rolling ahead, no obstacles. (Is the ball or a
+   wall ever reported as an obstacle?)
+2. Same, with your 2-4 obstacles in place.
+3. Driving (deadman held), ball ahead, no obstacles; then with the obstacles. Bag 2 during each.
+Note the wall-clock time (`date +%T`) of every swerve away from the ball, stall or phantom obstacle.
+
+**Send:** both bag folders, the map YAML + image, the exact launch commands, where the obstacles stood (a phone photo
+is fine) and the times noted. Offline: `scripts/replay_lidar_bag.py <lidar_dbg> --compare --out replay.png`,
+`scripts/ball_detect_tune.py <cam_dbg> --floor`.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |
