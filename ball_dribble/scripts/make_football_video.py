@@ -9,7 +9,8 @@ area beyond the walls is a stadium crowd. For presentations; the technical view 
 Same inputs as make_video.py (traces/<name>.npz + scenarios/<name>.json). The camera sits on the ball path at the
 car's arc length and turns with the path direction, so the car runs to the right and weaves past the defenders.
 Every position, heading and steering angle comes from the trace. Car-obstacle contact in the trace shows "FOUL!".
---minimap adds the whole track (car, defenders) in a corner; "GOAL!" shows from the run's target_reached event.
+--minimap adds the whole track (car, defenders) in a corner; "GOAL!" shows from the run's target_reached event; a goal (posts, crossbar, net) is drawn with its line at the near
+edge of the target circle, so the ball crosses it as the run registers the reach.
 Sizes are true except the ball, drawn --ball (default 0.09 m) across instead of 0.066 m so it stays visible.
 """
 import argparse
@@ -90,6 +91,7 @@ def main(argv=None):
     ap.add_argument('--title', default='')
     ap.add_argument('--seed', type=int, default=7, help='defender kits and numbers')
     ap.add_argument('--colors', type=int, default=80)
+    ap.add_argument('--goal-width', type=float, default=1.2, help='goal drawn at the target [m]; 0 = circle only')
     ap.add_argument('--minimap', action='store_true', help='inset with the whole track, the car and every defender')
     ap.add_argument('--hold', type=float, default=0.0, help='hold the last frame this long [s] before the GIF loops')
     a = ap.parse_args(argv)
@@ -183,6 +185,23 @@ def main(argv=None):
             gu, gv = M(np.array(scn.target_xy))[0]
             md.rectangle([gu - 2 * SS, gv - 5 * SS, gu + 2 * SS, gv + 5 * SS], fill=(255, 255, 255, 255))
 
+    # goal at the target: goal line across the path at the near edge of the target circle (the ball is in the circle,
+    # i.e. "reached", as it crosses it), net covering the circle, mouth facing the approaching car
+    goal = None
+    if scn.target_xy is not None and a.goal_width > 0:
+        r = scn.target_radius or 0.3
+        s_t = float(bp.to_frenet(np.array(scn.target_xy, float))[0][0])
+        gp, gyaw, _ = bp.at(s_t - r)
+        gpose = (float(gp[0]), float(gp[1]), float(gyaw))
+        hw, dep = a.goal_width / 2, 2 * r + 0.05
+        net = [np.array([[x, -hw], [x, hw]]) for x in np.arange(0.1, dep, 0.1)] + \
+              [np.array([[0, y], [dep, y]]) for y in np.arange(-hw + 0.1, hw, 0.1)]
+        goal = dict(box=car_to_world(gpose, rect(0, dep, -hw, hw)),
+                    net=[car_to_world(gpose, n_) for n_ in net],
+                    frame=car_to_world(gpose, np.array([[0, -hw], [dep, -hw], [dep, hw], [0, hw]])),
+                    bar=car_to_world(gpose, np.array([[0, -hw], [0, hw]])),
+                    posts=car_to_world(gpose, np.array([[0, -hw], [0, hw]])))
+
     reach_t = None                                           # "GOAL!" from the episode's target_reached event
     ev = json.loads(str(tr['events'].item())) if 'events' in tr.files else []     # stored as one JSON string
     for e in ev:
@@ -215,6 +234,20 @@ def main(argv=None):
             ring = np.column_stack([tx + r * np.cos(np.linspace(0, 2 * np.pi, 40)),
                                     ty + r * np.sin(np.linspace(0, 2 * np.pi, 40))])
             ImageDraw.Draw(frame).line(S(ring), fill=(255, 255, 255, 200), width=2 * SS)
+            if goal is not None:                             # goal (top-down): net, side/back frame, crossbar, posts
+                gl = Image.new('RGBA', (Wf, Hf), (0, 0, 0, 0))
+                gd = ImageDraw.Draw(gl)
+                gd.polygon([(x + sh_off[0], y + sh_off[1]) for x, y in S(goal['box'])], fill=(0, 0, 0, 60))
+                gd.polygon(S(goal['box']), fill=(255, 255, 255, 55))
+                for seg in goal['net']:
+                    gd.line(S(seg), fill=(255, 255, 255, 120), width=SS)
+                gd.line(S(goal['frame']), fill=(235, 235, 235, 255), width=3 * SS, joint='curve')
+                gd.line(S(goal['bar']), fill=(255, 255, 255, 255), width=6 * SS)
+                for px, py in S(goal['posts']):
+                    rp = 0.045 * ppm
+                    gd.ellipse([px - rp, py - rp, px + rp, py + rp], fill=(255, 255, 255, 255), outline=fs.INK + (255,),
+                               width=SS)
+                frame.alpha_composite(gl)
 
         visible = []
         for j, o in enumerate(obstacles):
@@ -310,7 +343,7 @@ def main(argv=None):
                       width=2 * SS)
         if reach_t is not None and t[i] >= reach_t - 1.01 * (t[1] - t[0]):     # the trace is sampled every dt
             tw = d.textlength('GOAL!', font=f_big)
-            d.text(((Wf - tw) / 2, Hf * 0.30), 'GOAL!', font=f_big, fill=(255, 255, 255, 255), stroke_width=4 * SS,
+            d.text(((Wf - tw) / 2, Hf * 0.11), 'GOAL!', font=f_big, fill=(255, 255, 255, 255), stroke_width=4 * SS,
                    stroke_fill=fs.SKY)
         hud = '%s   %5.1f s   %.2f m/s   x%g' % (a.name, t[i], tr['car_v'][i], a.speedup)
         tw = d.textlength(hud, font=f_hud)

@@ -1265,5 +1265,6 @@ the corridor at 0.2-0.5 m/s; 16-17 obstacles). Controller as deployed: `--contro
 * `scripts/make_football_video.py` (clips 46-50): top-down and to scale. The car is drawn at its footprint, with a
   striped number-10 livery, the scoop and steered front wheels. Each obstacle is a jersey in a random kit and number,
   inside its tinted true footprint; moving obstacles leave a fading trail. The ball is drawn 0.09 m across (real 0.066).
-  Camera on the ball path, turned with it. `--minimap` (whole track), "GOAL!" at the target_reached event, "FOUL!" on
+  Camera on the ball path, turned with it. `--minimap` (whole track), a goal drawn at the target (line at the near edge
+  of the target circle, so the ball crosses it as the run registers the reach), "GOAL!" at the target_reached event, "FOUL!" on
   car-obstacle contact.
