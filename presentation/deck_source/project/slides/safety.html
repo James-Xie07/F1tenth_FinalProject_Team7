@@ -1,0 +1,26 @@
+<section id="safety" class="tight">
+<p class="eyebrow">Methodology · layer 3 · every 50 ms</p>
+<h2>Safety filter: lose the ball rather than hit anything</h2>
+<div class="cols" style="gap:40px;">
+<div class="col" style="gap:20px;">
+<div class="card ballcard"><h3>When the MPC drives (PUSH)</h3>
+<p>1 · Check the MPC’s OWN predicted footprint over the stopping horizon T = max(0.8 s, v/a_hard + delay + 0.4 s).</p>
+<p>2 · A penetration d metres ahead that a stop at the ball’s pace still avoids → brake gently, keep the ball.</p>
+<p>3 · Otherwise stop hard, after 3 confirming ticks (one-tick prediction glitches are ignored).</p></div>
+<div class="card ballcard"><h3>Other modes (approach, chase, search)</h3>
+<p>1 · Roll out the command at constant steering; clear by the margin → keep it.</p>
+<p>2 · Else the nearest safe steering: δ ± 0.06 … 0.42 rad.</p>
+<p>3 · Speed governor: v ≤ √(2·a_brake·(d_hit − v·t_delay)).</p></div>
+</div>
+<div class="col" style="flex:0 0 700px; gap:20px;">
+<div class="eqs" style="padding:28px;">
+<p class="c">keep the ball if it can still stop:</p>
+<p class="h" style="font-size:30px;">v·t_delay + v²/(2μ) &lt; d_hit</p>
+<p class="c" style="margin-top:12px;">μ = 0.135 m/s² (ball’s pace) vs a_hard 0.9 m/s²</p>
+</div>
+<p class="why"><b>Why:</b> the MPC treats obstacles as soft constraints, so something has to make them hard. This is a discrete, control-barrier-style filter on the predicted footprint, with the car’s measured delays.</p>
+<p class="why"><b>Measured:</b> without it, 1 obstacle and 2 wall collisions in 11 laps. Checking the MPC’s own prediction instead of a straight rollout turned 3 stalls into successes and cut interventions per run from 14–1000 to 0–35.</p>
+</div>
+</div>
+<aside>Safety filter (40 s). The last layer. When the MPC is driving, we check its own predicted footprint over the distance we would need to stop. If it would touch something and a gentle stop at the ball’s pace is still enough, we brake gently and keep the ball. If not, we stop hard: losing the ball is always better than a collision. In the other modes we roll out the command, look for the nearest safe steering, and cap the speed so the car can always stop in time.</aside>
+</section>

@@ -1,0 +1,19 @@
+<section id="hard" class="dark">
+<p class="eyebrow">Why it is hard</p>
+<h2>The scoop can push the ball, but it can never pull it back</h2>
+<div class="cols" style="gap:48px; align-items:stretch;">
+<div class="col" style="flex:0 0 560px; gap:8px; justify-content:center;">
+<p class="big rise" style="--i:0;">0.14 m/s²</p>
+<p class="small rise" style="--i:1;">all the braking and turning a held ball can follow: only its rolling friction slows it</p>
+<p class="big bigwarn rise" style="margin-top:36px; --i:2;">5 m/s²</p>
+<p class="small rise" style="--i:3;">what the car alone could brake at: 35× more</p>
+</div>
+<div class="col" style="gap:20px;">
+<div class="card"><h3>Every corner is slow</h3><p>In a turn the ball must be pulled back by x_b·ω². Turn too fast, or brake too hard, and it rolls out of the scoop.</p></div>
+<div class="card"><h3>Obstacles must be seen early</h3><p>A stop from 2 m/s with the ball held needs ~15 m. An obstacle seen 4 m ahead forces a hard stop that loses the ball.</p></div>
+<div class="card"><h3>The ball is easy to lose sight of</h3><p>Only a forward camera sees it (55° × 43°, depth to ~4 m). A ball that stops beside the nose is out of view.</p></div>
+<div class="card"><h3>The real car adds its own effects</h3><p>0.06 s command delay, 0.19 s speed lag, a motor deadband below 0.2 m/s, localisation lag, and a LiDAR that sees the ball as an obstacle.</p></div>
+</div>
+</div>
+<aside>Why it is hard (40 s). One number shapes the whole project: a held ball can only follow about 0.14 m/s² of combined braking and turning, because only its rolling friction slows it down. The car itself could brake 35 times harder. That limit sets corner speeds and how early we must see an obstacle, and decides whether a stop is possible at all. Add a narrow camera view and the real car’s delays.</aside>
+</section>

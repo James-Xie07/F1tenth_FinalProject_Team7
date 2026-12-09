@@ -1,0 +1,17 @@
+<section id="levine" class="tight">
+<p class="eyebrow">Results · against the baseline</p>
+<h2>Against the original controller: 3× the success rate, no collision runs</h2>
+<table class="restab">
+<tr><th style="width:44%;">Metric (simulation)</th><th style="width:26%;">Baseline</th><th>Ours</th></tr>
+<tr><td>Success, all 115 Levine scenarios</td><td>26 %</td><td class="good">80 %</td></tr>
+<tr><td>Static obstacles (95): success</td><td>31 %</td><td class="good">89 %</td></tr>
+<tr><td>Static obstacles: runs with a collision</td><td>62 of 95</td><td class="good">0</td></tr>
+<tr><td>Held-out seeds (29, never tuned on)</td><td>9 / 29 · 18 collide</td><td class="good">25 / 29 · 0 collide</td></tr>
+<tr><td>Closed lap, 14 LiDAR obstacles (11 laps)</td><td>1 / 11 · 10 collide</td><td class="good">11 / 11 · 0 collide</td></tr>
+<tr><td>Ball–obstacle contacts</td><td>86</td><td class="good">4</td></tr>
+<tr><td>Time to target (successes)</td><td>29.4 s</td><td>32.1 s (+9 %, dodges)</td></tr>
+<tr><td>Empty track</td><td>29.2 s</td><td>29.2 s (no cost)</td></tr>
+</table>
+<p class="why" style="margin-top:24px;"><b>Baseline:</b> the original controller: an MPC pushing the ball along a fixed path at 0.5 m/s, with no obstacle perception, planning or safety filter. Every remaining static failure of ours is a stall or a lost ball, never a collision.</p>
+<aside>Results vs baseline (45 s). The baseline is the controller we started from. On the 115-scenario suite we go from 26 to 80 % success. With static obstacles, from 62 colliding runs to none. On held-out seeds and on full laps with LiDAR-detected obstacles the picture is the same. The cost: 9 % slower when there is something to dodge, and nothing when the track is empty.</aside>
+</section>

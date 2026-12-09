@@ -1,0 +1,24 @@
+<section id="kicking" class="tight">
+<p class="eyebrow">Extensions · tested in simulation</p>
+<h2>Kicking, a solenoid and a 360° camera: can releasing the ball save time?</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 940px; gap:16px;">
+<table>
+<tr><th style="width:52%;">23 world circuits, 5 m/s cap</th><th>Laps</th><th>Kicks</th><th>Re-caught</th></tr>
+<tr><td>Kick planner, stock camera</td><td>2 / 23</td><td>22</td><td>3</td></tr>
+<tr><td>+ solenoid kicker (+3 m/s)</td><td>2 / 23</td><td>27</td><td>6</td></tr>
+<tr><td>+ 90° / 8 m camera</td><td>2 / 23</td><td>20</td><td>4</td></tr>
+<tr><td>+ 360° / 10 m sensor</td><td>3 / 23</td><td>21</td><td>4</td></tr>
+<tr><td>+ follow the kicked ball</td><td>3 / 23</td><td>24</td><td>8</td></tr>
+<tr><td>Dribbling only (any camera)</td><td>23 / 23</td><td>–</td><td>–</td></tr>
+</table>
+<p class="why"><b>Result:</b> no aid made a kick pay over a lap. Planned savings of 5–17 s became −7 to −8 s per kick. On the narrow Levine loop the planner rightly never kicks: corners are too tight.</p>
+</div>
+<div class="col" style="gap:18px;">
+<div class="card warncard"><h3>Re-catching fails</h3><p>After a 5 m/s release the ball bounces off a wall; the car overtakes it and drives on.</p></div>
+<div class="card warncard"><h3>Solenoid: smaller gains</h3><p>No run-up needed, but the predicted saving falls to 1–7 s per lap.</p></div>
+<div class="card warncard"><h3>360° sensing found a bug</h3><p>A manoeuvre assumed a forward camera: 0 re-catches until fixed.</p></div>
+</div>
+</div>
+<aside>Extensions (45 s). The proposal’s stretch goal was kicking. We built a kick planner and, in simulation, tested hardware that might make it work: a solenoid kicker, a wider camera, an all-round sensor, and a behaviour that follows the kicked ball. Kicks were planned and released, but the ball was rarely caught again. After a fast release it bounces off the next wall, the car overtakes it and drives away. No variant saved time over a lap. That is a clear negative result, and it points to the re-catch as the thing to solve.</aside>
+</section>

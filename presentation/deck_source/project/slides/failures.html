@@ -1,0 +1,23 @@
+<section id="failures" class="dark tight">
+<p class="eyebrow">Failures we observed</p>
+<h2>Failures that shaped the method</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="gap:12px;">
+<img class="gif" src="/_blob/c328da308d8040c02aefcd593f3ca9e2" alt="Simulation failure: a kick into a corner leaves the ball resting in the corner pocket where the car cannot reach it" style="width:380px; height:380px;">
+<p class="cap" style="margin-top:0;"><b style="color:#F4F2EA;">Corner pocket.</b> A kicked ball rests where the car cannot get behind it → kicks must be robust to heading and bounces.</p>
+</div>
+<div class="col" style="gap:12px;">
+<img class="gif" src="/_blob/cd47d45f79b83a7626c67bd8eeb04b5f" alt="Simulation failure at high speed: obstacles appear too late to dodge with the ball held" style="width:380px; height:380px;">
+<p class="cap" style="margin-top:0;"><b style="color:#F4F2EA;">Too fast to dodge.</b> At 5 m/s obstacles are seen too late for the held ball → 8 m look-ahead, speed caps.</p>
+</div>
+<div class="col" style="gap:12px;">
+<img class="gif" src="/_blob/e01fbf0afdc41299ef308e30ae8c538b" alt="Simulation failure: a false hard stop, then the recovery reverse rolls into the wall" style="width:380px; height:380px;">
+<p class="cap" style="margin-top:0;"><b style="color:#F4F2EA;">False stop, then reverse into a wall.</b> → 3-tick confirmation, a reverse that stops in time.</p>
+</div>
+<div class="col" style="gap:12px;">
+<img class="gif" src="/_blob/5931d5e8c6d109973c1f552c29b3aee2" alt="Simulation failure: with LiDAR perception at 1 m/s the ball is lost in a dodge and the car searches for a long time" style="width:380px; height:380px;">
+<p class="cap" style="margin-top:0;"><b style="color:#F4F2EA;">Ball lost in a dodge.</b> One loss costs a long search → hold margin, reserve, 0.8 m/s on the car.</p>
+</div>
+</div>
+<aside>Failures (40 s). Every one of these became a fix. A kicked ball resting in a corner pocket taught the planner to refuse those kicks. At 5 m/s obstacles appear too late to dodge with the ball held, which led to the 8-metre look-ahead and speed caps. A false hard stop followed by a reverse into the wall led to a confirmation step and a reverse that stops in time. One lost ball costing a long search is why we kept margins and chose 0.8 m/s for the car.</aside>
+</section>

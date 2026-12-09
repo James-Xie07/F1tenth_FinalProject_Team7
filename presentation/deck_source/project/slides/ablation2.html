@@ -1,0 +1,12 @@
+<section id="ablation2" class="dark tight">
+<p class="eyebrow">Ablation study · what it tells us</p>
+<h2>Each layer does its own job, and some only matter at speed</h2>
+<div class="grid2">
+<div class="card ballcard"><h3>Held-ball limits matter most</h3><p>Without them the MPC brakes and turns as hard as the car can: 26 losses, 1 of 11 laps. The physics, not the tracker, is the method’s core.</p></div>
+<div class="card ballcard"><h3>Prediction beats geometry</h3><p>Stanley on the same planned path: 61 losses. It steers from the path shape alone, with no model of the car, the ball or the obstacles.</p></div>
+<div class="card ballcard"><h3>Planner and filter split the work</h3><p>No planner: the MPC still dodges near obstacles, but the filter must stop the car before wide ones (2,900–3,800 interventions per lap). No filter: nothing catches the planner’s mistakes.</p></div>
+<div class="card ballcard"><h3>Some parts pay only at speed</h3><p>Lag compensation: without it the ball is lost at the first corner at 2 m/s. 8 m range + hold margin 0.9: 3–5 losses per lap → 0 at 1.5 m/s. Reserve: 11 → 23 of 23 world laps at 5 m/s.</p></div>
+</div>
+<p class="why" style="margin-top:28px;"><b>Earlier single-change tests:</b> camera pitch 19° vs the old 30° mount: 7 vs 5 of 12 recoveries, half the search time · minimum drive speed vs the motor deadband: 0 → 2 of 2 laps · LiDAR free-space clearing: obstacles reported 3.5 → 1.2.</p>
+<aside>Ablation takeaways (40 s). Four lessons. The held-ball physics is the core. A predictive controller beats a geometric one because it knows where the ball and the obstacles will be. The planner and the safety filter cover for each other. And some parts only show their value at speed, which earlier single-change experiments measured.</aside>
+</section>

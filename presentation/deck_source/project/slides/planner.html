@@ -1,0 +1,36 @@
+<section id="planner" class="tight">
+<p class="eyebrow">Methodology · layer 1 · every 0.25 s</p>
+<h2>Plan the ball’s path around obstacles: pick a side, then smooth it</h2>
+<p class="sub">Frenet frame of the map’s ball path: offset e(s) at stations every 0.1 m over the next 7 m, offsets every 4 cm.</p>
+<div class="cols" style="gap:48px;">
+<div class="col" style="gap:16px;">
+<h3 style="font-size:32px;">① Grid search (dynamic programming)</h3>
+<div class="eqs">
+<p>J = Σᵢ w_off·eᵢ²   <span class="c">stay central</span></p>
+<p>  + w_slope·((eᵢ₊₁ − eᵢ)/Δs)²   <span class="c">smooth</span></p>
+<p>  + w_prox·max(0, b − gapᵢ)²   <span class="c">clearance</span></p>
+<p>  + w_cons·(eᵢ − eᵢ,prev)²   <span class="c">no flip-flop</span></p>
+<p>  + w_anc·(e₀ − e_ball)² + w_tgt·e_T²</p>
+<p class="h">hard: eᵢ outside each obstacle inflated by</p>
+<p class="h">car half-width + 6 cm over the car’s length;</p>
+<p class="h">car ≥ 6 cm from walls; |Δe/Δs| ≤ 0.85</p>
+</div>
+<p class="why">w_off 1 · w_slope 4 · w_prox 40 (b 0.10 m) · w_cons 2 · w_anc 400 · w_tgt 200</p>
+<p class="why"><b>Why DP:</b> left or right of each obstacle is a non-convex choice; a grid search finds the best one globally in milliseconds. The blocked set uses the WHOLE car, not just the ball. No gap anywhere → BLOCKED: stop the ball before it.</p>
+</div>
+<div class="col" style="gap:16px;">
+<h3 style="font-size:32px;">② QP smoothing (convex, Clarabel)</h3>
+<div class="eqs">
+<p>min w_off·Σe²Δs + w_κ·Σκ²Δs</p>
+<p>  + w_dκ·Σ(Δκ)²/Δs + w_cap·Σsₖ + anchor</p>
+<p class="h">s.t. e_lo ≤ e ≤ e_hi   <span class="c">DP’s corridor</span></p>
+<p class="h">     |κₖ| ≤ κ_max + sₖ,  sₖ ≥ 0</p>
+<p>κₖ ≈ c₀ + c₁eₖ + a·(eₖ₊₁ − 2eₖ + eₖ₋₁)/Δs²</p>
+<p class="c">curvature of the offset path, linearised</p>
+</div>
+<p class="why">w_κ 0.5 · w_dκ 0.05 · w_cap 200 · κ_max 0.75 1/m (lowered with speed)</p>
+<p class="why"><b>Why a QP after it:</b> the DP path is jagged (4 cm grid). The QP keeps the chosen side but bounds the curvature of the ball’s path, so the car can follow it without breaking the held-ball limit. The soft cap keeps it always feasible.</p>
+</div>
+</div>
+<aside>Planner (60 s). The planner moves the ball’s path, not the car’s. Step one is a grid search: which side of each obstacle, and how far. Its cost prefers staying central, smooth changes and clearance from obstacles, and keeps the previous plan’s choice so the car does not flip-flop. The hard constraints use the whole car footprint, because the car must pass the obstacle, not only the ball. Step two is a small QP that smooths the chosen corridor and caps the curvature, so the path is one the car can actually follow with the ball.</aside>
+</section>

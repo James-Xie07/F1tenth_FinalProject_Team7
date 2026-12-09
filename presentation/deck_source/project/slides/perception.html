@@ -1,0 +1,21 @@
+<section id="perception" class="dark tight">
+<p class="eyebrow">Methodology · perception</p>
+<h2>Perception: the ball from the camera, the obstacles from the LiDAR</h2>
+<div class="cols" style="gap:40px;">
+<div class="col" style="flex:0 0 980px; gap:20px;">
+<img class="gif" src="/_blob/349b55d778fd95cc8ced89c1ab0b1c03" alt="Real camera frames from the car, side by side: the old detector (red circle) jumps to doors and the baseboard, the new robust detector (green circle) stays on the ball" style="width:980px; height:364px;">
+<p class="cap" style="margin-top:0;">The car’s camera bags: the old HSV detector (left) jumps to doors and the baseboard; the new one (right) stays on the ball.</p>
+<div class="stats">
+<div class="stat"><p class="num">32 % → 0</p><p>detections off the ball, 2,305 real frames</p></div>
+<div class="stat"><p class="num">7 ms</p><p>per frame: Lab colour, circle fit, 3-D height</p></div>
+<div class="stat"><p class="num">15.5° · 4.3°</p><p>camera pitch / roll, measured from the floor</p></div>
+</div>
+</div>
+<div class="col lidar">
+<div class="card"><h3>Scan minus the map</h3><p>Points more than 0.12 m from a mapped wall are candidates.</p></div>
+<div class="card"><h3>Clusters → tracked circles</h3><p>Reported after 3 scans; dropped when the scan sees through them 3 times.</p></div>
+<div class="card"><h3>Not the ball</h3><p>Points within 0.25 m of the ball are ignored. On the car’s bag: obstacles reported 3.5 → 1.2.</p></div>
+</div>
+</div>
+<aside>Perception (45 s). The ball: our first colour detector picked up doors and the baseboard, and that sent the car after ghosts. From the team’s camera bags we rebuilt it: a colour measure that separates the yellow-green ball from the warm floor and wood, a circle fitted to the ball’s outline, and a 3-D height check using the camera pose measured from the floor in the depth image. On 2,305 real frames it never left the ball. Obstacles: LiDAR points not explained by the map, clustered and tracked, with the ball itself excluded.</aside>
+</section>

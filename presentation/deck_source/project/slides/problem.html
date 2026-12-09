@@ -1,0 +1,16 @@
+<section id="problem">
+<p class="eyebrow">The problem</p>
+<h2>Dribble a tennis ball to the finish — fast, and without hitting anything</h2>
+<div class="cols" style="gap:56px;">
+<div class="col" style="gap:20px;">
+<div class="card ballcard rise" style="--i:0;"><h3>Task</h3><p>A 1:10 Ackermann car with a passive V-shaped scoop pushes a 6.7 cm ball round a closed track to a finish target (one lap, ~1.5 m before the start).</p></div>
+<div class="card ballcard rise" style="--i:1;"><h3>Rules</h3><p>No collisions with walls or obstacles. Sparse static obstacles, found by the car’s own LiDAR. Brief ball losses are allowed if the car recovers the ball.</p></div>
+<div class="card ballcard rise" style="--i:2;"><h3>Figure of merit</h3><p>Time until the BALL reaches the target, not the car — averaged over seeded obstacle layouts.</p></div>
+</div>
+<div class="col" style="flex:0 0 720px; gap:0;">
+<img class="photo" src="/_blob/8d51e7795e479a6e5a912263790ca0d7" alt="The car’s camera view on the real car: the tennis ball held in the white V-shaped scoop in the Levine corridor, detected (green circle)" style="width:720px; height:540px;">
+<p class="cap">The car’s own camera on the real car: the ball seated in the scoop (green = detection).</p>
+</div>
+</div>
+<aside>The problem (30 s). Compared with the proposal, obstacle avoidance became a core requirement: the car must find the obstacles itself with the LiDAR. The score is when the ball, not the car, reaches the target. Short ball losses are fine if the car gets the ball back.</aside>
+</section>

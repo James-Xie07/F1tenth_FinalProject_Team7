@@ -1,0 +1,24 @@
+<section id="system" class="tight">
+<p class="eyebrow">Methodology · system</p>
+<h2>Three ROS nodes; one Python core that runs in sim and on the car</h2>
+<div class="arch">
+<div class="sensor" style="grid-column:1; grid-row:1;"><h3>RealSense D435i</h3><p>colour + aligned depth, 640×480, ~30 Hz</p></div>
+<div class="arrowcell" style="grid-column:2; grid-row:1;"><x-shape kind="arrow-right"></x-shape></div>
+<div class="node" style="grid-column:3; grid-row:1;"><h3>ball_detector_node</h3><p>robust colour + circle + 3-D check; camera pose from the floor → /ball/position</p></div>
+<div class="sensor" style="grid-column:1; grid-row:2;"><h3>2-D LiDAR</h3><p>/scan at 15 Hz</p></div>
+<div class="arrowcell" style="grid-column:2; grid-row:2;"><x-shape kind="arrow-right"></x-shape></div>
+<div class="node" style="grid-column:3; grid-row:2;"><h3>lidar_obstacle_node</h3><p>scan minus the map → clusters → tracked circles → /lidar_obstacles</p></div>
+<div class="sensor" style="grid-column:1; grid-row:3;"><h3>Particle filter (GPU)</h3><p>pose on the Levine map, 50 Hz</p></div>
+<div class="arrowcell" style="grid-column:2; grid-row:3;"><x-shape kind="arrow-right"></x-shape></div>
+<div class="node" style="grid-column:3; grid-row:3;"><h3>Pose + odometry</h3><p>/pf/pose/odom, wheel speed from /odom</p></div>
+<div class="arrowcell" style="grid-column:4; grid-row:1 / 4;"><x-shape kind="arrow-right"></x-shape></div>
+<div class="node" style="grid-column:5; grid-row:1 / 4; background:#24304F; justify-content:center; gap:20px;">
+<h3 style="font-size:40px;">ball_push_node</h3>
+<p>the controller, every 50 ms:</p>
+<p style="color:#F4F2EA;">tracker → modes → planner → speed profile → MPC → safety filter</p>
+<p class="pill" style="align-self:flex-start;">/drive → VESC, 20 Hz</p>
+</div>
+</div>
+<p class="cap" style="margin-top:28px;">The decision code is plain Python, so the same files run in the offline simulator (500 Hz physics), the live ROS simulator and on the real car.</p>
+<aside>System (30 s). Three nodes. The camera node finds the ball, the LiDAR node finds the obstacles, and the controller node runs at 20 Hz. All decision logic is plain Python shared by the simulator, the ROS simulator and the car, so a fix in one place is a fix everywhere.</aside>
+</section>

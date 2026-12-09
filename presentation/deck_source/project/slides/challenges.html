@@ -1,0 +1,13 @@
+<section id="challenges" class="tight">
+<p class="eyebrow">Challenges</p>
+<h2>What made this project hard in practice</h2>
+<div class="grid3">
+<div class="card ballcard"><h3>The held ball limits everything</h3><p>Measuring the real ball (0.187 m/s², we had assumed 0.35) made every lap ~40 % slower and forced a re-tune.</p></div>
+<div class="card ballcard"><h3>Sim-to-real gaps</h3><p>Camera field of view 55°, not 87°; a mount that moved (19° → 23.5° → 15.5°); motor deadband; a LiDAR that sees the ball.</p></div>
+<div class="card ballcard"><h3>Seeing the ball</h3><p>Ghost balls in walls and doors; a ball beside the nose is out of view, so the car must reverse to look.</p></div>
+<div class="card ballcard"><h3>Real time in ROS</h3><p>Callbacks starved the obstacle topic under load. An events executor and a planner thread: /drive 9.7 → 20 Hz.</p></div>
+<div class="card ballcard"><h3>Chaos at speed</h3><p>At 1.5 m/s a 5 mm mount change turned a 50.8 s lap into 131.7 s: one corner loss, a long search.</p></div>
+<div class="card ballcard"><h3>Trusting our own tools</h3><p>A blind collision metric, a sim car that stopped dead in reverse, stale workers: found by doubting results that looked too good.</p></div>
+</div>
+<aside>Challenges (40 s). The held ball made everything slow, and measuring the real ball made it slower still. The car differed from the simulator in many small ways, each found in bags and fixed: the camera’s field of view, a camera mount that moved, a motor deadband, a LiDAR that sees the ball. Under load ROS starved our obstacle topic. At speed one small change could flip a lap. And our own measuring tools had bugs, which we caught by doubting results that looked too good.</aside>
+</section>

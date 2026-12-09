@@ -1,0 +1,18 @@
+<section id="ablation" class="tight">
+<p class="eyebrow">Ablation study · E36</p>
+<h2>Remove one part at a time: laps finished out of 11</h2>
+<p class="sub">Real-car configuration (0.8 m/s, real LiDAR detector), closed Levine loop: the empty lap + 10 layouts with 14 obstacles, 4 never used in development.</p>
+<div class="abl">
+<div class="abrow"><p><b>Full method</b></p><div class="track"><div class="fill best grow" style="width:620px; --i:0;"></div></div><p class="val">11 / 11</p><p class="note">0 collisions · 6 losses</p></div>
+<div class="abrow"><p>Baseline (original controller)</p><div class="track"><div class="fill base grow" style="width:56px; --i:1;"></div></div><p class="val">1 / 11</p><p class="note">10 laps collide</p></div>
+<div class="abrow"><p>No held-ball limits in the MPC</p><div class="track"><div class="fill grow" style="width:56px; --i:2;"></div></div><p class="val">1 / 11</p><p class="note">26 ball losses</p></div>
+<div class="abrow"><p>MPC → Stanley tracker</p><div class="track"><div class="fill grow" style="width:282px; --i:3;"></div></div><p class="val">5 / 11</p><p class="note">61 ball losses</p></div>
+<div class="abrow"><p>No ball-path planner</p><div class="track"><div class="fill grow" style="width:451px; --i:4;"></div></div><p class="val">8 / 11</p><p class="note">stuck before wide obstacles</p></div>
+<div class="abrow"><p>No safety filter</p><div class="track"><div class="fill grow" style="width:507px; --i:5;"></div></div><p class="val">9 / 11</p><p class="note">3 collisions</p></div>
+<div class="abrow"><p>No MPC lag compensation</p><div class="track"><div class="fill grow" style="width:564px; --i:6;"></div></div><p class="val">10 / 11</p><p class="note">matters at 2 m/s</p></div>
+<div class="abrow"><p>No speed-profile reserve</p><div class="track"><div class="fill grow" style="width:564px; --i:7;"></div></div><p class="val">10 / 11</p><p class="note">matters at 5 m/s</p></div>
+<div class="abrow"><p>LiDAR range 8 → 4 m</p><div class="track"><div class="fill grow" style="width:564px; --i:8;"></div></div><p class="val">10 / 11</p><p class="note">matters at 1.5 m/s</p></div>
+<div class="abrow"><p>No reverse-when-wedged</p><div class="track"><div class="fill grow" style="width:620px; --i:9;"></div></div><p class="val">11 / 11</p><p class="note">used once in 11 laps</p></div>
+</div>
+<aside>Ablation (60 s). We removed one part at a time from the configuration we run on the car and drove 11 laps each. Removing the held-ball limits from the MPC is as bad as the baseline: the MPC brakes and steers as hard as the car can and the ball rolls away. Replacing the MPC with a Stanley tracker on the same path loses the ball 61 times. Without the planner, the safety filter holds the car before obstacles that need a wider detour. Without the safety filter, the first collisions appear. The last rows are within noise at 0.8 m/s; they were added for higher speeds, next slide.</aside>
+</section>

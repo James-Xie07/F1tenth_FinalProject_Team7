@@ -1,0 +1,19 @@
+<section id="car" class="tight">
+<p class="eyebrow">Results · real car</p>
+<h2>On the real car</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 1000px; gap:14px;">
+<div class="vidframe">
+<p>Real-car video of the whole method goes here: select the frame, then Image or video.</p>
+<img alt="Real-car run of the whole method: the car dribbling the ball round the Levine loop past obstacles (video to add)">
+</div>
+<p class="cap" style="margin-top:0;">[Run details: date, config (car_lap.yaml, 0.8 m/s), lap time, collisions, ball losses]</p>
+</div>
+<div class="col" style="gap:18px;">
+<img class="photo" src="/_blob/6391b2b16770907c5c4523fdca05ee40" alt="Car camera frame from the real car: the ball 1.4 m ahead in the corridor, detected (green circle), with the baseboard and doors in view that fooled the old detector" style="width:616px; height:462px;">
+<p class="cap" style="margin-top:0;">Real camera, new detector: the ball 1.4 m ahead, not the baseboard or doors.</p>
+<p class="small">Each car session was replayed from its bags and fixed in simulation first: the LiDAR seeing the ball, stale obstacles, a clipped reverse, the motor deadband, ghost balls in walls.</p>
+</div>
+</div>
+<aside>Real car (45 s). [Play the video of the run.] Car time was the bottleneck, so every session was recorded as bags and replayed offline. Each problem the car showed was reproduced in simulation and fixed there: the LiDAR treating the ball as an obstacle, remembered phantom obstacles, a reverse command clipped to zero, a motor deadband that stalled gentle starts, and ghost balls in the walls, which the new detector removes.</aside>
+</section>

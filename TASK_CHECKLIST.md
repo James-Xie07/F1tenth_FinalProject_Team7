@@ -175,5 +175,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] cam_bags reviewed: camera timing (~30 Hz, sync), depth valid to ~4 m, ball in the scoop visible
 - [x] Tests on labelled bag frames, floor fit, roll, wall ghost; ROS smoke test with auto calibration
 - [x] ball_detect_tune.py: robust / --floor / jump metric; read_bag opens renamed .mcap files
+- [x] Presentation (owner 2026-12-09): problem, methodology with all costs / constraints, results vs baseline, sim demo,
+      23 world circuits, real-car slide (video placeholder), ablations, extensions (kick / solenoid / 360°), failures,
+      challenges; `presentation/` + https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5
+- [ ] Team: add the real-car video and team names to the deck
 - [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
 - [ ] Owner: LiDAR bags -> obstacle detector review (next round)

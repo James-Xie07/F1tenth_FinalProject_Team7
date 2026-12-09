@@ -1,0 +1,24 @@
+<section id="demo" class="dark tight">
+<p class="eyebrow">Results · simulation demo</p>
+<h2>Same obstacle layout: our method vs the original controller</h2>
+<div class="cols" style="gap:40px; align-items:flex-start;">
+<div class="col" style="flex:0 0 520px; gap:12px;">
+<img class="gif" src="/_blob/9063def6775124e284e48eaf4d305a4e" alt="Our method on a closed Levine lap with 14 LiDAR-detected obstacles: the car dodges every obstacle with the ball held, 80.2 s, 0 collisions" style="width:520px; height:520px;">
+<p class="pill" style="align-self:flex-start;">Ours · 80.2 s · 0 collisions</p>
+<p class="cap" style="margin-top:0;">Real-car config: 0.8 m/s, LiDAR detector; a layout never used in development.</p>
+</div>
+<div class="col" style="flex:0 0 520px; gap:12px;">
+<img class="gif" src="/_blob/f3704d1778b7040903e085af91c1d869" alt="The baseline controller on the same layout drives straight into the first obstacle" style="width:520px; height:520px;">
+<p class="pill pillwarn" style="align-self:flex-start;">Baseline · hits an obstacle at 8.4 s</p>
+<p class="cap" style="margin-top:0;">No obstacle perception: it pushes the ball straight into the boxes.</p>
+</div>
+<div class="col" style="gap:18px;">
+<h3 style="font-size:32px; color:#F4F2EA;">How the lap got faster</h3>
+<p class="small"><b style="color:#C6E04A;">~125 s</b> · original plant, 0.5 m/s</p>
+<p class="small"><b style="color:#C6E04A;">38.2 s</b> · empty lap at 2 m/s, after MPC lag compensation (optimistic ball)</p>
+<p class="small"><b style="color:#C6E04A;">53.7 s</b> · measured ball, 1.5 m/s, 14 obstacles, ideal perception</p>
+<p class="small"><b style="color:#C6E04A;">~80 s</b> · real-car config at 0.8 m/s, real LiDAR detector: 11 / 11 laps, 0 collisions</p>
+</div>
+</div>
+<aside>Simulation demo (40 s). Left: the whole method with the exact configuration we run on the car, on an obstacle layout we never tuned on. It detects the obstacles with the simulated LiDAR and dodges them with the ball held. Right: the original controller on the same layout drives into the first obstacle after 8 seconds. On the right, how the lap time evolved. Measuring the real ball made it slower to dribble, and the real perception made us choose 0.8 m/s for the car.</aside>
+</section>

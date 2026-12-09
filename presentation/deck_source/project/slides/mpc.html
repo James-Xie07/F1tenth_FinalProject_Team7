@@ -1,0 +1,37 @@
+<section id="mpc" class="tight">
+<p class="eyebrow">Methodology · layer 2 · every 50 ms</p>
+<h2>MPC: track the ball path inside the held-ball limits</h2>
+<p class="sub">Horizon 20 × 0.1 s · state (x, y, v, ψ) · input (a, δ) · kinematic bicycle linearised around the previous plan · QP (Clarabel)</p>
+<div class="cols" style="gap:48px;">
+<div class="col" style="gap:16px;">
+<h3 style="font-size:32px;">Cost</h3>
+<div class="eqs">
+<p>J = Σₖ q_xy‖pₖ − pₖ_ref‖² + q_ψ(ψₖ − ψₖ_ref)²</p>
+<p>  + q_v(vₖ − vₖ_ref)² + <span class="h">q_ball(nₖ·pₖ − e_goal)²</span></p>
+<p>  + r_a·aₖ² + r_δ·δₖ² + r_Δδ(δₖ₊₁ − δₖ)²</p>
+<p>  + w₁Σsₖ + w₂Σsₖ² + w_ω·Σσₖ</p>
+</div>
+<ul class="wlist">
+<li><b>q_xy 14, q_ψ 10, q_v 6:</b> follow the planned path, heading and speed profile</li>
+<li><b>q_ball 28, the largest:</b> keeps the BALL on the planned line, not only the car</li>
+<li><b>r_Δδ 5:</b> smooth steering; the servo lags, and steering jerks flick the ball out</li>
+<li><b>w₁ 400, w₂ 4000 on clearance slack s:</b> obstacles are soft, so the QP is always feasible; the safety filter makes them hard</li>
+</ul>
+</div>
+<div class="col" style="gap:16px;">
+<h3 style="font-size:32px;">Constraints</h3>
+<div class="eqs">
+<p>xₖ₊₁ = Aₖxₖ + Bₖuₖ + cₖ</p>
+<p>0 ≤ vₖ ≤ v_max,   aₖ ≤ a_max</p>
+<p class="h">aₖ ≥ −μ + x_b·ω̄ₖ²   <span class="c">ball: braking</span></p>
+<p class="h">|ωₖ| ≤ √(μ/x_b) + σₖ   <span class="c">ball: turning</span></p>
+<p>|δₖ| ≤ 0.42 rad,  |δₖ₊₁ − δₖ| ≤ δ̇_max·Δt</p>
+<p>nₖⱼᵀ(cₖⱼ − c̄ₖⱼ) + gₖⱼ + sₖ ≥ 0</p>
+<p class="c">clearance of footprint disc j: 3 nearest</p>
+<p class="c">obstacles + walls (signed distance field)</p>
+</div>
+<p class="why"><b>Why:</b> the two ball rows put the key inequality inside the optimiser (ω̄ from the nominal plan keeps it linear). Without them: 1 of 11 laps. The speed command also leads the 0.19 s speed loop (lag compensation), or the ball is lost at the first corner at 2 m/s.</p>
+</div>
+</div>
+<aside>MPC (60 s). The MPC tracks the planned ball path over two seconds. The largest weight is on the ball’s lateral position, because we care where the ball goes. Steering changes are penalised because the servo lags and a sudden steer flicks the ball out. The two highlighted constraints are the held-ball inequality, linearised: braking limited by what the turn already uses, and a soft yaw-rate limit. Obstacles and walls are soft constraints on discs that cover the car, so the problem is always solvable, and the safety filter enforces them hard.</aside>
+</section>

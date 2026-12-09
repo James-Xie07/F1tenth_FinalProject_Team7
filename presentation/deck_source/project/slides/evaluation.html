@@ -1,0 +1,27 @@
+<section id="evaluation" class="tight">
+<p class="eyebrow">Methodology · evaluation</p>
+<h2>A simulator built from the car’s measured physics, and large test suites</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 900px; gap:16px;">
+<h3 style="font-size:32px;">Measured on the real car, used everywhere</h3>
+<table>
+<tr><th style="width:52%;">Quantity</th><th>Value</th></tr>
+<tr><td>Ball rolling deceleration</td><td>0.187 m/s²</td></tr>
+<tr><td>Wall restitution · along-wall speed kept</td><td>0.56 · 0.60</td></tr>
+<tr><td>Command delay · speed-loop lag</td><td>0.06 s · 0.19 s</td></tr>
+<tr><td>Motor deadband (VESC)</td><td>0.2 m/s</td></tr>
+<tr><td>Wheelbase · scoop apex</td><td>0.33 m · 0.52 m</td></tr>
+<tr><td>Camera field of view · depth range</td><td>55° × 43° · ~4 m</td></tr>
+<tr><td>Camera latency (sim: 70 ms) · LiDAR</td><td>~35 ms · 15 Hz</td></tr>
+</table>
+<p class="why">500 Hz physics: car, rolling ball with scoop / wall / obstacle contact, ray-cast LiDAR with the real detector, noisy delayed pose.</p>
+</div>
+<div class="col" style="gap:16px;">
+<div class="card ballcard"><h3>115 Levine scenarios</h3><p>Levels 0–5 and 11 obstacle families, seeded</p></div>
+<div class="card ballcard"><h3>Closed Levine lap</h3><p>Sparse layouts with 14 obstacles, found by the LiDAR</p></div>
+<div class="card ballcard"><h3>23 world circuits</h3><p>1:10 F1 tracks, 172–554 m, at the car’s limits</p></div>
+<div class="card ballcard"><h3>Held-out seeds + live ROS</h3><p>Seeds never tuned on; the real nodes at 20 Hz</p></div>
+</div>
+</div>
+<aside>Evaluation (30 s). Car time was scarce, so we made the simulator match the car: everything in the table was measured on the car or from its bags. Then we tested on hundreds of seeded scenarios, held-out seeds and a live ROS simulator. The method: one change at a time, measured on the same seeds, kept or reverted, and logged. That log runs to 37 experiment entries.</aside>
+</section>

@@ -32,6 +32,8 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
 * Tests: test_ball_vision.py (8 labelled bag frames in test/data/cam_frames), ros_detector_smoke.py (auto calibration on a
   real frame). Tools: `scripts/ball_detect_tune.py <bag> --floor` (core vs robust, jumps, floor pose).
 * Next: the owner re-runs on the car (REAL_CAR_GUIDE §5g), then sends LiDAR bags (obstacle detector next).
+* **Presentation** (10 min, 24 slides, speaker notes): https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 — sources and
+  generated media in `presentation/` (README there). Placeholders: team names, the real-car video slide.
 
 ## 0a. Round 5c (2026-12-04): kick aids, presentation overview, ablations (EXPERIMENT_LOG E35, E35b / E35c, E36)
 

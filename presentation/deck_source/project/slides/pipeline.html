@@ -1,0 +1,13 @@
+<section id="pipeline" class="tight">
+<p class="eyebrow">Methodology · controller</p>
+<h2>Every 50 ms: six stages from ball estimate to a safe command</h2>
+<div class="steps">
+<div class="step rise" style="--i:0;"><p class="num">1</p><h3>Ball tracker</h3><p>Kalman filter with a rolling-ball model, camera latency and scoop contact; ignores detections inside mapped walls.</p></div>
+<div class="step rise" style="--i:1;"><p class="num">2</p><h3>Mode machine</h3><p>PUSH (ball in the scoop) · APPROACH (stage 0.6 m behind it) · CHASE · SEARCH · REVERSE · BLOCKED · KICK</p></div>
+<div class="step rise" style="--i:2;"><p class="num">3</p><h3>Ball-path planner</h3><p class="rate">every 0.25 s</p><p>Moves the BALL’s path around obstacles over the next 7 m: a grid search picks the side, a QP smooths it.</p></div>
+<div class="step rise" style="--i:3;"><p class="num">4</p><h3>Speed profile</h3><p>The fastest speed along that path at which the ball still stays in the scoop.</p></div>
+<div class="step rise" style="--i:4;"><p class="num">5</p><h3>MPC</h3><p class="rate">20 Hz · 2 s horizon</p><p>Tracks the ball path within the held-ball limits; soft clearance to obstacles and walls.</p></div>
+<div class="step rise" style="--i:5;"><p class="num">6</p><h3>Safety filter</h3><p class="rate">20 Hz</p><p>Checks the plan’s footprint over the stopping distance: brake at the ball’s pace, or stop hard.</p></div>
+</div>
+<aside>Controller (40 s). Six stages per tick. The tracker smooths the ball. The mode machine decides between pushing, re-approaching a free ball, chasing, searching and reversing. Then three layers: plan a path for the ball, track it with an MPC that knows the ball limits, and a safety filter that has the last word. The next slides open up each layer.</aside>
+</section>

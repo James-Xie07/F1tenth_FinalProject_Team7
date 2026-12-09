@@ -1,0 +1,26 @@
+<section id="ballhold" class="tight">
+<p class="eyebrow">Methodology · the key constraint</p>
+<h2>One inequality keeps the ball in the scoop, and it sets the speed everywhere</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 780px; gap:20px;">
+<div class="eq" style="padding:28px 32px;"><p class="eqbig">x_b·ω² + a_brake ≤ μ</p><p style="font-family:'JetBrains Mono','Courier New',monospace; font-size:26px; color:#A9B3C7; margin-top:8px;">μ = hold_margin · a_roll = 0.9 × 0.15 = 0.135 m/s²</p></div>
+<ul class="terms">
+<li>x_b = 0.51 m: ball centre ahead of the rear axle</li>
+<li>x_b·ω²: the backward pull the ball needs in a turn at yaw rate ω</li>
+<li>a_roll: measured rolling deceleration 0.187 m/s²; 0.15 used (80 %)</li>
+<li>hold_margin 0.9: a safety factor against floor variations</li>
+</ul>
+<p class="why"><b>Why:</b> the scoop can only push. When turning plus braking ask more of the ball than its rolling friction gives, it rolls out. This is the physics of “dribbling” with a passive scoop.</p>
+</div>
+<div class="col" style="gap:20px;">
+<h3 style="font-size:32px;">Turned into a speed profile along the path</h3>
+<div class="eq" style="font-size:24px;">
+<p style="font-family:'JetBrains Mono','Courier New',monospace; font-size:24px; color:#F4F2EA;">steady turn:<br><span class="eqhi">v ≤ √(s_turn·μ / x_b) / |κ_r|</span></p>
+<p style="font-family:'JetBrains Mono','Courier New',monospace; font-size:24px; color:#F4F2EA; margin-top:14px;">braking (backward pass):<br><span class="eqhi">v[i]² ≤ (v[i+1]² + 2Δs·s_brake·μ)<br>          / (1 + 2Δs·κ_r[i]²·x_b)</span></p>
+<p style="font-family:'JetBrains Mono','Courier New',monospace; font-size:24px; color:#F4F2EA; margin-top:14px;">rear-axle curvature:<br><span class="eqhi">κ_r = κ / √(1 − (κ·x_b)²)</span></p>
+</div>
+<p class="why"><b>Reserve:</b> corners use only part of μ (s_turn, s_brake = 0.6 at the car’s limits; 0.7 braking on the car), so the MPC keeps budget to correct errors: 11 → 23 of 23 world-circuit laps.</p>
+</div>
+</div>
+<aside>The key constraint (60 s). In a turn the ball, sitting half a metre ahead of the rear axle, must be pulled back by x_b times omega squared, and braking adds to that. The only thing that can slow the ball is its rolling friction, which we measured on the car: 0.187 m/s². So turning plus braking must stay under about 0.135. We use this inequality twice: in the speed profile (a forward–backward pass along the path) and as a constraint inside the MPC. We keep a reserve, so that in a corner the MPC still has budget left to correct errors.</aside>
+</section>

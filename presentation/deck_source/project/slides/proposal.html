@@ -1,0 +1,14 @@
+<section id="proposal">
+<p class="eyebrow">From proposal to project</p>
+<h2>What we planned, and what we built</h2>
+<table>
+<tr><th style="width:31%;">Proposal (4-week plan)</th><th>What we built</th></tr>
+<tr><td>Week 1 · Ball detection</td><td>Colour + depth detector, rebuilt from car data: Lab colour, circle fit, 3-D height check</td></tr>
+<tr><td>Week 2 · Contact control</td><td>Mode machine (push, approach, chase, search, reverse) around a held-ball-aware MPC</td></tr>
+<tr><td>Week 3 · Dribbling through turns</td><td>Speed profile from the held-ball physics; the real-car config runs at 0.8 m/s</td></tr>
+<tr><td>Week 4 · Kicking</td><td>Kick planner and release; solenoid, 360° camera and kick-follow tested in simulation</td></tr>
+<tr><td>New · Obstacles (“potentially”)</td><td>LiDAR obstacle detector, ball-path planner, MPC constraints, safety filter: the core</td></tr>
+<tr><td>New · Evaluation at scale</td><td>115 Levine scenarios, closed laps, 23 world circuits, live ROS runs, held-out seeds</td></tr>
+</table>
+<aside>Proposal vs result (30 s). We kept the proposal’s staged plan (vision, contact, dribbling, kicking), and obstacle avoidance, a “potentially” in the proposal, became the centre of the work. Kicking was built and tested thoroughly but did not pay off. We will show why near the end.</aside>
+</section>
