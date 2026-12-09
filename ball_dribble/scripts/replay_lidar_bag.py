@@ -31,6 +31,15 @@ def read_bag(path, topics):
     from rosidl_runtime_py.utilities import get_message
     p = Path(path)
     storage = 'mcap' if any(p.glob('*.mcap')) or p.suffix == '.mcap' else 'sqlite3'
+    if p.is_dir() and (p / 'metadata.yaml').exists():
+        # a renamed bag file (e.g. cam_dbg_0-001.mcap after a copy) no longer matches metadata.yaml: open the file itself
+        import yaml
+        listed = (yaml.safe_load(open(p / 'metadata.yaml')).get('rosbag2_bagfile_information', {})
+                  .get('relative_file_paths', []))
+        files = sorted(p.glob('*.mcap')) or sorted(p.glob('*.db3'))
+        if listed and not all((p / f).exists() for f in listed) and len(files) == 1:
+            print('metadata.yaml lists %s, not found: reading %s' % (', '.join(listed), files[0].name))
+            path = files[0]
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=str(path), storage_id=storage),
                 rosbag2_py.ConverterOptions(input_serialization_format='cdr', output_serialization_format='cdr'))

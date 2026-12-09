@@ -1172,3 +1172,73 @@ unchanged); both default false.
 * Unstick: the full method reversed once (s0, 7.2 s); without it s0 also finishes (108.6 vs 113.5 s). No effect here.
 
 Demo clips 40 (full method, s7, 80.2 s) and 41 (baseline, s7: first obstacle hit at 8.4 s).
+
+## E37 — Robust ball detector, camera pose from the floor, camera bags cam_dbg / _2 / _3 (2026-12-09, real-car data)
+
+Owner (2026-12-08/09): the detector predicts ghost balls inside the walls and on random objects, sometimes ignores the
+ball right in front of the car and goes for something that is clearly not the ball (seen in Foxglove while driving),
+and the circle does not always cover the whole ball. Data: 14 new screenshots in `Ball Detection Issues/` and three
+camera bags `cam_bags/cam_dbg`, `cam_dbg_2`, `cam_dbg_3` (colour + aligned depth + camera_info, car mostly still,
+ball rolled / carried / held in the scoop; 2305 colour frames at every 2nd frame). Not committed (2.7 GB each); the
+hard frames are copied to `ball_dribble/test/data/cam_frames/`.
+
+**What was wrong**
+1. **The camera pose.** A plane fit to the floor in the depth images (`ball_vision.fit_floor`, RANSAC + SVD, ~1.5 ms):
+   pitch **15.5 deg** (single frames 13.0-17.2: the car rocks), **roll 4.3 deg** (left side up), lens **0.189 m** above
+   the floor — the config said 19 / 0 / 0.175. With 19 deg every 3-D height and the ground-plane size check were off
+   (the ball itself measured -0.08 m high), so the checks that should reject wall blobs could not be strict.
+2. **Colour.** HSV (h 20-48, s >= 58) passes the floor's warm speckle, the olive baseboard, wooden doors / kick plates
+   and a pale, washed-out ball fails it (S ~ 30 on its lit top). In CIE Lab, y = b* - a* (yellow minus red) separates
+   them: at 0.5 % false-positive pixels 96 % of the ball pixels pass vs 30 % for S.
+3. **Selection.** 'core' took the best inscribed circle of any blob: on the bags **667 of its 2100 detections (32 %)
+   were > 0.3 m from the ball** (baseboard, door frames, kick plates, reflections), the largest jump between
+   consecutive detections 3.38 m. The ball cut by the image border or half under the scoop got a small circle on the
+   visible part.
+
+**New detector `detector: robust`** (`ball_vision.detect_robust`, default in `ball_detector_node` and the configs):
+* mask: Lab hysteresis (weak y >= 13 & L >= 50; a blob is kept if >= 15 % of it is strong: y >= 20 & L >= 70);
+  a* >= -35 (saturated green = drawn overlays); bright colourless pixels (scoop, seam, highlights) = "unknown";
+* per blob: holes filled, inscribed circle (core); depth = median of the central core; early gates on the core's
+  size vs the size a ball has at that depth and its 3-D height;
+* circle: vectorised RANSAC over outline points that border known background (not the scoop / image border), constrained
+  to contain the core and to the radius window 0.7-1.25 x the depth-expected radius with a soft prior; least-squares
+  refinement; the core circle when the outline is mostly hidden / ragged or the fit takes in the reflection;
+* checks: visible part >= 0.5 (balls cut by the border are kept), fill >= 0.6, isolation ring (1.15r..1.7r without
+  the lower sector where the floor reflection is) <= 0.3 colour pixels (rejects bands: baseboard, door edges),
+  radius / expected 0.7-1.45, 3-D centre height within 0.05 + 0.03 m/m of the ball radius;
+* score: radius x size agreement x isolation x fill, x1.3 near the previous detection (< 0.3 s old).
+* Deterministic (RANSAC seeded per call). 6.5-7.2 ms p50, 10 ms p95 per 640x480 frame (one core of this PC).
+
+**Results on the bags** (every 2nd colour frame, pose 15.5 / 4.3 / 0.189):
+
+| Bag | Frames | 'core' (19 deg config) published | of which > 0.3 m off the ball | robust published | robust off the ball |
+|---|---|---|---|---|---|
+| cam_dbg | 887 | 859 | 334 | 835 | 0 |
+| cam_dbg_2 | 930 | 866 | 155 | 882 | 0 |
+| cam_dbg_3 | 488 | 375 | 178 | 488 | 0 |
+
+"robust off the ball" was checked by eye on contact sheets of every 10th frame of all three bags (ball held in the scoop,
+cut by the border, on the red stripe, rolling with blur, 3.3 m away; empty corridor frames). Largest jump between
+consecutive robust detections 0.22 m (ball rolling). Misses: ball beyond ~4 m / no valid depth, out of view, single
+motion-blurred frames. Screenshots in `Ball Detection Issues/` (the green overlays inpainted, no depth): robust is on
+the ball in 15 of the 17 that show one, and finds nothing in the one without a ball (12-09 00:03:09, where the old
+detector had drawn a ghost). The 2 misses are balls ~4 m away at the end of the corridor on the 12-08 mount (another
+pitch; rejected as "above the horizon" by the no-depth ground-plane check; with depth they are beyond max_depth).
+
+**Camera pose in the node (`auto_floor: true`)**: every 5th frame the floor is fitted (inliers >= 0.8, within
+10 deg / 5 cm of the configured pose, else ignored = a wall fills the view), the median of the last 15 fits is used for
+the height check and the published position. Until 3 fits exist the configured pose is used with a wider height
+tolerance (0.09 m/m). Every 5 s the node logs detection rate, ms/frame, the measured pose (with "MOUNT MOVED?" when it
+differs from the config by > 2 deg) and the median ball height. `cam_roll_deg` added (detector + the launch file's
+camera tf). Configs: cam_pitch_deg 15.5, cam_roll_deg 4.3, cam_z 0.189 (ball.yaml, car.yaml).
+
+**Camera timing** (bags): colour and depth arrive at ~30-33 Hz (dt 30.1 / 33.5 ms) although 60 / 90 fps were
+requested; 95-97 % of colour frames have a depth frame with the identical stamp, the rest are one frame (30-34 ms)
+apart (the node's 30 ms sync slop then drops them).
+
+**Tests**: test_ball_vision.py 13 tests (8 bag frames with labels: baseboard / door scenes, a pale ball at 2.2 m, the ball
+in and under the scoop, cut by the border, on the red stripe, an empty corridor; floor fit on bag frames and synthetic
+floors with roll; roll round trip; a synthetic ghost disc on a wall that must not be detected); ros_detector_smoke.py
+also plays a bag frame through the node configured at 19 / 0 / 0.175 and checks that it calibrates to 15.6 / 4.4 /
+0.189 and publishes the ball at z 0.033 m. `scripts/ball_detect_tune.py` compares core / robust / overrides on a bag,
+with `--floor` for the pose; `replay_lidar_bag.read_bag` opens a bag whose .mcap was renamed (cam_dbg_0-001.mcap).

@@ -14,11 +14,18 @@ ball_push_node:
     kick_e_wall_hi: 0.609
 ball_detector_node:
   ros__parameters:
-    cam_x: 0.295               # measured at the 19 deg mount (to the RGB lens, owner 2026-12-01)
-    cam_y: 0.035              # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
-    cam_z: 0.175               # measured at the 19 deg mount
-    cam_pitch_deg: 19.0        # mounted at 19 deg (E22)
-    h_min: 20                  # from the team's HSV sliders
+    cam_x: 0.295               # measured at the 19 deg mount (owner, 2026-12-01): RGB lens 29.5 cm ahead of the rear axle
+    cam_y: 0.035               # measured: RGB lens 3.5 cm LEFT of the centre line (+y = left)
+    # Camera pose RELATIVE TO THE FLOOR, measured from the depth images of cam_bags/cam_dbg* (2026-12-09, the "19 deg"
+    # mount): pitch 15.5 deg, roll 4.3 deg (left side up), lens 0.189 m above the floor (tape: 0.175).  auto_floor
+    # re-measures them while driving (the node logs them every 5 s); these values are the start and the sanity
+    # reference (fits more than 10 deg / 5 cm away are ignored).  Re-mounted the camera?  Read the log and update them.
+    cam_z: 0.189
+    cam_pitch_deg: 15.5
+    cam_roll_deg: 4.3
+    auto_floor: true
+    detector: "robust"         # Lab colour + circle fit + 3-D height check (EXPERIMENT_LOG E37); "core" = the 12-02 detector
+    h_min: 20                  # HSV thresholds: only for detector "core" / "blob" (the team's sliders)
     h_max: 48
     s_min: 58
     v_min: 23

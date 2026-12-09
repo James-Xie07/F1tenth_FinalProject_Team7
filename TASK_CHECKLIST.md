@@ -165,3 +165,15 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Ablation study of the car configuration, one component at a time (`ablate_planner`, `ablate_safety_filter`, ...) (E36)
 - [x] PROJECT_OVERVIEW.md: problem, method, results, baseline, demos, ablations, challenges (for the presentation)
 - [ ] Team: record the whole method on the real car (PROJECT_OVERVIEW §5, REAL_CAR_GUIDE §5f)
+
+## Round 5d (owner messages 2026-12-08/09: ball detection robustness, camera bags; prompt.txt replaced)
+- [x] Robust detector (`detector: robust`): Lab colour, outline circle fit (scoop / border), isolation, 3-D height (E37)
+- [x] Ghosts in walls / on objects: 0 off-ball detections on the 3 bags (old 'core': 667 of 2100); circles cover the
+      whole ball when partly hidden (scoop, image border)
+- [x] Camera pose from the floor (`fit_floor`, `auto_floor` in the node, logged every 5 s); roll added everywhere
+- [x] Configs: cam_pitch_deg 15.5, cam_roll_deg 4.3, cam_z 0.189 (measured from depth; config said 19 / 0 / 0.175)
+- [x] cam_bags reviewed: camera timing (~30 Hz, sync), depth valid to ~4 m, ball in the scoop visible
+- [x] Tests on labelled bag frames, floor fit, roll, wall ghost; ROS smoke test with auto calibration
+- [x] ball_detect_tune.py: robust / --floor / jump metric; read_bag opens renamed .mcap files
+- [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
+- [ ] Owner: LiDAR bags -> obstacle detector review (next round)

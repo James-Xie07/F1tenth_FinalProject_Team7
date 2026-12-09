@@ -1,68 +1,32 @@
 You are continuing an in-progress engineering task in this Git worktree:
 /home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7 (branch mpc_dribble).
 
-Goal: an F1TENTH car that dribbles (pushes) a ball with a front scoop around a closed rectangular track as fast as
-possible, avoiding static obstacles it detects itself with the LiDAR, with no collisions. The figure of merit is the
-time for the ball to reach the finish (a target ~1.5 m before the start, after one lap) without collisions; brief
-ball-contact losses are fine when the ball is recovered. The car will soon be tested on the real track (a closed
-rectangle, the Levine loop with its side openings closed). The owner places SPARSE static obstacles (at most 5 per long
-side and 2 per short side, never right after a corner, not in difficult configurations). Moving obstacles and dense /
-slalom layouts are NOT needed.
-
-Owner's priority now: (1) a faster lap with obstacles, (2) make the kicking (hybrid dribble/kick) controller actually
-shorten the lap.
+Goal: an F1TENTH car that dribbles (pushes) a tennis ball with a front scoop around a closed track (the Levine loop),
+avoiding sparse static obstacles it detects with its LiDAR, without collisions, as fast as it can. The controller and
+the simulator are done (HANDOFF §0-§1, PROJECT_OVERVIEW.md); the work now is getting it to run on the REAL car from the
+owner's recordings.
 
 Start by reading, in this order:
-1. HANDOFF.md §1 (current state; source of truth) and §0.
-2. TASK_CHECKLIST.md ("Round 3").
-3. EXPERIMENT_LOG.md E20-E25 (end of the file); E17d and E19 for the kick history.
-4. REAL_CAR_GUIDE.md §5b-§5d, results/README.md, videos/README.md as needed.
+1. HANDOFF.md §0- (Round 5d) and §0a-§0d.
+2. TASK_CHECKLIST.md ("Round 5d" and the open items above it).
+3. EXPERIMENT_LOG.md E30 (first real-car bag: LiDAR) and E37 (camera bags, robust detector).
+4. REAL_CAR_GUIDE.md §5f-§5g (what the owner runs on the car).
 
-Do not redo work that exists; verify facts in the code when they matter.
+State (2026-12-09): Round 5d is done. The ball detector was the owner's biggest blocker (ghost balls in walls, the car
+going for them): `detector: robust` + the camera pose measured from the floor (`auto_floor`) fixed it on the three
+camera bags (E37). The owner re-runs the car with it (REAL_CAR_GUIDE §5g) and then sends ROS bags of the LiDAR.
 
-State in short (2026-11-29):
-* The simulator and all configs use the owner's MEASURED values (ball rolling decel 0.187 true / 0.15 in the controller,
-  e_wall 0.563, along-wall speed kept 0.598, wheelbase 0.33, scoop apex 0.52, LiDAR 0.275) and the real camera model
-  (colour FOV, 19 deg pitch recommended and now the default). `benchmark --legacy` = the old plant.
-* The held-ball braking budget is now hold_margin x 0.15 = 0.11 m/s^2 (0.135 with hold_margin 0.9): dribbling is slow.
-  Empty closed lap (FAST, 5 m/s cap): 56.6 s (hold 0.75) / 52.75 s (hold 0.9). With 14 obstacles: FAST 1.5 m/s with
-  the default 4 m obstacle range 137-144 s (3-5 losses); with --obs-range 8 + hold_margin 0.9: 53.7-56.5 s, 0 losses,
-  but one lap had a 1 mm obstacle graze at 1.3 m/s in a curve (the yaw-rate term used the whole budget).
-* Kicking: E17d fixed (kick_commit), wall-aware tracker (track_walls), release position tolerance (kick_pos_tol). Safe
-  (never loses the ball) but no gain yet: the planner/commit check correctly declines because the outcome is chaotic on
-  this narrow loop (+-10 cm / +-0.1 rad at release decides between "rolls on" and "rests in the corner pocket").
-  Planning model (scripts/kick_potential.py): 24 s/lap potential with an exact release, 5.9 s robust (+-0.1 rad,
-  +-0.25 m); the corner at s=61 (release ~1 m before it) is the best robust candidate (+4.2 s).
-* Live ROS simulator (results/ros_live3, E26): ball_push_node at 20 Hz; IMPROVED 5/5 live successes (levels 0-4).
-  Closed lap with 14 obstacles, FAST 1 m/s: LiDAR in the loop success 67.3 s, 0 contacts; ground-truth obstacles
-  67.2 s but 1 obstacle contact (the same curve graze as E24).
-* Finish release (kick_target): no gain with the measured ball (the release must be slow to land in the target; the
-  held ball enters the target circle first). Only useful if the ball must come to rest on the target.
+Tasks, when the owner's new data arrives (priority order):
+1. The owner's report / log lines from the car run with the robust detector: detection rate, floor-fit pose, ball
+   height; any remaining false detection (screenshots or a camera bag while driving) -> fix in ball_vision.detect_robust,
+   add the frame to test/data/cam_frames with a label.
+2. The LiDAR bags: review lidar_obstacle_node on them (scripts/replay_lidar_bag.py; EXPERIMENT_LOG E30 has the first
+   analysis): phantom obstacles from walls / the held ball, missed boxes, timing vs the PF pose (/scan 15 Hz,
+   /pf/pose/odom 50 Hz, /drive 20 Hz on the car). Fix, test on the bags, document in EXPERIMENT_LOG.
+3. Then whatever the owner's next message asks.
 
-Tasks, in priority order (stop and report after each one that changes behaviour):
-1. Faster dribbling lap with obstacles (sparse lap layouts: levineclosed_lap5x2_s0..s2 + lap0x0_s0):
-   - E27 (measured actuators cmd_delay 0.06 / speed_tau 0.19): the graze is gone, but lap5x2_s2 now loses the ball
-     once and needs 133.6 s; lap5x2_s0/s1 50.8 / 52.5 s. Make s2 robust; if the graze returns (E24): e.g. a speed cap in curves near planned dodges, or a braking reserve only where
-     obstacles are close (profile_turn_scale everywhere made things worse);
-   - validate the 8 m look-ahead with `--perception lidar` (the real detector), at 1.5 and 2 m/s;
-   - decide hold_margin with the owner's agreement (0.9 recommended: 0.15 already is 0.8 x the measured median);
-   - make a preset (e.g. `LAP`) and a config file for the real car; run more lap seeds (s3-s5) as a check.
-2. Kicking that shortens the lap (empty loop first, then lap5x2):
-   - control the release state: centre the ball laterally in the scoop and hold the heading on the run-up
-     (the MPC has a ball-lateral goal; push_reference / ball_goal), then re-evaluate the corner-61 release;
-   - consider releases whose predicted rest points stay clear of the corner pockets over a wider set, or a bank-shot
-     release, and a re-acquisition that pushes a ball out of a pocket (the car can reverse: recover_reverse);
-   - the plan evaluation costs ~0.5 s per decision with kick_pos_tol (18 rolls): make it cheaper or run it in the
-     planner thread before using it in the ROS node;
-   - compare against dribble-only on the same seeds; target: a robust lap-time gain with 0 collisions.
-3. Finish release (kick_target) with the measured ball: check it on lap scenarios (target after the last corner).
-4. Live ROS runs of the final preset (scripts/run_ros_scenario.sh; `lidar_obstacles:=true` runs the LiDAR detector in
-   the loop; the launch's max_speed argument must match the params file, it defaults to the config now).
-5. Lower priority: the phantom-ball check (HANDOFF §7); an `obstacle_file` option for laps where the owner gives the
-   obstacle positions.
-
-Owner to do (not you): re-mount the camera at ~19 deg and run scripts/check_ball_visibility.py (REAL_CAR_GUIDE §5d);
-re-run scripts/identify_actuators.py for the STEERING (E27: the steering fit was invalid; speed values applied); confirm hold_margin 0.9.
+Owner to do (not you): run the car (REAL_CAR_GUIDE §5g), send the log lines, LiDAR bags; confirm hold_margin 0.9;
+re-run scripts/identify_actuators.py for the STEERING (E27).
 
 How to work:
 * Use the workspace venv (python3 = ~/roboracer_ws/.venv/bin/python3). Run code from ball_dribble/.
@@ -75,7 +39,7 @@ How to work:
   (ps -eo pid,pgid,args); never `pkill -f` / `pgrep -f` with a pattern that matches your own shell. Do not run
   benchmarks while a live run is going (it slows the live run).
 * Run the tests after code changes: `python3 -m pytest test/` and `python3 test/mock_ros_test.py`; for the ROS nodes,
-  also `test/ros_lidar_node_smoke.py` (see its header).
+  also `test/ros_lidar_node_smoke.py` and `test/ros_detector_smoke.py` (see their headers).
 * Videos of new successes and failures: `scripts/make_video.py` -> videos/ (update videos/README.md).
 * Simulation only: never deploy to the physical car.
 * Keep TASK_CHECKLIST.md, HANDOFF.md and results/README.md current. Only change files inside this worktree. Commit

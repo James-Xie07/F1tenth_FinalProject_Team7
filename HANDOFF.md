@@ -16,6 +16,23 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0-. Round 5d (2026-12-09): robust ball detector, camera pose from the floor (EXPERIMENT_LOG E37) — read first
+
+* Owner's biggest blocker: ghost balls in walls / on objects, the car going for them instead of the ball in front of it,
+  circles that do not cover the ball. Data: `Ball Detection Issues/` (screenshots) and `cam_bags/cam_dbg{,_2,_3}`
+  (camera bags, untracked, 2.7 GB each; the metadata.yaml names cam_dbg_0.mcap but the files are *-001.mcap:
+  `read_bag` handles that).
+* **New default `detector: robust`** (`ball_vision.detect_robust`): Lab colour y = b* - a* with hysteresis, RANSAC
+  circle on the outline that borders known background (scoop / border hidden parts excluded), isolation ring, size vs
+  depth, 3-D height. On the bags 0 detections off the ball (old 'core': 32 % off the ball), ~7 ms per frame.
+* **The camera was not at 19 deg**: floor fit gives pitch 15.5 (13-17 per frame), roll 4.3, height 0.189 m. The node now
+  measures this itself (`auto_floor`, `fit_floor` every 5th frame, median of 15) and logs it every 5 s; configs set to
+  15.5 / 4.3 / 0.189 (`cam_roll_deg` new, also in car.launch.py's camera tf).
+* Camera stream: ~30 Hz effective (60 / 90 fps requested); 3-4 % of colour frames have no same-stamp depth.
+* Tests: test_ball_vision.py (8 labelled bag frames in test/data/cam_frames), ros_detector_smoke.py (auto calibration on a
+  real frame). Tools: `scripts/ball_detect_tune.py <bag> --floor` (core vs robust, jumps, floor pose).
+* Next: the owner re-runs on the car (REAL_CAR_GUIDE §5g), then sends LiDAR bags (obstacle detector next).
+
 ## 0a. Round 5c (2026-12-04): kick aids, presentation overview, ablations (EXPERIMENT_LOG E35, E35b / E35c, E36)
 
 * **For the presentation / report: `PROJECT_OVERVIEW.md`** (repo root): problem, method, results, baseline comparison,

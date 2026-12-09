@@ -249,7 +249,7 @@ Anything between ~17° and ~21° works; 19° leaves a few degrees of mounting to
    the simulator's visibility model and for the detector's ground-plane check, which only applies when depth is
    missing. The camera's flat top is not necessarily parallel to the optical axis.
 
-## 5d2. Ball detector (since 2026-12-02): `detector: core`
+## 5d2. Ball detector (2026-12-02 .. 12-08): `detector: core` — replaced by `robust`, see §5g
 
 The 2026-12-01 screenshots ("Ball Detection Issues") showed three failure types: (1) floor speckle or a dim yellowish
 floor patch picked instead of the ball (the old rule took the LARGEST blob; `v_min` 23 accepts dark floor); (2) the
@@ -395,6 +395,50 @@ at the lap start) fit a LiDAR that sees the ball.
    (car_obstacles.yaml) works.
 6. Optional: `phantom_time: 0.5` in `config/ball.yaml` (a ball estimate in clear view of the camera that is not
    detected for 0.5 s counts as lost). It is off by default because it is not tested on the car yet.
+
+## 5g. After the camera bags (`cam_bags/cam_dbg*`, 2026-12-09): robust detector, camera pose — what to run next
+
+**What changed (EXPERIMENT_LOG E37).**
+* `detector: robust` is the default (config/ball.yaml). It removes the ghost balls in walls / on doors / on the
+  baseboard: 0 off-ball detections on your three bags, where the old detector was off the ball in 32 % of frames.
+  It covers the whole ball when part of it is under the scoop or cut by the image border. `detector: core` brings back
+  the old one.
+* **Your camera is not at 19° to the floor**: the depth images give pitch **15.5°** (±1.5° frame to frame, no drift over
+  the 6 minutes of bags), **roll 4.3°** (the camera's left side is higher) and lens height **0.189 m**. An inclinometer
+  on the camera's top does not see the floor angle (car body / top face not parallel to the optical axis). The
+  configs now hold 15.5 / 4.3 / 0.189, and the node **measures the pose itself** while it runs (`auto_floor: true`).
+  You do not need to re-mount the camera; 15.5° still shows the ball in the scoop (seen in your bags).
+* Every 5 s the node logs, e.g.
+  `ball found in 141/150 frames (94 %), ..., 7.1 ms/frame | floor fit: pitch 15.6 roll 4.4 height 0.189 (configured
+  15.5 / 4.3 / 0.189) | ball height median 0.036 m (true 0.034)`.
+  If it says `MOUNT MOVED?`, copy the measured pitch / roll / height into `cam_pitch_deg` / `cam_roll_deg` / `cam_z`.
+  `... fits rejected (last: ...)` now and then is fine (a wall fills the view); always rejected means the configured
+  pose is > 10° / 5 cm off: copy the "last" values into the config.
+
+**Camera launch.** Your bags show colour and depth at ~30 Hz although 60 / 90 fps were requested. Ask for the same
+rate on both streams and stop auto-exposure from lowering the frame rate in the dim corridor:
+
+    ros2 launch realsense2_camera rs_launch.py enable_color:=true enable_depth:=true align_depth.enable:=true \
+        depth_module.depth_profile:=640x480x60 rgb_camera.color_profile:=640x480x60
+    # in a second terminal, once the camera runs (rs_launch.py does not forward this option):
+    ros2 param list /camera/camera | grep -i exposure          # shows rgb_camera.auto_exposure_priority if supported
+    ros2 param set /camera/camera rgb_camera.auto_exposure_priority false
+
+Then `ros2 topic hz /camera/camera/color/image_raw` and `.../aligned_depth_to_color/image_raw`. If they do not reach
+60 (USB 2 link, or the Jetson busy with the alignment), use `x30` for both: 30 Hz is enough for the 20 Hz controller.
+Keep the resolution at 640x480 (the camera_info / K are for that).
+
+**Next session.**
+1. Rebuild (`colcon build --packages-select ball_dribble`), start the camera (above), LiDAR, map, PF, VESC, then
+   `ros2 launch ball_dribble car.launch.py` (+ your usual obstacle arguments).
+2. In Foxglove open `/ball_detector_node/debug_image`: green circle = published ball (with x / y), red = a candidate
+   without valid depth; the top-left line shows the floor pose in use (`(config)` until the first floor fits, ~1 s).
+3. Car parked: move the ball around 0.5-3.5 m, also against the walls and the baseboard, and hold it in the scoop.
+   Walk past the doors with the ball out of view: nothing may be detected.
+4. Then drive as before. If it goes for something that is not the ball, take a screenshot of the debug image and
+   note the time; ideally record a short bag of the camera topics while driving (same `ros2 bag record` as for
+   cam_dbg, plus `/ball/position`), 20-30 s is enough. `scripts/ball_detect_tune.py <bag> --floor` replays it offline.
+5. Send the log lines (detection rate, floor fit, ball height) and the LiDAR bags you planned.
 
 ## 6. Values to send back to the developer
 
