@@ -38,6 +38,7 @@ ball_detector_node:
     cam_roll_deg: 4.3
     auto_floor: true
     detector: "robust"         # Lab colour + circle fit + 3-D height check (EXPERIMENT_LOG E37); "core" = the 12-02 detector
+    image_qos: "reliable"      # best effort lost ~half the colour frames on the Jetson (15 of 30 Hz, 2026-12-09); the realsense node publishes reliable
     h_min: 20                  # HSV thresholds: only for detector "core" / "blob" (the team's sliders)
     h_max: 48
     s_min: 58

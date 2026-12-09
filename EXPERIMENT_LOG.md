@@ -1236,6 +1236,14 @@ camera tf). Configs: cam_pitch_deg 15.5, cam_roll_deg 4.3, cam_z 0.189 (ball.yam
 requested; 95-97 % of colour frames have a depth frame with the identical stamp, the rest are one frame (30-34 ms)
 apart (the node's 30 ms sync slop then drops them).
 
+**Follow-up (owner, 12-09 on the car, `ros2 topic hz`):** with the bags' launch (depth 90 / colour 60 fps requested)
+colour 15 Hz (gaps 5-262 ms) and aligned depth 28 Hz; at 30 / 30 fps colour 5 Hz (gaps 3-964 ms), depth 16 Hz.
+`ros2 topic hz` subscribes best effort (qos_profile_sensor_data), as did the detector; the bag recorder (reliable,
+like the realsense publisher) got ~30 Hz of both. The bursty gaps and the larger colour frame (0.9 MB vs 0.6 MB)
+losing more point to whole images dropped on a lost fragment, not to the camera. ball_detector_node: `image_qos`
+param (reliable on the car), input-rate log, no-input warning; checked offline with every publisher / subscriber
+QoS pairing (reliable sub + best-effort pub = no data + warning) and the smoke test. To confirm on the car.
+
 **Tests**: test_ball_vision.py 13 tests (8 bag frames with labels: baseboard / door scenes, a pale ball at 2.2 m, the ball
 in and under the scoop, cut by the border, on the red stripe, an empty corridor; floor fit on bag frames and synthetic
 floors with roll; roll round trip; a synthetic ghost disc on a wall that must not be detected); ros_detector_smoke.py

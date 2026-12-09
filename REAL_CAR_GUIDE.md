@@ -415,18 +415,36 @@ at the lap start) fit a LiDAR that sees the ball.
   `... fits rejected (last: ...)` now and then is fine (a wall fills the view); always rejected means the configured
   pose is > 10° / 5 cm off: copy the "last" values into the config.
 
-**Camera launch.** Your bags show colour and depth at ~30 Hz although 60 / 90 fps were requested. Ask for the same
-rate on both streams and stop auto-exposure from lowering the frame rate in the dim corridor:
+**Camera launch.** Use the settings your camera bags were recorded with (they gave colour and depth at ~30 Hz):
 
     ros2 launch realsense2_camera rs_launch.py enable_color:=true enable_depth:=true align_depth.enable:=true \
-        depth_module.depth_profile:=640x480x60 rgb_camera.color_profile:=640x480x60
-    # in a second terminal, once the camera runs (rs_launch.py does not forward this option):
-    ros2 param list /camera/camera | grep -i exposure          # shows rgb_camera.auto_exposure_priority if supported
+        depth_module.depth_profile:=640x480x90 rgb_camera.color_profile:=640x480x60
+    # second terminal, once the camera runs (resets with every camera start; rs_launch.py does not forward it):
     ros2 param set /camera/camera rgb_camera.auto_exposure_priority false
 
-Then `ros2 topic hz /camera/camera/color/image_raw` and `.../aligned_depth_to_color/image_raw`. If they do not reach
-60 (USB 2 link, or the Jetson busy with the alignment), use `x30` for both: 30 Hz is enough for the 20 Hz controller.
-Keep the resolution at 640x480 (the camera_info / K are for that).
+Keep the resolution at 640x480 (the camera_info / K are for that). Asking for 30 fps on both was *worse* on 12-09
+(colour 5 Hz / depth 16 Hz in `ros2 topic hz`).
+
+**Do not judge the rate with `ros2 topic hz`.** It subscribes *best effort*, and on the Jetson a best-effort subscriber
+loses about half of the 0.9 MB colour frames (one lost network fragment drops the whole image): 15 Hz colour /
+28 Hz depth in `topic hz`, while `ros2 bag record` (reliable) got ~30 Hz of both with the same launch. The detector
+used to subscribe best effort too, so it got only ~15 colour frames/s. It now subscribes **reliable** on the car
+(`image_qos: "reliable"` in config/ball.yaml) and its 5 s log line starts with what it really receives:
+
+    input colour 29.8 / depth 29.9 / pairs 29.5 Hz | ball found in ...
+
+Pairs >= ~25 Hz is good (the controller runs at 20 Hz). If the node instead warns `no image pairs after ... s`, the
+camera is not running / not aligned, or it publishes best effort: start the detector with `image_qos:=best_effort`.
+If pairs stay well below 25 Hz with reliable, raise the kernel's buffers for large messages (until reboot; to keep
+them, put the three settings in /etc/sysctl.d/10-ros.conf) and check `top` for a camera node at ~100 % CPU
+(`sudo jetson_clocks` helps):
+
+    sudo sysctl -w net.ipv4.ipfrag_time=3
+    sudo sysctl -w net.ipv4.ipfrag_high_thresh=134217728
+    sudo sysctl -w net.core.rmem_max=2147483647
+
+To count what the camera itself sends: `timeout 10 ros2 bag record -o /tmp/hzcheck <colour topic> <depth topic>`,
+then `ros2 bag info /tmp/hzcheck` (~300 messages each = 30 Hz).
 
 **Next session.**
 1. Rebuild (`colcon build --packages-select ball_dribble`), start the camera (above), LiDAR, map, PF, VESC, then

@@ -178,6 +178,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Presentation (owner 2026-12-09): problem, methodology with all costs / constraints, results vs baseline, sim demo,
       23 world circuits, real-car slide (video placeholder), ablations, extensions (kick / solenoid / 360°), failures,
       challenges; `presentation/` + https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5
+- [x] Camera rate on the car (owner's `topic hz`: colour 15 Hz, bag 30 Hz): detector `image_qos: reliable`, input-rate
+      log, no-input warning; REAL_CAR_GUIDE §5g camera launch rewritten
+- [ ] Owner: check the detector's `input colour / depth / pairs Hz` log on the car (want pairs >= ~25 Hz)
 - [ ] Team: add the real-car video and team names to the deck
 - [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
 - [ ] Owner: LiDAR bags -> obstacle detector review (next round)

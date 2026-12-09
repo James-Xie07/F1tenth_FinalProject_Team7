@@ -29,6 +29,11 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   measures this itself (`auto_floor`, `fit_floor` every 5th frame, median of 15) and logs it every 5 s; configs set to
   15.5 / 4.3 / 0.189 (`cam_roll_deg` new, also in car.launch.py's camera tf).
 * Camera stream: ~30 Hz effective (60 / 90 fps requested); 3-4 % of colour frames have no same-stamp depth.
+* **Image QoS (12-09, owner's `ros2 topic hz` on the car):** best-effort subscribers on the Jetson lose ~half the
+  colour frames (15 Hz colour / 28 Hz depth with the bag's launch; 5 / 16 Hz at 30 fps requested) while the bag
+  recorder (reliable) got 30 Hz. ball_detector_node has `image_qos` (default best_effort; config/ball.yaml + car.yaml:
+  reliable), logs `input colour / depth / pairs Hz` every 5 s and warns when no pairs arrive (QoS mismatch).
+  REAL_CAR_GUIDE §5g. Not yet confirmed on the car.
 * Tests: test_ball_vision.py (8 labelled bag frames in test/data/cam_frames), ros_detector_smoke.py (auto calibration on a
   real frame). Tools: `scripts/ball_detect_tune.py <bag> --floor` (core vs robust, jumps, floor pose).
 * Next: the owner re-runs on the car (REAL_CAR_GUIDE §5g), then sends LiDAR bags (obstacle detector next).

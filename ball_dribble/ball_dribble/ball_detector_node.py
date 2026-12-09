@@ -20,6 +20,13 @@ floor_max_dev_deg / floor_max_dev_z from the configured cam_pitch_deg / cam_roll
 filling the view).  The configured values are used until the first fits arrive, with a wider height tolerance.
 Every `stats_period` s the node logs the detection rate, the measured floor pose and the ball height it measures.
 
+Image QoS (`image_qos`): 'best_effort' (default) or 'reliable'.  On the car (Jetson, 2026-12-09) a best-effort
+subscriber lost about half of the 0.9 MB colour frames (`ros2 topic hz`, which is best effort too: ~15 Hz colour /
+~28 Hz depth) while `ros2 bag record` (reliable) got ~30 Hz of both: one lost UDP fragment drops a whole best-effort
+image.  config/ball.yaml therefore sets 'reliable' (the realsense node publishes reliable by default).  A reliable
+subscriber receives nothing from a best-effort publisher: the node warns when no images arrive.  The stats line
+reports the colour / depth / paired rates the node actually receives.
+
   subscribes  /camera/camera/color/image_raw                    (launch realsense2_camera with align_depth.enable:=true)
               /camera/camera/aligned_depth_to_color/image_raw
               /camera/camera/color/camera_info
@@ -76,7 +83,7 @@ class BallDetector(Node):
                       max_ring=0.3, min_cover=0.3, fit_min_radius=5.0,
                       auto_floor=True, floor_period=5, floor_window=15, floor_max_dev_deg=10.0,
                       floor_max_dev_z=0.05, floor_min_inliers=0.8, uncalibrated_height_tol_per_m=0.09,
-                      stats_period=5.0)
+                      stats_period=5.0, image_qos='best_effort')
         for k, v in params.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in params}
@@ -88,17 +95,43 @@ class BallDetector(Node):
         self.prev = None                                  # (u, v, r, time) of the last published detection
         self.pub = self.create_publisher(PointStamped, self.p['output_topic'], 1)
         self.dbg = self.create_publisher(Image, '~/debug_image', 1)
-        qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=5, reliability=ReliabilityPolicy.BEST_EFFORT)
+        qos_name = str(self.p['image_qos']).lower().replace('-', '_')
+        if qos_name not in ('best_effort', 'reliable'):
+            raise ValueError("image_qos must be 'best_effort' or 'reliable', not %r" % self.p['image_qos'])
+        rel = ReliabilityPolicy.RELIABLE if qos_name == 'reliable' else ReliabilityPolicy.BEST_EFFORT
+        qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=5, reliability=rel)
         self.create_subscription(CameraInfo, self.p['info_topic'], self.info_callback, qos)
         color = Subscriber(self, Image, self.p['color_topic'], qos_profile=qos)
         depth = Subscriber(self, Image, self.p['depth_topic'], qos_profile=qos)
+        self.n_raw = {'color': 0, 'depth': 0}                 # messages received before pairing (stats line)
+        color.registerCallback(lambda _m: self._count('color'))
+        depth.registerCallback(lambda _m: self._count('depth'))
         self.sync = ApproximateTimeSynchronizer([color, depth], queue_size=5, slop=0.03)
         self.sync.registerCallback(self.images_callback)
         self._reset_stats(time.monotonic())
-        self.get_logger().info('ball_detector_node ready (detector %s, auto_floor %s)' % (self.p['detector'], self.p['auto_floor']))
+        self.t_start = time.monotonic()
+        self.got_pair = False
+        self.create_timer(float(self.p['stats_period']), self._check_input)
+        self.get_logger().info('ball_detector_node ready (detector %s, auto_floor %s, image_qos %s)' % (
+            self.p['detector'], self.p['auto_floor'], qos_name))
+
+    def _count(self, which):
+        self.n_raw[which] += 1
+
+    def _check_input(self):
+        """Warn while no colour + depth pair has been processed (camera off, wrong topic, or a QoS mismatch)."""
+        if self.got_pair:
+            return
+        waited = time.monotonic() - self.t_start
+        self.get_logger().warn(
+            'no image pairs after %.0f s (received colour %d, depth %d, camera_info %s, image_qos %s). Camera running '
+            'with align_depth.enable:=true?  A reliable subscriber gets nothing from a best-effort publisher: try '
+            'image_qos:=best_effort.' % (waited, self.n_raw['color'], self.n_raw['depth'],
+                                         'yes' if self.K is not None else 'NO', self.p['image_qos']))
 
     def _reset_stats(self, now):
         self.stats = dict(frames=0, found=0, no_depth=0, height=[], pitch=[], ms=[], floor_rej=0, t=now)
+        self.n_raw = {'color': 0, 'depth': 0}
 
     def pose(self):
         """(pitch_rad, roll_rad, cam_z, calibrated): the floor fit's median, else the configured mount."""
@@ -126,7 +159,10 @@ class BallDetector(Node):
         now = time.monotonic()
         if now - st['t'] < float(self.p['stats_period']) or st['frames'] == 0:
             return
-        msg = 'ball found in %d/%d frames (%.0f %%), candidate without valid depth %d, %.1f ms/frame' % (
+        dt = max(now - st['t'], 1e-6)
+        msg = 'input colour %.1f / depth %.1f / pairs %.1f Hz | ' % (
+            self.n_raw['color'] / dt, self.n_raw['depth'] / dt, st['frames'] / dt)
+        msg += 'ball found in %d/%d frames (%.0f %%), candidate without valid depth %d, %.1f ms/frame' % (
             st['found'], st['frames'], 100.0 * st['found'] / st['frames'], st['no_depth'],
             float(np.median(st['ms'])) if st['ms'] else 0.0)
         pitch, roll, cz, cal = self.pose()
@@ -174,6 +210,7 @@ class BallDetector(Node):
         out = bgr.copy() if self.dbg.get_subscription_count() > 0 else None
         st = self.stats
         st['frames'] += 1
+        self.got_pair = True
         if det is not None:
             cx, cy, r = det['cx'], det['cy'], det['r']
             z_surface = det['z_surface']
