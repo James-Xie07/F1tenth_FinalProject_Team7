@@ -99,7 +99,7 @@ config/car_lap.yaml).
 | `43_solenoid_kick_spa_recaught_lap_finished.gif` | **Solenoid kicker, Spa (E35, `e35_kick_sol3`).** Kick at 80.9 s; the ball rests round the next bend, the car searches, finds it and catches it again after 12 s; the lap finishes in 238.0 s against 233.2 s for dribbling (-4.8 s). ~x1.5 |
 | `44_FAIL_solenoid_kick_sakhir_ball_not_found.gif` | **FAILURE: solenoid kick, typical case (E35, `e35_kick_sol3`).** Sakhir: the released ball stops by the wall beside the bend, ~2 m from the car but outside the camera's view; the car searches, drives past it and is 15 m away 19 s later; the lap stalls. With the stock camera only 1 of 27 solenoid kicks came within 5 s of dribbling (Spa, clip 43); none gained time. ~x1.5 |
 | `45_kick_follow_sepang_kick_recaught_gains_ground.gif` | **A kick that gains ground (E35b, `e35b_kick_follow`).** Sepang, kick stack + `kick_follow` (no solenoid): 5 m/s release; instead of racing past, the car follows the ball at a distance, backs up the last metre when it rolls back off the wall, and pushes on after 10.9 s. 100 m past the release the ball is 7.8 s ahead of the dribbling run (2.8 s behind at 60 m); the lap later loses the ball elsewhere. Real time |
-| `46_football_whole_method_dribbles_past_5_defenders.gif` | **Football view of clip 40** (presentation cover / "reel" slide): the same run (`e36_full`, `lap5x2_s7`, t 3-22 s) drawn as football: the car is a number-10 player, obstacles are defenders, the ball a football. Past 5 defenders, 0 contacts. x2 |
+| `46_football_whole_method_dribbles_past_5_defenders.gif` | **Football view of clip 40** (presentation cover / "reel" slide): the same run (`e36_full`, `lap5x2_s7`, t 3-22 s) drawn as football, top-down and to scale: the car (true footprint, steered wheels, scoop) wears a sky-blue/white striped number-10 livery; every obstacle is a defender's jersey (team kit, random number) inside its true footprint (tinted patch); the ball is a football (drawn 0.09 m across, real 0.066 m). Past 5 defenders, 0 contacts. x2 |
 | `47_football_baseline_runs_into_defender.gif` | **Football view of clip 41**: the original controller on the same layout (`e36_baseline`, t 2-14 s) runs into the first defender ("FOUL!" is shown on every car-obstacle contact in the trace). x1.5 |
 | `48_football_zandvoort_1.5ms_past_6_defenders.gif` | Football view, Zandvoort capped at 1.5 m/s (`e34_obs_simmax_v1.5`, `lap4x2d4_s0`, t 97-118 s): past 6 defenders. x2 |
 | `49_football_zandvoort_dodges_running_defender.gif` | Football view, same run, t 185-192 s: a moving obstacle (a running defender) crosses the track and the car goes round it. Real time |
@@ -124,7 +124,7 @@ Make more:
     cd ball_dribble
     python3 scripts/make_video.py <results dir> <scenario name> ../videos/<name>.gif --t0 <s> --t1 <s> --title "..."
 
-Football view (clips 46-49; same arguments, camera follows the track direction; `--car-image <png>` puts any cut-out
-picture with transparency in place of the drawn number 10):
+Football view (clips 46-49; same arguments; the camera follows the track direction; `--seed` changes the defenders'
+kits and numbers):
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_....gif --t0 3 --t1 22 --title "..."
