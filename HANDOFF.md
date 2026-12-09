@@ -34,6 +34,8 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
 * Next: the owner re-runs on the car (REAL_CAR_GUIDE §5g), then sends LiDAR bags (obstacle detector next).
 * **Presentation** (10 min, 25 slides incl. a football-view "reel" after the demo, speaker notes): https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 — sources and
   generated media in `presentation/` (README there). Placeholders: team names, the real-car video slide.
+* Football-view clips 46-50 (`scripts/make_football_video.py`); clip 50 = full Levine lap with static + moving
+  obstacles (E38: ideal perception 4/8 clean; the LiDAR detector 0/8 with movers, no velocity estimate).
 
 ## 0a. Round 5c (2026-12-04): kick aids, presentation overview, ablations (EXPERIMENT_LOG E35, E35b / E35c, E36)
 

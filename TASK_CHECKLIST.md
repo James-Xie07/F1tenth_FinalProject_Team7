@@ -181,3 +181,7 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [ ] Team: add the real-car video and team names to the deck
 - [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
 - [ ] Owner: LiDAR bags -> obstacle detector review (next round)
+- [x] Football-view clips (owner 2026-12-09): car in a number-10 livery, obstacles as jerseys in their true footprints;
+      videos 46-50, deck cover + "reel" slide; full Levine lap with static + moving obstacles (E38, clip 50)
+- [ ] Moving obstacles with the LiDAR detector: 0/8 Levine laps (E38) — would need obstacle tracking with velocity
+      (extension; the real setup has static obstacles only)

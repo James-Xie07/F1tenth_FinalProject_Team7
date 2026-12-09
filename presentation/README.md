@@ -9,7 +9,7 @@ in the browser, or download as PowerPoint / PDF from its share menu). Owner-priv
 * `media/detector_old_vs_new.gif` — old 'core' detector vs the robust one on the owner's camera bags (E37).
   `scripts/make_detector_gif.py` reads frames extracted from cam_bags/cam_dbg and cam_dbg_3 (colour png + depth png +
   index.json per bag, every 2nd frame); the extraction step is not in the repo (`ros2 bag` → png, see EXPERIMENT_LOG E37).
-* Football view (cover and the "reel" slide after the demo): `videos/46_*` and `47_*`, made with
+* Football view: cover = `videos/50_*` (full Levine lap, static + moving); "reel" slide after the demo = `46_*` and `47_*`; made with
   `ball_dribble/scripts/make_football_video.py` (see videos/README).
 * Other clips are from `videos/` (40, 41, 31, 36, 38, 42, 39, 45, 23, 35, 24, 14) and real camera frames from
   `ball_dribble/test/data/cam_frames`.

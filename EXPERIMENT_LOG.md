@@ -1242,3 +1242,28 @@ floors with roll; roll round trip; a synthetic ghost disc on a wall that must no
 also plays a bag frame through the node configured at 19 / 0 / 0.175 and checks that it calibrates to 15.6 / 4.4 /
 0.189 and publishes the ball at z 0.033 m. `scripts/ball_detect_tune.py` compares core / robust / overrides on a bag,
 with `--floor` for the pose; `replay_lidar_bag.read_bag` opens a bag whose .mcap was renamed (cam_dbg_0-001.mcap).
+
+## E38 — Full Levine laps with static AND moving obstacles; football-view clips (2026-12-09, simulation only)
+
+Owner request: a full-lap clip on Levine with static and moving obstacles, in the football style of clips 46-49.
+No Levine closed-loop run with moving obstacles existed (the moving-obstacle laps of E34 are on the world circuits),
+so `levineclosed_lap5x2d3_s0..7` were run (laps.py: up to 5 static per long side, 2 per short side, + 3 circles crossing
+the corridor at 0.2-0.5 m/s; 16-17 obstacles). Controller as deployed: `--controller lap`, 0.8 m/s, chase 0.9,
+`--t-max 250`.
+
+| perception | success | contacts with a moving / static obstacle | notes |
+|---|---|---|---|
+| LiDAR, real-car detector (`results/e38_levine_dyn`) | 0 / 8 | 65 / 5 | the car meets the movers at full 0.8 m/s: the detector has no velocity, so a crossing obstacle is planned around where it *was* |
+| ideal, 8 m, with velocities (`results/e38_levine_dyn_ideal`) | 4 / 8 (s1, s2, s3, s7: 80-83 s, 0 contacts) | 18 / 2 | 16 of the 18 contacts: the car is stopped (< 0.15 m/s) and a mover, which patrols blindly, walks into it |
+
+* Moving obstacles were always an extension (owner's bar is static obstacles; the real setup has none moving), and the
+  narrow Levine corridor (~2 m) leaves little room once a mover sweeps across it. With the LiDAR detector, moving
+  obstacles would need tracking with a velocity estimate (the planner and MPC already take obstacle velocities with
+  ideal perception). Not changed here: presentation media only.
+* Clip 50 = `levineclosed_lap5x2d3_s7`, ideal perception: 81.8 s, 14 static + 3 moving, 0 contacts, ball never more
+  than 2 cm from the scoop; each mover is passed within ~0.4 m.
+* `scripts/make_football_video.py` (clips 46-50): top-down and to scale. The car is drawn at its footprint, with a
+  striped number-10 livery, the scoop and steered front wheels. Each obstacle is a jersey in a random kit and number,
+  inside its tinted true footprint; moving obstacles leave a fading trail. The ball is drawn 0.09 m across (real 0.066).
+  Camera on the ball path, turned with it. `--minimap` (whole track), "GOAL!" at the target_reached event, "FOUL!" on
+  car-obstacle contact.

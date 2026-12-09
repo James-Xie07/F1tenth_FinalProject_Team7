@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render a simulation run as a "football" GIF, top-down and to scale: the car wears a sky-blue/white striped number-10
 livery (with its scoop and steered front wheels), every obstacle is a defender: a jersey in a team kit with a random
-number, drawn inside the obstacle's exact footprint (shown as a tinted patch), the ball is a football, the track a mown pitch with white boards for walls, and the
+number, drawn inside the obstacle's exact footprint (shown as a tinted patch; moving ones leave a fading trail), the ball is a football, the track a mown pitch with white boards for walls, and the
 area beyond the walls is a stadium crowd. For presentations; the technical view is scripts/make_video.py.
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_x.gif --t0 3 --t1 22
@@ -9,6 +9,7 @@ area beyond the walls is a stadium crowd. For presentations; the technical view 
 Same inputs as make_video.py (traces/<name>.npz + scenarios/<name>.json). The camera sits on the ball path at the
 car's arc length and turns with the path direction, so the car runs to the right and weaves past the defenders.
 Every position, heading and steering angle comes from the trace. Car-obstacle contact in the trace shows "FOUL!".
+--minimap adds the whole track (car, defenders) in a corner; "GOAL!" shows from the run's target_reached event.
 Sizes are true except the ball, drawn --ball (default 0.09 m) across instead of 0.066 m so it stays visible.
 """
 import argparse
@@ -89,6 +90,8 @@ def main(argv=None):
     ap.add_argument('--title', default='')
     ap.add_argument('--seed', type=int, default=7, help='defender kits and numbers')
     ap.add_argument('--colors', type=int, default=80)
+    ap.add_argument('--minimap', action='store_true', help='inset with the whole track, the car and every defender')
+    ap.add_argument('--hold', type=float, default=0.0, help='hold the last frame this long [s] before the GIF loops')
     a = ap.parse_args(argv)
 
     tr = np.load(os.path.join(a.run_dir, 'traces', a.scenario + '.npz'), allow_pickle=True)
@@ -100,6 +103,9 @@ def main(argv=None):
     t1 = t[-1] if a.t1 is None else min(a.t1, t[-1])
     frames = np.searchsorted(t, np.arange(a.t0, t1 + 1e-9, a.speedup / a.fps))
     frames = frames[frames < len(t)]
+    last = int(np.searchsorted(t, t1 - 1e-9))               # always end on the clip's last sample (e.g. the goal)
+    if last < len(t) and frames[-1] != last:
+        frames = np.r_[frames, last]
     W, H = (int(v) for v in a.size.split('x'))
     Wf, Hf = W * SS, H * SS
     ppm = Wf / a.view                                        # pixels per metre on the 2x canvas
@@ -151,6 +157,37 @@ def main(argv=None):
     steer = tr['steer'] if 'steer' in tr.files else np.zeros(len(t))
     sh_off = np.array([0.035, 0.045]) * ppm                 # shadow offset on screen (light from the top left)
 
+    # minimap: the ball path (north up) on a dark panel in the top-right corner; markers drawn per frame
+    mini = None
+    if a.minimap:
+        lo, hi = bp.xy.min(0), bp.xy.max(0)
+        mw = int(0.30 * Wf)
+        msc = (mw - 16 * SS) / max(hi[0] - lo[0], 1e-6)
+        mh = int((hi[1] - lo[1]) * msc + 16 * SS)
+        if mh > 0.45 * Hf:                                   # tall tracks: fit the height instead
+            mh = int(0.45 * Hf)
+            msc = (mh - 16 * SS) / max(hi[1] - lo[1], 1e-6)
+            mw = int((hi[0] - lo[0]) * msc + 16 * SS)
+        mx0, my0 = Wf - mw - 8 * SS, 8 * SS
+
+        def M(p):
+            p = np.atleast_2d(p)
+            return list(zip(mx0 + 8 * SS + (p[:, 0] - lo[0]) * msc, my0 + mh - 8 * SS - (p[:, 1] - lo[1]) * msc))
+        mini = Image.new('RGBA', (Wf, Hf), (0, 0, 0, 0))
+        md = ImageDraw.Draw(mini)
+        md.rounded_rectangle([mx0, my0, mx0 + mw, my0 + mh], 8 * SS, fill=(15, 20, 40, 200))
+        loop = np.vstack([bp.xy, bp.xy[:1]])
+        md.line(M(loop), fill=(70, 158, 72, 255), width=7 * SS, joint='curve')
+        md.line(M(loop), fill=(235, 235, 235, 255), width=SS, joint='curve')
+        if scn.target_xy is not None:
+            gu, gv = M(np.array(scn.target_xy))[0]
+            md.rectangle([gu - 2 * SS, gv - 5 * SS, gu + 2 * SS, gv + 5 * SS], fill=(255, 255, 255, 255))
+
+    reach_t = None                                           # "GOAL!" from the episode's target_reached event
+    ev = json.loads(str(tr['events'].item())) if 'events' in tr.files else []     # stored as one JSON string
+    for e in ev:
+        if e.get('kind') == 'target_reached':
+            reach_t = float(e['t'])
     out = []
     foul_until = -1.0
     for i in frames:
@@ -197,6 +234,12 @@ def main(argv=None):
         frame.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(3 * SS)))
         d = ImageDraw.Draw(frame)
 
+        # moving defenders: a fading trail of where they were over the last second
+        for j, o, _ in visible:
+            if o.dynamic:
+                trail = S(np.array([o.center(t[i] - dt_) for dt_ in np.linspace(1.0, 0.0, 9)]))
+                for n in range(len(trail) - 1):
+                    d.line([trail[n], trail[n + 1]], fill=(255, 255, 255, 40 + 20 * n), width=int((2 + n) * SS))
         # defenders: the true footprint as a tinted patch with a trim outline, a jersey filling it, upright number
         tint = Image.new('RGBA', (Wf, Hf), (0, 0, 0, 0))
         td = ImageDraw.Draw(tint)
@@ -256,6 +299,19 @@ def main(argv=None):
             tw = d.textlength('FOUL!', font=f_big)
             d.text(((Wf - tw) / 2, Hf * 0.10), 'FOUL!', font=f_big, fill=(255, 220, 40, 255), stroke_width=4 * SS,
                    stroke_fill=(150, 0, 0, 255))
+        if mini is not None:
+            frame.alpha_composite(mini)
+            d = ImageDraw.Draw(frame)
+            for j, o in enumerate(obstacles):
+                mu, mv = M(np.array(o.center(t[i])))[0]
+                d.ellipse([mu - 2 * SS, mv - 2 * SS, mu + 2 * SS, mv + 2 * SS], fill=kits[j][0] + (255,))
+            mu, mv = M(np.array([tr['car_x'][i], tr['car_y'][i]]))[0]
+            d.ellipse([mu - 5 * SS, mv - 5 * SS, mu + 5 * SS, mv + 5 * SS], fill=fs.SKY + (255,), outline=fs.WHITE + (255,),
+                      width=2 * SS)
+        if reach_t is not None and t[i] >= reach_t - 1.01 * (t[1] - t[0]):     # the trace is sampled every dt
+            tw = d.textlength('GOAL!', font=f_big)
+            d.text(((Wf - tw) / 2, Hf * 0.30), 'GOAL!', font=f_big, fill=(255, 255, 255, 255), stroke_width=4 * SS,
+                   stroke_fill=fs.SKY)
         hud = '%s   %5.1f s   %.2f m/s   x%g' % (a.name, t[i], tr['car_v'][i], a.speedup)
         tw = d.textlength(hud, font=f_hud)
         d.rounded_rectangle([8 * SS, 8 * SS, 24 * SS + tw, 38 * SS], 6 * SS, fill=(15, 20, 40, 200))
@@ -280,7 +336,9 @@ def main(argv=None):
     pal.putpalette(base + [v for rgb in KEY for v in rgb] + [0] * (768 - 3 * a.colors))
     q = [fr.quantize(palette=pal, dither=Image.NONE) for fr in out]
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    q[0].save(a.out, save_all=True, append_images=q[1:], duration=int(1000 / a.fps), loop=0, optimize=True)
+    durs = [int(1000 / a.fps)] * len(q)
+    durs[-1] += int(1000 * a.hold)
+    q[0].save(a.out, save_all=True, append_images=q[1:], duration=durs, loop=0, optimize=True)
     print('%s: %d frames, %.1f MB' % (a.out, len(q), os.path.getsize(a.out) / 1e6))
 
 
