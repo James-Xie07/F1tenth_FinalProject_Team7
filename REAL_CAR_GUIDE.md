@@ -422,6 +422,8 @@ at the lap start) fit a LiDAR that sees the ball.
     # second terminal, once the camera runs (resets with every camera start; rs_launch.py does not forward it):
     ros2 param set /camera/camera rgb_camera.auto_exposure_priority false
 
+The car's VS Code task "RealSense Camera" (~/f1tenth_ws/src/.vscode/tasks.json, 12-09) does both: it starts the
+launch and retries the `param set` every 2 s until the camera is up (prints `[tasks.json] ... set to false`).
 Keep the resolution at 640x480 (the camera_info / K are for that). Asking for 30 fps on both was *worse* on 12-09
 (colour 5 Hz / depth 16 Hz in `ros2 topic hz`).
 
