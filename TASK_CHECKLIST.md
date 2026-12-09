@@ -180,7 +180,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       challenges; `presentation/` + https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5
 - [x] Camera rate on the car (owner's `topic hz`: colour 15 Hz, bag 30 Hz): detector `image_qos: reliable`, input-rate
       log, no-input warning; REAL_CAR_GUIDE §5g camera launch rewritten
-- [ ] Owner: check the detector's `input colour / depth / pairs Hz` log on the car (want pairs >= ~25 Hz)
+- [x] Owner: detector input on the car: pairs 24-29 Hz, ball 100 %, 29-37 ms/frame -> image_queue 2
+- [x] Camera pose from the car's floor-fit log: configs 15.4 / 0.9 / 0.187
 - [ ] Team: add the real-car video and team names to the deck
 - [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
 - [ ] Owner: LiDAR bags -> obstacle detector review (next round)

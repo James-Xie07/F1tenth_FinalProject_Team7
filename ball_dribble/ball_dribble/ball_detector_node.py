@@ -83,7 +83,7 @@ class BallDetector(Node):
                       max_ring=0.3, min_cover=0.3, fit_min_radius=5.0,
                       auto_floor=True, floor_period=5, floor_window=15, floor_max_dev_deg=10.0,
                       floor_max_dev_z=0.05, floor_min_inliers=0.8, uncalibrated_height_tol_per_m=0.09,
-                      stats_period=5.0, image_qos='best_effort')
+                      stats_period=5.0, image_qos='best_effort', image_queue=2)
         for k, v in params.items():
             self.declare_parameter(k, v)
         self.p = {k: self.get_parameter(k).value for k in params}
@@ -101,8 +101,12 @@ class BallDetector(Node):
         rel = ReliabilityPolicy.RELIABLE if qos_name == 'reliable' else ReliabilityPolicy.BEST_EFFORT
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=5, reliability=rel)
         self.create_subscription(CameraInfo, self.p['info_topic'], self.info_callback, qos)
-        color = Subscriber(self, Image, self.p['color_topic'], qos_profile=qos)
-        depth = Subscriber(self, Image, self.p['depth_topic'], qos_profile=qos)
+        # Images: keep at most `image_queue` per topic.  The Jetson needs ~30-37 ms per frame at ~30 Hz input, so with
+        # a reliable subscription a longer queue would hand the detector ever older frames (stale ball positions);
+        # with 2 it drops the oldest instead (colour and depth of one instant arrive together, so pairs still form).
+        img_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=max(1, int(self.p['image_queue'])), reliability=rel)
+        color = Subscriber(self, Image, self.p['color_topic'], qos_profile=img_qos)
+        depth = Subscriber(self, Image, self.p['depth_topic'], qos_profile=img_qos)
         self.n_raw = {'color': 0, 'depth': 0}                 # messages received before pairing (stats line)
         color.registerCallback(lambda _m: self._count('color'))
         depth.registerCallback(lambda _m: self._count('depth'))

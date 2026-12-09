@@ -435,7 +435,12 @@ used to subscribe best effort too, so it got only ~15 colour frames/s. It now su
 
     input colour 29.8 / depth 29.9 / pairs 29.5 Hz | ball found in ...
 
-Pairs >= ~25 Hz is good (the controller runs at 20 Hz). If the node instead warns `no image pairs after ... s`, the
+Pairs >= ~25 Hz is good (the controller runs at 20 Hz). Owner, 12-09 afternoon: colour 28-34 / depth 28-35 /
+pairs 24-29 Hz, ball found 100 %, **29-37 ms/frame on the Jetson** (~7 ms on a PC): the detector is near one full
+core, so it keeps at most `image_queue: 2` frames per topic and drops the oldest rather than fall behind (offline,
+a detector slower than the camera: frames 58 ms old when processed instead of 161 ms with a queue of 5).
+The same session's floor fits (16.4 / 1.4 / 0.183, 15.3 / 0.9 / 0.187, 15.4 / 0.8 / 0.188: the roll changed from
+4.3) are now the configured pose: **cam_pitch_deg 15.4, cam_roll_deg 0.9, cam_z 0.187**. If the node instead warns `no image pairs after ... s`, the
 camera is not running / not aligned, or it publishes best effort: start the detector with `image_qos:=best_effort`.
 If pairs stay well below 25 Hz with reliable, raise the kernel's buffers for large messages (until reboot; to keep
 them, put the three settings in /etc/sysctl.d/10-ros.conf) and check `top` for a camera node at ~100 % CPU

@@ -33,7 +33,10 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   colour frames (15 Hz colour / 28 Hz depth with the bag's launch; 5 / 16 Hz at 30 fps requested) while the bag
   recorder (reliable) got 30 Hz. ball_detector_node has `image_qos` (default best_effort; config/ball.yaml + car.yaml:
   reliable), logs `input colour / depth / pairs Hz` every 5 s and warns when no pairs arrive (QoS mismatch).
-  REAL_CAR_GUIDE §5g. Not yet confirmed on the car.
+  REAL_CAR_GUIDE §5g. **Confirmed on the car:** pairs 24-29 Hz, ball 100 %, 29-37 ms/frame (Jetson) -> `image_queue`
+  2 (drop old frames instead of queueing them). Camera pose re-measured by the node: configs now pitch 15.4 / roll 0.9
+  / height 0.187 (was 15.5 / 4.3 / 0.189; ball height 0.036-0.039 m). The car's VS Code camera task sets
+  auto_exposure_priority false itself.
 * Tests: test_ball_vision.py (8 labelled bag frames in test/data/cam_frames), ros_detector_smoke.py (auto calibration on a
   real frame). Tools: `scripts/ball_detect_tune.py <bag> --floor` (core vs robust, jumps, floor pose).
 * Next: the owner re-runs on the car (REAL_CAR_GUIDE §5g), then sends LiDAR bags (obstacle detector next).

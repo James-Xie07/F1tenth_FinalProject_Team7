@@ -1242,7 +1242,12 @@ colour 15 Hz (gaps 5-262 ms) and aligned depth 28 Hz; at 30 / 30 fps colour 5 Hz
 like the realsense publisher) got ~30 Hz of both. The bursty gaps and the larger colour frame (0.9 MB vs 0.6 MB)
 losing more point to whole images dropped on a lost fragment, not to the camera. ball_detector_node: `image_qos`
 param (reliable on the car), input-rate log, no-input warning; checked offline with every publisher / subscriber
-QoS pairing (reliable sub + best-effort pub = no data + warning) and the smoke test. To confirm on the car.
+QoS pairing (reliable sub + best-effort pub = no data + warning) and the smoke test.
+**On the car (reliable):** colour 27.9-33.7 / depth 28.3-35.4 / pairs 23.9-29.1 Hz, ball found 100 % (134, 120, 146
+frames), 28.8-36.6 ms/frame (one Jetson core nearly full). Floor fits 16.4 / 1.4 / 0.183, 15.3 / 0.9 / 0.187,
+15.4 / 0.8 / 0.188 (roll 4.3 -> ~0.9 since the bags), ball height 0.036-0.039 m (true 0.034); configs set to the
+medians 15.4 / 0.9 / 0.187. `image_queue` 2 (was 5): offline, a 45 ms/frame callback fed 30 Hz reliable images
+processes frames 58 ms old (median) instead of 161 ms.
 
 **Tests**: test_ball_vision.py 13 tests (8 bag frames with labels: baseboard / door scenes, a pale ball at 2.2 m, the ball
 in and under the scoop, cut by the border, on the red stripe, an empty corridor; floor fit on bag frames and synthetic
