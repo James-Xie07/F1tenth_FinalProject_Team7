@@ -58,7 +58,8 @@ class AvoidPlanner:
                  ds=0.1, de=0.04, kappa_max=0.75, slope_max=0.85, w_offset=1.0, w_slope=4.0, w_prox=40.0, prox_buffer=0.10,
                  w_curv=0.5, w_dcurv=0.05, w_kcap=200.0, w_anchor=400.0, w_target=200.0, dyn_time_pad=0.6, v_floor=0.25,
                  discs=None, w_cons=2.0, tight_scale=0.4, dp_order=1, dp2_ds=0.3, kappa_dp=0.9, w_curv_dp=0.3,
-                 dyn_horizon=8.0, wall_heading=False, obs_heading=False, yaw_rate_max=0.0, speed_window=2.5):
+                 dyn_horizon=8.0, wall_heading=False, obs_heading=False, yaw_rate_max=0.0, speed_window=2.5,
+                 lat_tan=0.0, hold_decel=0.0):
         self.path = path                                   # PathRef of the BASE ball path
         self.discs = discs                                 # (x offsets ahead of the rear axle, radii) of the car footprint
         self.wall_margin = wall_margin
@@ -96,6 +97,7 @@ class AvoidPlanner:
         self.h_bins = np.linspace(-0.6, 0.6, 9)
         self.obs_heading = bool(obs_heading) and self.wall_heading   # static obstacles checked the same way (E11e)
         self.yaw_rate_max, self.speed_window = float(yaw_rate_max), float(speed_window)   # speed-dependent curvature cap
+        self.lat_tan, self.hold_decel = float(lat_tan), float(hold_decel)   # V notch: yaw limit falls with speed (E41)
 
     # ------------------------------------------------------------------ helpers
     def _wall_clearance(self, s_st, wall_margin=None, dpsi=None, obstacles=(), obs_margin=0.0, t=0.0):
@@ -499,7 +501,12 @@ class AvoidPlanner:
             # what the car can follow with the ball held at its current speed (yaw rate <= w_max): limit the curvature a
             # dodge ADDS to the base path over the stretch covered in the next `speed_window` seconds
             near = (s_st[1:-1] - s_anchor) < max(v, 0.3) * self.speed_window
-            lim = np.maximum(self.yaw_rate_max / max(v, 0.3), np.abs(kref[1:-1]) + 0.1)
+            w_cap = self.yaw_rate_max
+            if self.lat_tan > 0 and self.hold_decel > 0:                 # V notch: w^2 x_b + tan(a) v w <= hold budget
+                vv, xb = max(v, 0.3), max(self.x_b, 1e-6)
+                w_cap = min(w_cap, 0.9 * (-self.lat_tan * vv + math.sqrt((self.lat_tan * vv) ** 2
+                                                                       + 4.0 * xb * self.hold_decel)) / (2.0 * xb))
+            lim = np.maximum(w_cap / max(v, 0.3), np.abs(kref[1:-1]) + 0.1)
             kcap = np.where(near, np.minimum(kcap, lim), kcap)
         self.p_kcap.value = kcap
         ok = True

@@ -211,25 +211,26 @@ The baseline is the **original controller** (commit `b3a06b2`):
 
 The car's live ROS-simulator runs (§3.2) can be replayed in RViz/Foxglove with `scripts/run_ros_scenario.sh`.
 
-### Real car — status and what still has to be recorded
+### Real car — what the car sessions showed (2026-12-01 to 12-09) and what was fixed
 
-What has been seen on the car so far:
-* **The original controller without obstacles** (`car.launch.py`, owner, 2026-12-01) detects the ball, recovers it
-  and dribbles most of the Levine lap. It lost the ball only very close to a wall.
-* **The first obstacle-mode tests failed** (2026-12-01 and the 2026-12-03 bag). We found and fixed these causes:
-  * the LiDAR saw the ball as an obstacle;
-  * stale obstacles stayed in memory;
-  * reverse was clipped to zero by the node;
-  * commands fell below the VESC deadband;
-  * phantom ball detections appeared inside walls, partly from a camera pitch error.
-  * One cause is outside the controller: in the bag the motor ignored /drive for 1–5 s at a time.
+The owner drives the car; every round below started from their bags (`bags/`, untracked) and logs, and every fix was
+checked by replaying the recorded inputs through the current controller (`scripts/replay_controller.py`,
+`scripts/replay_detector.py`) before it went back on the car.
 
-**A full-method run on the car has not been recorded yet.** It is the team's next car session (REAL_CAR_GUIDE §5f):
-1. Fix the camera mount at 19° (or set `cam_pitch_deg`).
-2. Check `/scan` with the ball in the scoop (REAL_CAR_GUIDE §5e).
-3. Run `car.launch.py` without obstacles first.
-4. Then run `obstacles:=true lidar_obstacles:=true params:=car_lap.yaml`.
-5. Record a phone video plus a bag.
+| Round | What the car / bags showed | What changed |
+|---|---|---|
+| 12-01, 12-03 (E28-E31) | LiDAR saw the ball as an obstacle; stale obstacles stayed in memory; the node clipped reverse to 0; commands below the VESC deadband (~0.2 m/s); phantom balls inside walls; the motor ignored /drive for 1-5 s (outside the controller) | ball exclusion in the detector, obstacle clearing (`clear_scans`, `stale_time`), reverse allowed, `min_drive_speed` 0.3, `ball_wall_reject` |
+| 12-08/09 (E37) | ghost balls in walls / on objects; the camera was at ~15.5° not 19°; half the colour frames lost (best-effort QoS) | `detector: robust` (0 detections off the ball on the bags), the node measures its own camera pose from the floor, reliable image QoS (24-29 Hz on the Jetson) |
+| 12-09 evening (E39) | froze 8 s beside a LiDAR track overlapping its own footprint; "avoids the ball": the pusher is a **V notch**, not the channel modelled so far, and a ball beside it was counted as held; unreachable approach line; particle-filter jumps; the car turns only ~0.7x the commanded steering | safety filter ignores the current pose, notch model + tight held box, reachable approach, pose-jump follow, held-ball yaw limit 0.30 rad/s, **effective wheelbase 0.47** |
+| 12-09 night (E40) | obstacles vanished from the map up close (collisions / lost balls); losses in corners; car_fast (1.0 m/s) "performed better" | detector `moving_zone_scans: 0` + `large_reseed` (real objects near the car covered 51 % -> 93 %), `seat_from_camera` (PUSH while the camera sees the ball seated 62-96 % -> 92-100 %), `v_min` 0.3, `profile_lat_tan` (the notch's lateral hold) |
+
+**Measured on the car:** camera pose (floor fits), detector rates and ball detection (100 % of frames in the logs), the
+V-notch geometry (camera bags), the effective wheelbase (0.47-0.54 from heading vs commanded steering), yaw rates at
+which the ball left the notch (0.28-0.49 rad/s), braking (~0.9 m/s²), ball rolling deceleration (0.187 m/s², median).
+**Assumed / simulation only:** that the fixes of E39-E40 behave on the car as in the replays (the replays are open loop:
+the car moves as recorded); everything about obstacle laps at speed (the sweep below).
+
+**Still to record:** a full obstacle lap on video with the current settings (REAL_CAR_GUIDE §5j).
 
 ## 6. Ablation studies
 

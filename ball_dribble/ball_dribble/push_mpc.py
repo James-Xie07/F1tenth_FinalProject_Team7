@@ -54,6 +54,10 @@ class MPCConfig:
     x_b: float = 0.5081            # ball centre ahead of the rear axle [m]
     hold_decel: float = 0.2625     # deceleration budget of the scoop point [m/s^2]
     yaw_rate_max: float = 0.0      # > 0: soft yaw-rate limit with the ball held [rad/s] instead of sqrt(hold_decel/x_b)
+    lat_tan: float = 0.0           # > 0: V-notch pusher (walls at angle a, this = tan a): holding the ball SIDEWAYS costs
+                                   # tan(a) |v w| of the hold budget, like the turn's w^2 x_b; per step the yaw-rate limit
+                                   # becomes the w that fits the budget at the nominal speed, and the braking floor shrinks
+                                   # by the same term (E41).  0 = the original problem.
     w_yaw_slack: float = 200.0     # weight of the yaw-rate limit slack
     solver: str = 'OSQP'           # 'OSQP' (original) or 'CLARABEL' (interior point: robust on the slack-weighted QP)
     relinearize: bool = False      # re-solve around the reference's steering when the shifted plan's nominal is poor
@@ -271,6 +275,11 @@ class TrackingMPC:
             w_max = math.sqrt(cfg.hold_decel / max(cfg.x_b, 1e-6))
             if cfg.yaw_rate_max > 0:
                 w_max = min(w_max, cfg.yaw_rate_max)
+            self.w_max0 = w_max
+            if cfg.lat_tan > 0:
+                self.w_lim = cp.Parameter(n, nonneg=True)              # per step, from the nominal speed (_linearize)
+                self.w_lim.value = np.full(n, w_max)
+                w_max = self.w_lim
             constraints += [w <= w_max + self.yaw_slack, w >= -w_max - self.yaw_slack]
             cost = cost + cfg.w_yaw_slack * cp.sum(self.yaw_slack)
         self.problem = cp.Problem(cp.Minimize(cost), constraints)
@@ -359,7 +368,15 @@ class TrackingMPC:
             v_nom = np.maximum(traj[2, :-1], 0.0)
             tan_d = np.tan(controls[1])
             w_nom = v_nom * tan_d / cfg.wheelbase
-            _set(self.amin, np.maximum(-cfg.max_brake, np.minimum(0.0, -cfg.hold_decel + cfg.x_b * w_nom ** 2)))
+            if cfg.lat_tan > 0:
+                lt, xb, hd = cfg.lat_tan, max(cfg.x_b, 1e-6), cfg.hold_decel
+                # the yaw rate whose w^2 x_b + tan(a) v w uses the whole budget at this speed
+                w_fit = (-lt * v_nom + np.sqrt((lt * v_nom) ** 2 + 4.0 * xb * hd)) / (2.0 * xb)
+                _set(self.w_lim, np.minimum(self.w_max0, w_fit))
+                _set(self.amin, np.maximum(-cfg.max_brake, np.minimum(
+                    0.0, -hd + xb * w_nom ** 2 + lt * np.abs(v_nom * w_nom))))
+            else:
+                _set(self.amin, np.maximum(-cfg.max_brake, np.minimum(0.0, -cfg.hold_decel + cfg.x_b * w_nom ** 2)))
             _set(self.Wv, tan_d / cfg.wheelbase)
             _set(self.Wd, v_nom / (cfg.wheelbase * np.cos(controls[1]) ** 2))
             _set(self.W0, w_nom - self.Wv.value * v_nom - self.Wd.value * controls[1])

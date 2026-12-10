@@ -222,4 +222,5 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Docs: EXPERIMENT_LOG E40, HANDOFF §0---, REAL_CAR_GUIDE §5j (car checklist)
 - [x] Tools into the repo: `scripts/replay_detector.py`, `scripts/eval_detector_bags.py`, `scripts/sim_car_config.py`
 - [ ] Knowledge docs (PARAMETER_TUNING_GUIDE, PROJECT_OVERVIEW, FINAL_ENGINEERING_REPORT, results/README): next session
-- [ ] LiDAR tracks at the scan edge beside a standing car (E39 open item) on the new bags: next session
+- [x] LiDAR tracks at the scan edge beside a standing car (E39 open item) on the new bags: present while standing, but
+      every such stop began with the deadman released; no controller stop from them (E40 §8). Not changed

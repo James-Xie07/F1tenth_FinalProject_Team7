@@ -1488,3 +1488,25 @@ sweep (car_fast, 7 laps) was stopped after 5 episodes: all failed. Two mechanism
 Planned lap on the car's path with 0.64: 0.5 m/s 127.4 s (+0.9), car_lap 96.2 s, car_fast 87.8 s (was 79.9),
 car_fastest 78.4 s, top 2.0 m/s 77.1 s (peak 1.86, never 2.0). One episode per cell: indicative only; the full 7-lap
 sweep per config is for the next session (prompt.txt).
+
+**8. E39 open item: LiDAR tracks at the edge of the scan beside a standing car (checked 2026-12-10, no change).** The
+current detector (config/ball.yaml) replayed on the six runs (`replay_detector.run`), every reported obstacle whose
+circle comes within 0.35 m of the car body at a bearing beyond 115 deg from the LiDAR (behind-left / behind-right), split by
+odometry speed (< 0.03 m/s = standing), and the same on the obstacles the car published (/lidar_obstacles in the bags):
+
+| run | replay: scans with such a track, standing (overlapping the body) / moving | on the car: standing / moving / overlapping |
+|---|---|---|
+| 2044 | 0 / 18 | 15 / 26 / 7 |
+| 2046 | 0 / 0 | 0 / 0 / 0 |
+| 2047 | 0 / 164 | 0 / 87 / 58 |
+| 2052 | 125 (63) / 187 | 1 / 61 / 26 |
+| 2102 | 83 (31) / 132 | 30 / 123 / 81 |
+| 2104 | 78 (15) / 74 | 83 / 103 / 122 |
+
+Every standing period with such tracks (2052 51-55 s, 2102 44-48 s, 2104 15-18 s and the ends of the runs) began after
+the deadman (joystick button 8) was released, while the controller still commanded 0.3-0.7 m/s: the car stood because
+the owner stopped it, and the tracks overlapping the body there are most likely the owner's legs walking up to the car.
+No stop in the six runs was caused by them (E39's safety-filter fix: the current pose no longer counts as a violation).
+The one controller stop (2044, 15.0-15.4 s, deadman held) was the wall guard: the ball had come to rest ~0.9 m ahead
+against the corridor wall, the car's nose 0.37-0.44 m from that wall; the owner released the deadman after 0.4 s.
+**Not changed.** Tool: `scripts/edge_tracks_bags.py <pickle folder> 2044 2046 ...`.

@@ -94,6 +94,7 @@ def main(argv=None):
     ap.add_argument('--goal-width', type=float, default=1.2, help='goal drawn at the target [m]; 0 = circle only')
     ap.add_argument('--minimap', action='store_true', help='inset with the whole track, the car and every defender')
     ap.add_argument('--hold', type=float, default=0.0, help='hold the last frame this long [s] before the GIF loops')
+    ap.add_argument('--scoop', default='channel', help="pusher drawn: channel (simulator default) or notch (the real car's V notch, apex 0.50)")
     a = ap.parse_args(argv)
 
     tr = np.load(os.path.join(a.run_dir, 'traces', a.scenario + '.npz'), allow_pickle=True)
@@ -143,7 +144,7 @@ def main(argv=None):
     wheel = rect(-0.05, 0.05, -0.022, 0.022)
     wheel_at = [(0.0, HALF_WIDTH - 0.025), (0.0, -HALF_WIDTH + 0.025), (WHEELBASE, HALF_WIDTH - 0.025),
                 (WHEELBASE, -HALF_WIDTH + 0.025)]
-    scoop = make_scoop('channel')
+    scoop = make_scoop(a.scoop, apex_x=0.50 if a.scoop == 'notch' else None)
     chassis = rect(BODY_REAR + 0.05, BODY_FRONT + 0.02, -0.08, 0.08)      # dark plate between body and scoop
 
     # camera: on the ball path at the car's arc length, turned with the path direction (averaged over +-1.5 m)

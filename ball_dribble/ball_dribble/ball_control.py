@@ -123,6 +123,10 @@ class Config:
     mpc_yaw_rate_max: float = 0.0      # > 0: the MPC's held-ball yaw-rate limit [rad/s] (else sqrt(hold budget / x_b), 0.45
                                        # on the car); the speed profile keeps corners below 0.9 x this.  The notch lost the
                                        # ball at 0.28-0.49 rad/s on the car, kept it below 0.19 rad/s 90 % of the time
+    mpc_lat_tan: float = 0.0           # > 0: the MPC's ball-hold rows charge the V notch's lateral hold tan(a)|v w| to the budget
+                                       # (yaw limit per step from the speed, smaller braking floor); with avoid_kappa_speed
+                                       # the planner's dodge curvature cap falls with speed the same way.  Car: 0.64 = tan 33
+                                       # deg, = profile_lat_tan (E41)
     ball_rel_now: bool = False         # the ball's position relative to the car (held box, MPC ball offset) from the car pose
                                        # at the same time as the ball estimate, not the pose predicted `lead` s ahead (in a
                                        # turn that put a seated ball ~5 cm to the side: out of a tight held box)
@@ -142,6 +146,10 @@ class Config:
     avoid_margin: float = 0.05         # planner: clearance beyond the car's half width (0.17 m) [m]
     avoid_window: float = 7.0          # planner look-ahead along the path [m]
     avoid_period: float = 0.25         # replanning period [s]
+    plan_rejoin: float = 0.0           # > 0: once no obstacle is in range, keep planning (with no obstacles: a smooth way
+                                       # back) while the ball is more than this off the base path [m]; else the reference jumps
+                                       # to the base path and the car makes an S-turn at the yaw limit that throws the ball out
+                                       # of the notch (E41)
     avoid_async: int = 0               # 0 = replan inside the control tick (original); 1 = in a background thread, the
                                        # tick keeps the last plan until the new one is ready (ROS node, real time);
                                        # 2 = computed in the tick but installed one tick later (offline model of 1)
@@ -196,6 +204,8 @@ class Config:
     target_radius: float = 0.35        # the ball is "at the target" inside this radius [m]
     unstick_time: float = 0.0          # (obstacle_mode) car held at standstill this long while it wants to move -> back up
                                        # and re-approach the ball [s]; 0 = off (forward only, original)
+    unstick_search: bool = False       # unstick also from SEARCH: a ball lost beside the notch (out of the camera's view)
+                                       # left the car in SEARCH held by the safety filter at a wall forever (E41)
     unstick_dist: float = 0.7          # how far to back up [m]
     unstick_speed: float = 0.3         # reverse speed [m/s]
     unstick_margin: float = 0.03       # footprint clearance kept while reversing [m]
@@ -689,7 +699,7 @@ class BallPusher:
                     hold_decel=self.cfg.hold_margin * self.cfg.ball_roll_decel, q_terminal=self.cfg.mpc_q_terminal,
                     rd_accel=self.cfg.mpc_rd_accel, solver=self.cfg.mpc_solver, walls=bool(self.cfg.mpc_walls),
                     wall_margin=self.cfg.mpc_wall_margin, relinearize=bool(self.cfg.mpc_relinearize),
-                    yaw_rate_max=self.cfg.mpc_yaw_rate_max,
+                    yaw_rate_max=self.cfg.mpc_yaw_rate_max, lat_tan=self.cfg.mpc_lat_tan,
                 )
             self.push_mpc = TrackingMPC(mcfg)
         # ---- obstacle-aware state (used only with cfg.obstacle_mode) ----
@@ -821,7 +831,8 @@ class BallPusher:
                                         obs_heading=bool(self.cfg.avoid_obs_heading),
                                         yaw_rate_max=(0.9 * min(math.sqrt(self.base_path.budget() / self.rider),
                                                                 self.cfg.mpc_yaw_rate_max or math.inf)
-                                                      if self.cfg.avoid_kappa_speed else 0.0))
+                                                      if self.cfg.avoid_kappa_speed else 0.0),
+                                        lat_tan=self.cfg.mpc_lat_tan, hold_decel=self.base_path.budget())
         return self.planner
 
     def _replan(self, t, pc, v, anchor_xy):
@@ -847,8 +858,14 @@ class BallPusher:
             return
         if cfg.avoid_async == 1 and self._plan_job is not None and not self._plan_job.done():
             return                                                  # previous plan still computing: keep the last one
+        if not relevant and cfg.plan_rejoin > 0 and self.plan is not None:
+            e_r = self.base_path.project(np.asarray(anchor_xy, float))[1]
+            if abs(float(e_r)) > cfg.plan_rejoin:
+                key = (-1, ())                                      # still on a detour: plan the way back
+                if not ((t - self.plan_t) >= cfg.avoid_period or key != self.plan_key):
+                    return
         self.plan_t, self.plan_key = t, key
-        if not relevant:
+        if not relevant and key[0] == 0:
             self._plan_pending = None
             self.path, self.plan, self.blocked_s = self.base_path, None, None
             return
@@ -885,7 +902,7 @@ class BallPusher:
         """avoid_async: install a plan computed since the last tick."""
         if self._plan_pending is not None:
             res, self._plan_pending = self._plan_pending, None
-            if self.plan_key is not None and self.plan_key[0] > 0:
+            if self.plan_key is not None and self.plan_key[0] != 0:
                 self._set_plan(res)
         job = self._plan_job
         if job is not None and job.done():
@@ -895,7 +912,7 @@ class BallPusher:
             except Exception:
                 self.plan_t = -1e9                                  # failed: retry next tick
                 raise
-            if self.plan_key is not None and self.plan_key[0] > 0:
+            if self.plan_key is not None and self.plan_key[0] != 0:
                 self._set_plan(res)
 
     def _dist_ahead(self, s_from, s_to):
@@ -1078,7 +1095,8 @@ class BallPusher:
         cfg, tr = self.cfg, self.tracker
         at_target = (self.target is not None and tr.has
                      and float(np.hypot(*(tr.p - self.target[0]))) < self.target[1] + 0.2)
-        stuck = mode in ('PUSH', 'APPROACH', 'CHASE') and self.v_cmd < 0.05 and want > 0.1 and not at_target
+        modes = ('PUSH', 'APPROACH', 'CHASE', 'SEARCH') if cfg.unstick_search else ('PUSH', 'APPROACH', 'CHASE')
+        stuck = mode in modes and self.v_cmd < 0.05 and want > 0.1 and not at_target
         if stuck and self.stuck_t is not None and float(np.hypot(pc[0] - self.stuck_t[1][0], pc[1] - self.stuck_t[1][1])) > 0.05:
             stuck = False                                              # it is moving after all (the speed signal is noisy)
         if not stuck:

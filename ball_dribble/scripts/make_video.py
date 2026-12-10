@@ -48,6 +48,7 @@ def main(argv=None):
     ap.add_argument('--minimap', action='store_true', help='inset with the whole track and the car (long tracks)')
     ap.add_argument('--duration', type=float, default=None,
                     help='target clip length [s]: sets --speedup (at least 1) from the run length')
+    ap.add_argument('--scoop', default='channel', help="pusher drawn: channel (simulator default) or notch (the real car's V notch, apex 0.50)")
     a = ap.parse_args(argv)
 
     tr = np.load(os.path.join(a.run_dir, 'traces', a.scenario + '.npz'), allow_pickle=True)
@@ -86,7 +87,7 @@ def main(argv=None):
         p = Polygon(o.corners(0.0), closed=True, color='tab:red', alpha=0.7)
         ax.add_patch(p)
         obs_patches.append(p)
-    body_pts, scoop_pts = body_polygon(), make_scoop('channel')
+    body_pts, scoop_pts = body_polygon(), make_scoop(a.scoop, apex_x=0.50 if a.scoop == 'notch' else None)
     body = Polygon(body_pts, closed=True, fill=False, color='tab:blue', lw=1.5)
     ax.add_patch(body)
     scoop_line, = ax.plot([], [], color='tab:blue', lw=1.5)
