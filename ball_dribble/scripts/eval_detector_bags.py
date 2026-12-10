@@ -1,5 +1,6 @@
 """Detector variants on the bags: coverage of real non-wall objects near the car and phantom obstacles.
-  RUN_DIR=<folder of run_HHMM.pkl from bag_to_run.py> python3 scripts/eval_detector_bags.py variant [key=value ...]   variant: base | nozone | ...
+  RUN_DIR=<folder of run_NAME.pkl from bag_to_run.py> [RUNS=name,name,...] python3 scripts/eval_detector_bags.py variant [key=value ...]
+  variant: base | nozone | ...
 Coverage: scans with >= 3 non-wall points (not ball, not car) in the box x in [-0.1, 1.5] (car frame, rear axle), |y| < 0.45:
 fraction of those points inside a reported obstacle (+5 cm).  Phantom: reported obstacles whose circle contains the free
 ball (> 0.3 m from the notch) estimate, and reported obstacles whose core the current scan sees through (free space)
@@ -12,7 +13,7 @@ import replay_detector as det_replay
 from replay_detector import FakeMap, run
 from ball_dribble.mapwalls import MapWalls
 
-RUNS = ['2044', '2046', '2047', '2052', '2102', '2104']
+RUNS = os.environ.get('RUNS', '2044,2046,2047,2052,2102,2104').split(',')   # run_<name>.pkl in RUN_DIR
 variant = sys.argv[1]
 over = dict(a.split('=') for a in sys.argv[2:] if '=' in a)
 orig_update = det_replay.LidarObstacleDetector.update

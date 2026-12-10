@@ -48,6 +48,11 @@ ball_push_node:
                                # budget, i.e. no braking deep into corners.  Sim (E40): the ball left over the outer tip at
                                # 0.30 rad/s while braking into a corner at 0.6 m/s; with this, 0 losses (was 2) in 45 s of that lap.
                                # Planned lap on the car path: 0.5 m/s +1 s, car_fast 80 -> 88 s.  0 = off
+    # 2026-12-10, final bags (bags/Final Run, EXPERIMENT_LOG E44):
+    # (mpc_lat_tan: 0.64 was tried here and NOT kept: car-stack sim, car_fast / car_fastest lost the ball in corner C on the
+    # empty lap and stalled; with it the MPC's hard braking floor reaches 0 in corners planned at the full budget, E44 §5)
+    approach_hold_speed: true  # re-seating the ball no faster than the held-ball profile: APPROACH sped up to ball speed +
+                               # closing speed (0.5 -> 1.0 m/s) right before corners, PUSH then could not brake (3 losses)
     max_speed: 0.5
     ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
     ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce

@@ -125,8 +125,9 @@ class Config:
                                        # ball at 0.28-0.49 rad/s on the car, kept it below 0.19 rad/s 90 % of the time
     mpc_lat_tan: float = 0.0           # > 0: the MPC's ball-hold rows charge the V notch's lateral hold tan(a)|v w| to the budget
                                        # (yaw limit per step from the speed, smaller braking floor); with avoid_kappa_speed
-                                       # the planner's dodge curvature cap falls with speed the same way.  Car: 0.64 = tan 33
-                                       # deg, = profile_lat_tan (E41)
+                                       # the planner's dodge curvature cap falls with speed the same way.  0.64 = tan 33 deg,
+                                       # = profile_lat_tan (E41).  NOT on the car: with corners planned at the full budget the
+                                       # hard braking floor reaches 0 there and car_fast lost the ball in the sim (E44 §5)
     ball_rel_now: bool = False         # the ball's position relative to the car (held box, MPC ball offset) from the car pose
                                        # at the same time as the ball estimate, not the pose predicted `lead` s ahead (in a
                                        # turn that put a seated ball ~5 cm to the side: out of a tight held box)
@@ -140,6 +141,11 @@ class Config:
                                        # filter heading noise (3-13 deg per update in corners) dragged the map-frame estimate
                                        # out of the box while the camera saw the ball seated: APPROACH steering at 1 m/s
                                        # through the corner, then a real loss (car, 2026-12-09 evening, E40)
+    approach_hold_speed: bool = False  # final approach (the ball just ahead, about to be seated): no faster than the held-
+                                       # ball speed profile at the car's position.  A ball slipping a few cm out of the notch
+                                       # at speed made APPROACH chase it at ball speed + closing speed (0.5 -> 1.0 m/s in
+                                       # 0.5 s); re-seated there, PUSH could not brake for the next corner with the ball held
+                                       # (car, 2026-12-10, car_fast / car_fastest: 3 corner losses, E44)
     # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
     obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
                                        # obstacle-aware approach staging, safety filter, stop at the target / before a block
@@ -160,6 +166,10 @@ class Config:
     tight_speed: float = 0.3           # speed cap while the plan only fits with the reduced margins [m/s]
     obs_zone_speed: float = 0.0        # > 0: PUSH speed cap while an obstacle within 1.5 m of the base path is less than
     obs_zone_dist: float = 3.0         # obs_zone_dist ahead of the ball (until 1 m behind it) [m/s, m] (E41: V notch)
+    obs_zone_brake: bool = False       # with obs_zone_speed: before the zone, the cap falls as the held ball can brake,
+                                       # sqrt(obs_zone_speed^2 + 2 mu (d - obs_zone_dist)), so a fast car reaches the zone
+                                       # speed at the zone.  Without it, at 0.85 m/s the car drove on to an obstacle seen
+                                       # 3.9 m ahead and the safety stop threw the ball out (car, 2026-12-10, car_fast, E44)
     avoid_kappa_speed: bool = False    # planner: near the car, dodges may only curve as much as the ball-held yaw-rate limit
                                        # allows at the current speed (avoid_kappa alone is tuned for 0.5 m/s)
     avoid_dp_order: int = 1            # planner DP: 1 = lateral slope only, 2 = curvature-aware (coarse stations)
@@ -1708,12 +1718,19 @@ class BallPusher:
                     # E41: dodges at full speed throw the ball out of the V notch (its yaw rates scale with speed and the
                     # held ball lets the car brake at only ~0.1 m/s^2): slow down while an obstacle beside the path is
                     # within obs_zone_dist ahead of the ball, until it is 1 m behind
+                    mu_z = self.path.budget() * cfg.profile_brake_scale
                     for o in self.obstacles:
                         s_o, e_o = self.base_path.project(np.asarray(o.center(t), float))[:2]
                         d_o = self._dist_ahead(s_bb, float(s_o))
-                        if -1.0 < d_o < cfg.obs_zone_dist and abs(float(e_o)) < 1.5:
+                        if d_o <= -1.0 or abs(float(e_o)) >= 1.5:
+                            continue
+                        if d_o < cfg.obs_zone_dist:
                             v_target = min(v_target, cfg.obs_zone_speed)
-                            break
+                            if not cfg.obs_zone_brake:
+                                break
+                        elif cfg.obs_zone_brake:                               # brake toward the zone as the ball can follow
+                            v_target = min(v_target, math.sqrt(cfg.obs_zone_speed ** 2
+                                                               + 2.0 * mu_z * (d_o - cfg.obs_zone_dist)))
                 if cfg.kick_mode:
                     self._kick_consider(t, s_bb, v)
                     if (self.kick_plan is not None and 's_commit' in self.kick_plan and not self.kick_plan.get('committed')
@@ -1857,6 +1874,8 @@ class BallPusher:
                     if gap < 0.25 and abs(e_line) > 0.06:
                         v_target = min(v_target, v_ball + cfg.touch_speed)
                     v_target = min(v_target, cfg.max_speed, self.path.free_speed(s_c))
+                    if cfg.approach_hold_speed:                                    # re-seat no faster than PUSH may go here
+                        v_target = min(v_target, max(self.path.project(F)[4], cfg.touch_speed))
                 mode = 'APPROACH'
             else:
                 # --- chase: follow the path (forward, always: a ball that ended up behind is reached by going around the loop) ---

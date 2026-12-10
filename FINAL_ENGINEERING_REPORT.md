@@ -303,7 +303,7 @@ pre-fix rows are in `r3_final/pre_plant_fix/`; `results/speed_fix_v*`).
   (collisions in live runs only); fixed; live level 3/4 runs: 0 collisions.
 * Videos of successes and failures: `videos/` (see its README).
 
-## 5. Real car (E28-E40) and the V-notch pusher in simulation (E40-E42)
+## 5. Real car (E28-E40, E44) and the V-notch pusher in simulation (E40-E42)
 
 **On the car** (the owner drove; every round was replayed from its bags through the current code before anything changed;
 details: PROJECT_OVERVIEW §5 "Real car", EXPERIMENT_LOG E28-E40):
@@ -318,6 +318,11 @@ details: PROJECT_OVERVIEW §5 "Real car", EXPERIMENT_LOG E28-E40):
 * E40: obstacles vanished up close (detector "moving zones") -> `moving_zone_scans 0`, `large_reseed`; corner losses with
   the camera seeing the ball seated -> `seat_from_camera`; `v_min` 0.3; the notch holds the ball sideways only while it is
   pressed in -> `profile_lat_tan` 0.64.
+* E44 (the final runs, 0.5 / 1.0 / 1.5 m/s with obstacles, no collision, 13 ball losses): the obstacle slow-down works on
+  the car (0.34-0.38 m/s near obstacles) -> into car_obstacles.yaml; APPROACH chased a loose ball at ~1 m/s into corners
+  -> `approach_hold_speed`; the car drove on toward an obstacle seen ~4 m ahead at 0.85 m/s -> `obs_zone_brake` in the
+  fast configs. The ball leaves the notch 10-60x more often when the commanded turn exceeds the hold budget, as the model
+  says. Open: corners at ~0.5 m/s where the steering swings between the yaw limits (6 of the 13 losses).
 
 **Simulation with the car's own parameter stack and the V notch** (`scripts/sim_car_config.py`; all numbers below are
 one episode per lap, closed Levine loop, real-car LiDAR detector with the ball in the scan):
@@ -328,6 +333,7 @@ one episode per lap, closed Levine loop, real-car LiDAR detector with the ball i
   without lag compensation threw the ball out (E41). An opt-in set (`config/car_notch.yaml`: slow to 0.3 m/s near
   obstacles, return to the path gradually, lead the speed loop) finishes **3/6 with 0 collisions** (170-172 s). Left:
   a corner 2-3 m after an obstacle, obstacles revealed late behind the ball, and a ball against a wall (cannot be seated).
+  After the final car runs (E44) this set is part of `config/car_obstacles.yaml`.
 * Benchmarks with this configuration (EXPERIMENT_LOG E42): ablation at 0.5 m/s, 4 of 7 laps with no collision vs the
   original controller's 1 of 7 with collisions in 6; 115-scenario suite **48 % vs 29 %** (static obstacles: 55 vs 31 of
   100 succeed, collision runs 7 vs 59; with the channel pusher and ideal perception it was 80 % vs 26 %). 5 of the 7
@@ -336,6 +342,7 @@ one episode per lap, closed Levine loop, real-car LiDAR detector with the ball i
   change is E39's safety-filter fix), LiDAR lap set 7/7 in both, static-obstacle contacts with movers present 6 -> 1;
   contacts with walking movers remain (no velocity estimate for LiDAR tracks).
 
-**Not verified:** none of the E41 options has run on the car (REAL_CAR_GUIDE §5k has the A/B); the sim's notch is the
+**Not verified:** of the E41 options only obs_zone_speed / plan_rejoin / mpc_lag_comp ran on the car (E44); the E44
+fixes have been checked only by replay, unit tests and single sim episodes; the sim's notch is the
 geometry measured on the camera bags with the measured rolling deceleration; how the ball leaves it in the sim has not
 been compared with a recorded loss on the car.

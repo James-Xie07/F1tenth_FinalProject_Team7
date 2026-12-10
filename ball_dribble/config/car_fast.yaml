@@ -10,6 +10,9 @@ ball_push_node:
     safety_speed_aware: true    # hard stop when the plan would really hit something
     safety_hard_brake: 0.9      # the real car's braking [m/s^2] (measured median ~0.9); measure yours
     avoid_kappa_speed: true     # dodges no sharper than the car can follow with the ball at its speed
+    obs_zone_brake: true        # slow for an obstacle early enough to reach obs_zone_speed (car_obstacles.yaml) at the zone
+                                # with the ball held: at 0.85 m/s the car drove on to an obstacle seen 3.9 m ahead, then the
+                                # safety stop threw the ball out (car, 2026-12-10, E44)
     mpc_max_accel: 1.0
     mpc_max_brake: 1.0
     lat_accel_limit: 3.0

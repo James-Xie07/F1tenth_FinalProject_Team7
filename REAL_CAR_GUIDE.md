@@ -608,6 +608,37 @@ speed); an obstacle vanishing in Foxglove in front of the car; the car standing 
 
 **Send:** both bag folders, logs, which runs used which params, the noted times.
 
+## 5l. The final code (after the `bags/Final Run` bags, 2026-12-10): what changed, how to run it
+
+**What the bags showed** (EXPERIMENT_LOG E44; 8 runs, 13 ball losses, no collision): (1) with car_fast / car_fastest the
+ball slipped a few cm out of the notch and APPROACH chased it at ball speed + closing speed, 0.5 -> 1.0 m/s in half a
+second, right before a corner; once re-seated the car could not brake with the ball held (3 losses). (2) In corners at
+~0.5 m/s the steering sometimes swings from full left to full right of the held-ball limit (6 losses; not changed, see
+E44 §3). (3) At 0.75-0.85 m/s the car drove on toward an obstacle it had seen ~4 m ahead and the safety stop threw the
+ball out. (4) The car_notch.yaml A/B: near obstacles the car pushed at 0.34-0.38 m/s instead of 0.5, 2 losses in 99 m vs
+3 in 90 m, no contact.
+
+**What changed:** `config/ball.yaml`: `approach_hold_speed: true` (re-seat the ball no faster than the car may push it
+there). `config/car_obstacles.yaml` now contains car_notch.yaml's values (slow to 0.3 m/s near obstacles, return to the
+path gradually after a dodge, speed-loop lead); `params:=car_notch.yaml` still works but changes nothing any more.
+`config/car_fast.yaml` / `car_fastest.yaml`: `obs_zone_brake: true` (start slowing for an obstacle early enough to be at
+0.3 m/s when it is 3 m ahead of the ball, braking only as hard as the ball can follow). Checked: replay of all 8 runs,
+unit tests, mock ROS, the node with the full yaml stack, and one-episode sims (E44 §6); the benchmarks run later.
+
+**Before driving:** pull `mpc_dribble`; `colcon build --packages-select ball_dribble --symlink-install`.
+
+**How to run** (deadman / emergency stop as always; bag 1 of §5h if you want a record):
+* **0.5 m/s with obstacles (the default):** `ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true`
+* **Faster:** add `params:=car_fast.yaml` (1.0 m/s on the straights; corners stay ~0.45-0.5). With obstacles, expect the car
+  to slow down several metres before each one.
+* **car_fastest.yaml** (1.5 m/s): empty loop only. On a straight at 1.45 m/s the notch lost the ball sideways on these bags.
+* Place obstacles on the straights, not within ~3 m before a corner; obstacles narrower than ~0.8 m (§5k).
+
+**Expected:** no more speed-ups to ~1 m/s when the car catches up with a loose ball; the slow-down near obstacles also at
+car_fast. **Still possible:** a ball loss in a corner at 0.5 m/s with the steering swinging left-right (E44 §3), a particle-
+filter jump (the car's pose leaps ~0.5 m; the ball estimate follows, the car may still lose it), an obstacle that appears
+only ~1.5 m ahead at speed.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

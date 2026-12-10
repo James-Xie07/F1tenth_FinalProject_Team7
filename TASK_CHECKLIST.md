@@ -240,6 +240,20 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       LiDAR max_size); presentation: new slide "notch" + car slide pointer (repo copy presentation/deck_source)
 - [x] Owner request: moving obstacles with the V notch on 5 tracks, test only (E43: LiDAR 0/27, with velocities 5/27;
       static obstacles handled, movers hit or walk into the stopped car; clips 54-60)
-- [ ] Owner: car runs per REAL_CAR_GUIDE §5k (plain 0.5 vs car_notch.yaml A/B, car_fast, car_fastest empty loop)
+- [x] Owner: car runs per REAL_CAR_GUIDE §5k (plain 0.5 vs car_notch.yaml A/B, car_fast, car_fastest): `bags/Final Run`, round 5h
 - [ ] Open (only if the car needs it): LiDAR obstacles wider than max_size 0.8 m are never reported (E42 §3); corner
       2-3 m after an obstacle (E41)
+
+## Round 5h (2026-12-10, owner: final bag collection `bags/Final Run` — "this will be the final code"; basic testing only)
+- [x] Bags -> pickles, loss list by cause (13 losses in 8 runs), hold-budget statistics, basic vs notch A/B, detector
+      coverage, particle-filter check (EXPERIMENT_LOG E44)
+- [x] `approach_hold_speed` (new, ball.yaml true): APPROACH re-seats no faster than the held-ball profile (3 car losses)
+- [x] `obs_zone_brake` (new, car_fast / car_fastest true): the obstacle slow-down starts early enough at speed
+- [x] car_notch.yaml's values -> car_obstacles.yaml (car A/B: slower near obstacles, fewer losses); car_notch.yaml kept, redundant
+- [x] `mpc_lat_tan 0.64` tried in ball.yaml and reverted (car-stack sim: car_fast / car_fastest lost the ball in a corner)
+- [x] Checks: replay old vs final on all 8 runs, unit tests (+2: test_real_car_fixes3.py), mock ROS, LiDAR node smoke,
+      push node with the full yaml stack, one-episode car-stack sims (empty lap x3 configs, 0.5 m/s obstacle laps)
+- [x] Docs: EXPERIMENT_LOG E44, REAL_CAR_GUIDE §5l, PARAMETER_TUNING_GUIDE Tier 2b, HANDOFF §0-----, prompt.txt (benchmarks next)
+- [ ] Next session (prompt.txt): benchmarks / sims on the final code (E42 ablation + suite at 0.5, E40 speed sweep,
+      regression); corner swing in the sim (E44 §3); mpc_lat_tan only with a corner reserve
+- [ ] Owner: run the final code on the car (REAL_CAR_GUIDE §5l); team: real-car video + names in the deck

@@ -1692,3 +1692,111 @@ tracker with velocity would give). The simulated movers patrol blindly: they do 
   0.8 m/s, ideal perception): 4/8 of the same Levine laps; here 2/8 (different pusher and speed, so not one change).
 * Clips 54-60 (videos/README). Not changed: moving obstacles are outside the owner's bar (static obstacles; the real setup
   has none moving).
+
+## E44 — The final real-car bags: what lost the ball, and the fixes in the final code (2026-12-10, car bags + replay + unit tests; no benchmarks)
+
+**Data** (owner, 2026-12-10, untracked): `bags/Final Run/lidar_dbg_<config>_<n>/` + `logs_final_*.txt`; the folder name is the
+config: `basic` = ball.yaml + car_obstacles.yaml (0.5 m/s), `notch` = + car_notch.yaml, `fast` = + car_fast.yaml (1.0),
+`fastest` = + car_fastest.yaml (1.5); all with `obstacles:=true lidar_obstacles:=true` and obstacles on the course. No camera
+bags, no notes. Pipeline as E39/E40: `scripts/bag_to_run.py` -> pickles, `scripts/replay_controller.py` (the current
+controller on the recorded inputs: mode agreement with what the car did 91-97 %), `scripts/eval_detector_bags.py` (now
+takes `RUNS=name,...`).
+
+| run | driven with the deadman held | ball losses | |
+|---|---|---|---|
+| basic_1 / basic_2 | 51 m / 39 m | 1 / 2 | |
+| notch_1 / notch_2 | 44 m / 55 m | 1 / 1 | |
+| fast_1 / fast_2 | 43 m / 26 m | 2 / 1 | top 1.02 m/s |
+| fastest_1 / fastest_2 | 42 m / 39 m | 2 / 3 | top 1.45 m/s |
+
+No run completed a lap; no car-obstacle contact in the scans; no motor stall with the deadman held (the "VESC 0" lines are
+deadman releases); the camera seat (`seat_from_camera`, E40) worked: with the camera seeing the ball seated the car was
+in PUSH 95-100 % of the time.
+
+**The 13 losses by cause** (time in the run, path position s on the 63 m Levine path):
+
+| cause | n | runs | changed |
+|---|---|---|---|
+| **APPROACH re-seats the ball at speed just before a corner**: the ball slips a few cm out of the notch, APPROACH drives at ball speed + closing speed (0.5-0.65 -> 0.9-1.06 m/s in 0.5 s, its only caps are max_speed and the car-only profile); re-seated there, PUSH cannot brake with the ball held and steers to full lock in the corner | 3 | fast_1 6.7 s (corner B), 42.6 s (C); fastest_2 9.5 s (D) | **`approach_hold_speed`** |
+| **Corner at 0.44-0.6 m/s with the steering swinging between the held-ball yaw limits** (+-16 deg = +-0.30 rad/s, ~2 s period; heading off the path by up to 45 deg) | 6 | basic_2 8.0 (D), 61.2 (A); notch_1 77.6 (C); notch_2 17.9 (D); fastest_1 13.2 (B), 41.2 (C) | not changed (§3) |
+| **Obstacle ahead at 0.75-0.85 m/s**: the safety filter stops the car, the ball rolls on | 2 | fast_2 26.8 (an object moving ahead of the car, reported 3.9 m ahead 3.7 s earlier: the car never slowed); fastest_2 47.2 (two obstacles reported first 1.6-1.9 m ahead) | **`obs_zone_brake`** for the first; the second is the known limit (E40 §7) |
+| Straight at 1.45 m/s, yaw rate 0.23 rad/s: the notch's sideways hold tan(a) v w = 0.21 > budget 0.135 | 1 | fastest_2 31.9 | not changed (§5: `mpc_lat_tan` regressed in the sim) |
+| Localisation: a 0.55 m sideways particle-filter jump, phantom obstacles | 1 | basic_1 70.6 | not changed |
+
+**1. Hold budget on the car.** 5085 PUSH ticks with the camera seeing the ball seated; the commanded yaw rate (recorded
+steering, effective wheelbase 0.47, measured speed) charged as x_b w^2 + 0.64 |v w| against 0.75 x 0.15 m/s^2; "left" = the
+camera saw the ball out of the notch within 1 s and not back:
+
+| budget use | ticks | ball left within 1 s | mean v | mean abs w |
+|---|---|---|---|---|
+| < 0.5 | 72 % | 0.4 % | 0.55 | 0.05 |
+| 0.5-1.0 | 14 % | 0.7 % | 0.70 | 0.16 |
+| 1.0-1.3 | 7 % | 4.4 % | 0.56 | 0.27 |
+| 1.3-1.7 | 3 % | 7.9 % | 0.68 | 0.28 |
+| > 1.7 | 4 % | 24 % | 1.03 | 0.33 |
+
+The model of E40 (yaw + sideways hold + braking within 0.75 x roll decel) predicts the car well: above the budget the ball
+leaves 10-60x more often.
+
+**2. basic vs notch (the §5k A/B).** PUSH speed with an obstacle 0.3-3.3 m ahead: basic 0.50 / 0.48 m/s, notch
+0.34 / 0.38 (without one: 0.44-0.49 in both): `obs_zone_speed` works on the car. Ball losses 3 in 90 m (basic) vs 2 in
+99 m (notch); no contact in either. -> **car_notch.yaml's values are now in car_obstacles.yaml** (car_notch.yaml is kept,
+redundant, so `params:=car_notch.yaml` still launches).
+
+**3. The corner swing (6 of 13 losses, not changed).** In basic_2 6.1-8.0 s the car entered corner D on line (heading 14
+deg behind the path tangent at the ball, which the steady turn needs), then steered full right for 1 s (heading 45 deg off),
+then full left, and the ball left. Replaying it (`mpcdbg`, scratch): the PUSH MPC's reference starts 2-9 cm to the right of
+the car pointing 4-6 deg right and curves left 0.5 m on; the MPC follows it to the right. The reference is the avoid
+planner's ball path (replanned every 0.25 s from the ball's current place) converted to the rear axle with the steady-turn
+lag atan(x_b k): it changes shape between replans in corners. Particle filter: jumps > 0.10 m in 0-0.6 % of updates;
+0.5 s windows in which the PF moved < 60 % of the odometry distance: 18 % on straights, 13 % in corners, and large steering
+is not more frequent in them: not the cause. A fix (plan continuity / a smoother rear-axle reference) changes the MPC
+reference everywhere: next session, in the sim first (prompt.txt).
+
+**4. LiDAR detector on these bags** (`eval_detector_bags.py base`): real objects near the car covered 80 % (93 % on the
+12-09 bags), lowest fast_2 50 %: points at the edge of the box beside the car (|y| 0.40-0.45 m) and an object moving ahead
+of the car after the loss. No contact, no false stop found. Not changed.
+
+**5. Changes** (opt-in `Config` fields, on in the car yamls; the original controller stays the default):
+* `approach_hold_speed` (bool, ball.yaml **true**): in the final approach (ball just ahead, about to be seated) the speed is
+  also capped at the held-ball profile at the car's position (floor touch_speed). Replay: fast_1 4.0-4.5 s APPROACH
+  0.57-0.61 m/s (the car did 0.73-0.99), fastest_2 8.3-8.7 s 0.43-0.47 (car 0.71-0.98); mean APPROACH speed with the
+  ball within 0.2 m of the notch fast_1 0.75 -> 0.64, fastest_1 0.98 -> 0.85, fastest_2 0.79 -> 0.72; 0.5 m/s runs
+  unchanged (+-0.02). Unit test: re-seat <= the profile (0.6 m/s) where the default went to 1.0.
+* `obs_zone_brake` (bool, car_fast.yaml / car_fastest.yaml **true**): with `obs_zone_speed`, an obstacle beyond the zone
+  caps PUSH at sqrt(obs_zone_speed^2 + 2 mu (d - obs_zone_dist)) (mu = held-ball budget x profile_brake_scale), so the car
+  reaches the zone speed at the zone: at 1.0 m/s it starts braking ~4 m earlier. An open-loop replay cannot show it (the
+  recorded speed comes back each tick); unit test: braking from 5 m out at <= the budget, nothing for an obstacle 12 m out.
+* car_obstacles.yaml += `obs_zone_speed 0.3`, `obs_zone_dist 3.0`, `plan_rejoin 0.10`, `mpc_lag_comp true` (§2).
+* **Tried and not kept: `mpc_lat_tan: 0.64`** in ball.yaml (the MPC charges the sideways hold too). The open-loop replay
+  looked good (seated-ball commands > 1.3x the budget 17-29 % -> 4-12 % at 1.0-1.5 m/s), but in the car-stack sim car_fast
+  and car_fastest lost the ball in corner C of the empty lap (0.77 / 0.85 m/s) and did not finish, also with
+  `approach_hold_speed` off, and the 0.5 m/s obstacle lap lap5x2_s0 lost the ball at an obstacle at 15 s; with
+  `mpc_lat_tan 0` all three are back to E40 / E42 (§6). Cause: the MPC's braking floor -hold + x_b w^2 + tan(a)|v w| is a
+  hard constraint, and with the profile using the whole budget in corners it reaches 0 there: once slightly fast in a
+  corner the car cannot brake at all. It needs a corner reserve (`profile_turn_scale` < 1) or a soft floor: next
+  session, sim.
+* `profile_turn_scale` (corner reserve) not changed: 0.8 would cost 2.7 s per lap at 0.5 m/s and 4.1 s with car_fast
+  (planned), and an open-loop replay cannot show its effect.
+
+**6. Checks** (basic testing only): replay of all 8 runs with the yaml stack each run used vs the final stack (the basic
+runs then include the car_notch values): mode agreement unchanged (91-97 %), no controller error, safety-filter ticks
+within 2 of the old stack or fewer (fastest_1 109 -> 63, fastest_2 229 -> 216). Seated-ball commands > 1.3x the budget:
+unchanged at speed (the open-loop replay keeps the recorded speed), basic runs 3.4 / 1.2 % -> 4.4 / 3.7 % (the car_notch
+values re-plan near obstacles; on the car the notch runs had 1.0 / 2.1 %); unit tests 72 (2 new, `test/test_real_car_fixes3.py`),
+mock ROS wiring test, LiDAR node smoke test pass; the push node starts with ball.yaml + car_obstacles.yaml +
+car_fastest.yaml and reads every new value. Car-stack sim (scripts/sim_car_config.py, levineclosed), one
+episode each:
+
+| config (final yaml stack) | scenario | result | reference |
+|---|---|---|---|
+| 0.5 m/s (car_obstacles.yaml) | empty lap | 124.45 s, 0 losses | E42 full 124.45 s, 0 |
+| 0.5 m/s | lap5x2_s0 / s2 / s4 (the laps E42 finished) | 171.23 / 170.02 / 172.16 s, 3 / 4 / 4 losses, 0 collisions | E42 full: identical |
+| car_fast | empty lap | 86.84 s, 0 losses | E40 86.8 s, 0 |
+| car_fastest | empty lap | 79.5 s, 4 losses | E40 79.5 s, 4 |
+| car_fast / car_fastest **+ mpc_lat_tan 0.64** | empty lap | ball lost in corner C (0.77 / 0.85 m/s), not finished | (reverted) |
+| 0.5 m/s **+ mpc_lat_tan 0.64** | lap5x2_s0 | ball lost at an obstacle at 15 s, not finished | (reverted) |
+
+The final configuration reproduces the E40 / E42 episodes exactly: in these scenarios the sim never produced the
+car's loose-ball-at-speed situation, and no obstacle comes into view at speed on an empty lap, so the two new options
+were inactive there (their effect is shown by the replays and the unit tests). Benchmarks: next session (prompt.txt).

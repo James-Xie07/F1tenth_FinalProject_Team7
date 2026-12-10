@@ -1,6 +1,7 @@
 # Real car, obstacle-aware dribbling: loaded ON TOP of ball.yaml by
 #   ros2 launch ball_dribble car.launch.py obstacles:=true obstacle_file:=/abs/path/obstacles.yaml
-# Same values as benchmark.IMPROVED / sim_obstacles_levine2nd.yaml (the configuration validated in simulation).
+# Same values as benchmark.IMPROVED / sim_obstacles_levine2nd.yaml (the configuration validated in simulation), plus
+# the V-notch set below (was car_notch.yaml; 2026-12-10).
 ball_push_node:
   ros__parameters:
     obstacle_mode: true
@@ -17,4 +18,10 @@ ball_push_node:
     safety_margin_free: 0.05   # 2026-12-04: 0.02 -> 0.05, and walls 0.03 -> 0.06 (car went into walls at times; checked in
     mpc_wall_margin: 0.06      # sim with the VESC deadband: same success, 0 collisions, EXPERIMENT_LOG E30)
     safety_governor: true
+    # V notch (E41 sim, E44 car): was config/car_notch.yaml.  Car A/B 2026-12-10 at 0.5 m/s: the car pushed at 0.34-0.38 m/s
+    # with an obstacle ahead (0.48-0.50 without these), 2 ball losses in 99 m vs 3 in 90 m, no collision in either
+    obs_zone_speed: 0.3        # PUSH speed cap while an obstacle within 1.5 m of the path is < obs_zone_dist ahead of the
+    obs_zone_dist: 3.0         # ball (until 1 m behind it): dodges at full speed threw the ball out of the notch
+    plan_rejoin: 0.10          # after a dodge, keep planning (no obstacles) until the ball is within 0.10 m of the path
+    mpc_lag_comp: true         # MPC speed command leads the speed-loop lag (the car realised the planned corner braking)
     # target_x / target_y (map frame) make the car stop the ball on a target; leave unset to dribble round the loop.

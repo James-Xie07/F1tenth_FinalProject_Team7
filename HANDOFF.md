@@ -16,7 +16,32 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 0----. Round 5g (2026-12-10): speed sweep, V-notch obstacle laps in the car-stack sim (EXPERIMENT_LOG E40 §8-9, E41, E42) — read first
+## 0-----. Round 5h (2026-12-10): the final car bags and the FINAL CODE (EXPERIMENT_LOG E44) — read first
+
+* Data: `bags/Final Run/lidar_dbg_{basic,notch,fast,fastest}_{1,2}` + logs (untracked; folder name = config: basic =
+  0.5 m/s car_obstacles, notch = + car_notch.yaml, fast / fastest = + car_fast / car_fastest.yaml, obstacles on the
+  course). Owner: "this is the final bag collection; what you provide is the final code"; basic testing only, benchmarks
+  and sims later (prompt.txt).
+* 8 runs, 26-55 m each with the deadman held, no full lap, no collision, 13 ball losses: 3 APPROACH re-seating a loose
+  ball at ~1 m/s right before a corner (car_fast / car_fastest); 6 corners at ~0.5 m/s with the steering swinging between
+  the held-ball yaw limits; 2 safety stops for an obstacle ahead at 0.75-0.85 m/s; 1 sideways loss on a straight at
+  1.45 m/s; 1 particle-filter failure. The car_notch A/B: near obstacles 0.34-0.38 m/s instead of 0.5 (obs_zone_speed
+  works on the car), 2 losses in 99 m vs 3 in 90 m.
+* **Final code changes:** `approach_hold_speed` (new Config field; ball.yaml true): the final approach is capped at the
+  held-ball profile. `obs_zone_brake` (new; car_fast / car_fastest true): the obstacle slow-down ramps down from further
+  out at speed. **car_obstacles.yaml now contains car_notch.yaml's values** (car_notch.yaml kept, redundant).
+  `mpc_lat_tan 0.64` was tried in ball.yaml and **reverted**: the car-stack sim lost the ball in corner C on car_fast /
+  car_fastest empty laps (its hard braking floor reaches 0 in corners planned at the full budget).
+* Checks: replay old vs final yaml stack on all 8 runs (mode agreement unchanged 91-97 %, no controller errors; APPROACH
+  at the ball 0.43-0.61 m/s where the car went 0.71-0.99); 72 unit tests (+2 `test/test_real_car_fixes3.py`), mock ROS,
+  LiDAR node smoke; the push node starts with the full car_fastest stack; one-episode car-stack sims reproduce E40 / E42 exactly (0.5 m/s empty 124.45 s and obstacle laps s0 / s2 / s4
+  170-172 s, 0 collisions; car_fast 86.84 s / 0 losses; car_fastest 79.5 s / 4), so nothing regressed there.
+* Not changed, open: the corner swing (E44 §3: the PUSH MPC's reference near the car changes shape between replans in
+  corners; next session in the sim), particle-filter jumps (localisation, not the controller), late obstacles at speed.
+* Next session (prompt.txt): benchmarks on the final code (E42 ablation + suite, E40 speed sweep, regression), then sims
+  for the corner swing / mpc_lat_tan with a corner reserve. `scripts/eval_detector_bags.py` takes `RUNS=name,...` now.
+
+## 0----. Round 5g (2026-12-10): speed sweep, V-notch obstacle laps in the car-stack sim (EXPERIMENT_LOG E40 §8-9, E41, E42)
 
 * No new bags (newest 12-09 21:05). Simulation only; nothing was deployed.
 * **Speed sweep** (E40 §9, `results/e40_speed/`, car stack + V notch): empty lap car_obstacles 123.4 s, car_lap 95.0 s,

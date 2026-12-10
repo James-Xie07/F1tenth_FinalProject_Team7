@@ -239,7 +239,13 @@ obstacles, return to the path gradually after a dodge, lead the speed loop) fini
 controller's 29 %, static-obstacle collision runs 7 vs 59 (E42); 5 of those 7 are obstacles wider than 0.8 m, which the
 LiDAR detector ignores by design. A ball resting against a wall cannot be seated in the notch at all.
 
-**Still to record:** a full obstacle lap on video with the current settings, and the car_notch A/B (REAL_CAR_GUIDE §5k).
+**The final car runs (E44, `bags/Final Run`, 2026-12-10):** 8 runs at 0.5 / 1.0 / 1.5 m/s with obstacles, 26-55 m each, no
+collision, 13 ball losses. The car_notch A/B confirmed the obstacle slow-down on the car (0.34-0.38 m/s near obstacles, fewer
+losses), so car_obstacles.yaml now includes it. Fixed for the final code: re-seating a loose ball no faster than the car may
+push it (`approach_hold_speed`; 3 losses at car_fast / car_fastest) and an earlier slow-down for obstacles at speed
+(`obs_zone_brake`). Open: corners at ~0.5 m/s where the steering swings between the held-ball yaw limits (6 losses).
+
+**Still to record:** a full obstacle lap on video with the final settings (REAL_CAR_GUIDE §5l).
 
 ## 6. Ablation studies
 

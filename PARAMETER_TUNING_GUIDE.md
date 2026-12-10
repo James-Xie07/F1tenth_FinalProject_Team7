@@ -46,7 +46,7 @@ anything below it pointless.
 | 13 | **Unstick (reverse) manoeuvre** | `unstick_time` 2.0, `unstick_dist` 0.7, `unstick_speed` 0.3; ball_push_node `allow_reverse` (true) | sim-tuned | The car backs up 0.7 m when wedged. Before 2026-12-02 the ROS node clipped the reverse speed to 0, so on the car it stood still and only turned its wheels. Keep the space behind it clear; set `unstick_time` 0 or `allow_reverse: false` to disable. |
 | 10b | **Widest obstacle the LiDAR reports** | `max_size` (cluster), `max_track_radius` (lidar_obstacle_node) | 0.8 m, 0.5 m (code defaults, not in ball.yaml) | Anything wider is treated as an unmapped wall / a person and never reported: a box across the corridor is invisible and the car drives into it (E42 §3: 5 of 7 static collisions in the suite). Raise to 2.0 / 1.0 only for wide obstacles, and check for phantoms on the walls (E28). |
 
-### Tier 2b: keeping the ball in the V notch (real-car rounds E39-E40; all opt-in `Config` fields, set in `config/ball.yaml`)
+### Tier 2b: keeping the ball in the V notch (real-car rounds E39-E40, E44; all opt-in `Config` fields, set in `config/ball.yaml` / the car yamls)
 
 The simulator defaults are the old channel scoop's; the car gets these from `config/ball.yaml`. Each was found on a
 real-car bag and checked by replaying the recorded inputs through the current controller (`scripts/replay_controller.py`).
@@ -59,6 +59,9 @@ real-car bag and checked by replaying the recorded inputs through the current co
 | Corner speed floor | `v_min` | 0.3 m/s (0.6) | E40: the 0.6 floor overrode the yaw limit in tight corners (planned 0.33-0.39 rad/s); with 0.3 the plan stays <= 0.27 rad/s. |
 | Lateral hold of the V | `profile_lat_tan` | 0.64 = tan 33° (0 = off) | E40 §7: the V holds the ball sideways only while it is pressed in, so the profile charges tan(a) v² κ to the braking budget: sim car_fast empty lap 2 losses -> 0. |
 | Reachable final approach | `approach_max_angle`, `approach_reachable` | 0.35 rad, true (0, false) | E39: a 45° push line the car could not reach made it drive past the ball. |
+| Re-seat no faster than PUSH may go | `approach_hold_speed` | true (false) | E44: a ball slipping out of the notch at speed made APPROACH chase it at ball speed + closing speed (0.5 -> 1.0 m/s) just before a corner; PUSH then could not brake with the ball held (3 car losses). Caps the final approach at the held-ball profile. |
+| Slow down near obstacles | `obs_zone_speed`, `obs_zone_dist`, `plan_rejoin`, `mpc_lag_comp` (car_obstacles.yaml); `obs_zone_brake` (car_fast / car_fastest) | 0.3 m/s, 3.0 m, 0.10 m, true; true (0, 3.0, 0, false; false) | E41 sim (obstacle laps 0/6 -> 3/6) and E44 car (pushed at 0.34-0.38 m/s near obstacles, fewer losses). `obs_zone_brake`: above ~0.85 m/s the held ball cannot brake from full speed to 0.3 within 3 m, so the cap ramps down from further out. |
+| (not used) MPC sideways-hold charge | `mpc_lat_tan` | 0 (0) | E44: 0.64 cut over-budget steering in the bag replays, but in the car-stack sim car_fast / car_fastest lost the ball in a corner: its hard braking floor reaches 0 in corners planned at the full budget. Only with a corner reserve (`profile_turn_scale` < 1), after sim tests. |
 | Pose jumps carry the ball | `pose_jump_follow`, `ball_rel_now` | 0.05 m, true (0, false) | E39: a 0.37 m PF jump put the held ball "behind the scoop". |
 | Motor deadband | `min_drive_speed` | 0.3 m/s (0) | E30: the VESC does not move the car below ~0.2 m/s; the MPC from standstill asked 0.05. |
 | Safety filter beside an overlapping track | (code fix, always on) | | E39: a LiDAR track overlapping the car's own footprint froze the car 8 s; the current pose no longer counts as a violation. |

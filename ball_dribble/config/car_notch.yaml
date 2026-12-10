@@ -1,5 +1,6 @@
-# Obstacle laps with the V-notch pusher at 0.5 m/s (EXPERIMENT_LOG E41). SIMULATION ONLY so far: try on the car as an A/B
-# against plain car_obstacles.yaml (same obstacle layout, both directions). Loaded last, on top of ball.yaml + car_obstacles.yaml:
+# 2026-12-10: THESE VALUES ARE NOW IN car_obstacles.yaml (car A/B in bags/Final Run, EXPERIMENT_LOG E44), so this overlay
+# changes nothing any more; it is kept so that `params:=car_notch.yaml` still launches.
+# Obstacle laps with the V-notch pusher at 0.5 m/s (EXPERIMENT_LOG E41). Loaded last, on top of ball.yaml + car_obstacles.yaml:
 #   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_notch.yaml
 # Sim with the car's stack (scripts/sim_car_config.py, 6 obstacle laps lap5x2_s0-s5, one episode each):
 #   car_obstacles.yaml               0/6 laps, 27 ball losses, 0 collisions
