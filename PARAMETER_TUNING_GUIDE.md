@@ -69,6 +69,7 @@ real-car bag and checked by replaying the recorded inputs through the current co
 | 14 | **Speed cap** | `max_speed`, `mpc_max_speed` (default MPC cap 0.5) | Raise both together, 0.5 → 0.8 → 1.0 → 1.5. Above 0.5 m/s use the **FAST settings**: `mpc_lag_comp: true`, `safety_speed_aware: true`, `avoid_kappa_speed: true`, `mpc_max_accel: 1.0`, `mpc_max_brake: 1.0`, `lat_accel_limit: 3.0`, `chase_lat_accel: 3.0`, `chase_speed` ≥ max_speed. |
 | 15 | **Look-ahead** | `avoid_window` 7 m, LiDAR `max_range` 8 m | The held-ball stopping distance is v²/(2·0.75·roll_decel): from 1.5 m/s with roll 0.3 that is 5 m. Keep the look-ahead above it plus ~3 m. |
 | 16 | **Cornering** | `lat_accel_limit`, `profile_brake_scale` (1.0) | If the ball is lost in corners at speed, lower `hold_margin` first, then `profile_brake_scale` (e.g. 0.8). |
+| 17 | **Speed configs** (`params:=` on car.launch.py, loaded last) | `car_obstacles.yaml` 0.5, `car_lap.yaml` 0.8, `car_fast.yaml` 1.0, `car_fastest.yaml` 1.5 | Sim with the car's stack and the V notch (E40 §9), empty lap: 123.4 / 95.0 / **86.8 s with 0 losses** / 79.5 s with 4 losses (3 on straights braking from 1.1-1.4 m/s); 2.0 m/s top 78.7 s, 4 losses. Use car_fast as the fast config; car_fastest only on an empty loop after car_fast works. The corners and the held-ball braking (0.11-0.135 m/s²) limit the lap, not the top speed. |
 
 ### Tier 4: optional features
 

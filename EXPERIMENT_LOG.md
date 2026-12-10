@@ -1538,3 +1538,52 @@ the ball when contact ended: an obstacle ("obstacle"), a corner (|kappa| > 0.3, 
   dominate: 15-22 per config); at 0.5 m/s the first dodge loses the ball in 3 of 6 laps and the losses after that are
   mostly corners while the car recovers off the path. Collisions: 0-2 runs per config, all after a loss (recovery
   near a box). The cause analysis and the fixes tried are E41.
+
+## E41 — Obstacle laps with the V notch in the car-stack sim: why they fail, and an opt-in set that finishes 3/6 (2026-12-10, simulation only)
+
+**Question.** E40 §9: with the real pusher (V notch) and the car's yaml stack every obstacle lap fails in
+`scripts/sim_car_config.py`, at every speed. What throws the ball out, and what can be changed without real-car data?
+Dev set: the six obstacle laps lap5x2_s0-s5 at 0.5 m/s (`car_obstacles.yaml`), TMAX 200 s, one episode each, traces kept
+(per-tick tools: `trace npz` fields car/ball/mode/v_des; loss cause as in E40 §9).
+
+**Mechanisms found (traced tick by tick):**
+1. **Dodges at 0.5 m/s throw the ball out of the notch** (first obstacle pair, 6-7 s in s2/s3): the plan asks for 10-17 deg
+   of steering, yaw 0.2-0.3 rad/s, and the held ball lets the car brake at only ~0.11 m/s^2, so it is still at 0.46 m/s in
+   the dodge. With the ball's LiDAR shadow (~13 deg straight ahead) an obstacle half behind the ball is fitted from its
+   outer part only: its circle misses the hidden side by up to 16 cm (`BALLSCAN=0`, a diagnostic that takes the ball out of
+   the scan, lost fewer balls on s3 / s5), so the dodge is late.
+2. **The plan snaps back to the base path at a corner after a dodge**: once the obstacle is > 1.5 m behind, the planner
+   drops the plan for the base path while the car is still 0.3 m off it; the MPC steers -16 deg (yaw -0.29 rad/s) right at
+   the corner entry and the ball rides out of the notch (s5 46.5 s).
+3. **Without `mpc_lag_comp` the car does not brake for corners**: the profile asks 0.36-0.41 m/s at the corner entry, the
+   car stays at 0.49 (the speed loop realises a fraction of the planned braking, as found in E15 for FAST).
+4. Recovery after a loss: CHASE overtakes a ball beside the nose and SEARCH then laps the loop; APPROACH next to a box
+   is blocked by the safety margin (APPROACH <-> REVERSE, 20 reverses in s0). A ball resting against a wall cannot be
+   seated in the notch at all (12 wall scenarios, ball touching the wall on straights and corners: 0/12, the car drives
+   past it): a physical limit of the V notch (its tips are +-0.066 m, the car's half width ~0.14 m).
+
+**Options tried (all opt-in Config / DetectorParams fields, defaults unchanged; one change at a time):**
+
+| variant (on car_obstacles.yaml) | laps done | runs w/ collision | losses obstacle / corner |
+|---|---|---|---|
+| none (E40 §9) | 0/6 | 0 | 12 / 15 |
+| `plan_rejoin 0.10` alone | 0/6 | 0 | 7 / 10 |
+| `unstick_search` | 0/6 | 0 | 12 / 17 |
+| `plan_ball_heading` (plan anchored at the ball's direction of motion; 2 laps, 12 s) | no change | | (removed) |
+| **`obs_zone_speed 0.3`** (PUSH speed cap while an obstacle within 1.5 m of the path is < 3 m ahead of the ball) | 0/6 | 1 | 6 / 18 |
+| + **`plan_rejoin 0.10`** (after a dodge keep planning without obstacles until the ball is within 0.10 m of the path) | 0/6 (s0 reached the end) | 1 | 4 / 6 |
+| + **`mpc_lag_comp`** | **3/6** (170-172 s) | **0** | 7 / 12 |
+| + `shadow_fill 0.15` (detector) | 3/6 (173 s) | 0 | 5 / 13 |
+
+* The set `obs_zone_speed 0.3` + `plan_rejoin 0.10` + `mpc_lag_comp` is **`config/car_notch.yaml`** (overlay for 0.5 m/s:
+  `params:=car_notch.yaml`). Not in ball.yaml / car_obstacles.yaml: no real-car evidence yet; the car checklist has an A/B.
+* `shadow_fill` (DetectorParams, 0 = off): a cluster that borders a nearer return (the ball) is extended up to 0.15 m behind
+  it; unit test: the hidden side sticks out 0.16 m -> covered. In the closed loop no clear change (different laps fail,
+  one episode each): left off.
+* `mpc_lat_tan` (MPC / planner yaw-rate cap from the notch's lateral hold) and `unstick_search` (unstick reverse also
+  in SEARCH): no measurable gain on this set, left off.
+* Remaining losses (sim): one corner (s ~40-42 m, kappa 0.57) 2-3 m after an obstacle in all six laps: the car speeds back
+  up past the obstacle, then cannot brake to the corner speed with the ball held (0.42-0.45 instead of 0.36) and swings on
+  entry; obstacles revealed late behind the ball's shadow.
+* Tests: `test/test_real_car_fixes2.py` (obs_zone_speed caps the speed; shadow_fill covers the hidden side); 70 unit
+  tests, mock ROS, LiDAR node smoke pass. Speeds above 0.5 m/s with the set: not run (E42 is at 0.5 m/s).

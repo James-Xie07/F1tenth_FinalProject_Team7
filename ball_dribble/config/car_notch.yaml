@@ -1,0 +1,19 @@
+# Obstacle laps with the V-notch pusher at 0.5 m/s (EXPERIMENT_LOG E41). SIMULATION ONLY so far: try on the car as an A/B
+# against plain car_obstacles.yaml (same obstacle layout, both directions). Loaded last, on top of ball.yaml + car_obstacles.yaml:
+#   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_notch.yaml
+# Sim with the car's stack (scripts/sim_car_config.py, 6 obstacle laps lap5x2_s0-s5, one episode each):
+#   car_obstacles.yaml               0/6 laps, 27 ball losses, 0 collisions
+#   + obs_zone_speed 0.3             0/6, 24 losses, 1 run with a collision (obstacle losses 12 -> 6)
+#   + plan_rejoin 0.10               0/6, 10 losses, 1 run with a collision (one lap reached the end)
+#   + mpc_lag_comp (= this file)     3/6 (170-172 s), 19 losses, 0 collisions
+# Why: with the ball in the notch the car may brake at only ~0.11 m/s^2 and turn at <= 0.30 rad/s; dodges at 0.5 m/s threw
+# the ball out (slow down before them), the plan snapped back to the base path 0.3 m away right at a corner after a dodge
+# (return gradually), and without lag compensation the car realised only a fraction of the planned braking for corners.
+# Still lost (sim): a corner 2-3 m after an obstacle (the car re-accelerates past the obstacle and cannot brake in time with
+# the ball held), obstacles revealed late behind the ball's LiDAR shadow.
+ball_push_node:
+  ros__parameters:
+    obs_zone_speed: 0.3         # PUSH speed cap while an obstacle within 1.5 m of the path is < obs_zone_dist ahead of the
+    obs_zone_dist: 3.0          # ball (until 1 m behind it)
+    plan_rejoin: 0.10           # after a dodge, keep planning (no obstacles) until the ball is within 0.10 m of the path
+    mpc_lag_comp: true          # MPC speed command leads the speed-loop lag (on in car_lap / car_fast already)
