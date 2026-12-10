@@ -1608,8 +1608,8 @@ the code before E39; same commands, same scenarios, one episode each):
 * **E38 moving set:** static-obstacle contacts 6 -> 1 (E40's detector fix keeps static objects reported up close). Mover
   contacts 65 -> 95: s7 (45 in both versions) and now s5 (32; 6 before E39) are the same trap. After the ball is lost
   the car stands in SEARCH with the safety filter holding it, while a patrolling mover walks through the car's front
-  corner every few seconds (`/tmp`-free reproduction: a benchmark episode with a `hook`; s7 stands still from 9 s to the
-  end in both versions). With `unstick_search` (opt-in, reverse when stuck in SEARCH too) s5 32 -> 12, s7 45 -> 36
+  corner every few seconds (`scripts/diag_benchmark_episode.py <scenario.json> 20 0:20 8`; s7 stands still from 9 s to
+  the end in both versions). With `unstick_search` (opt-in, reverse when stuck in SEARCH too) s5 32 -> 12, s7 45 -> 36
   contacts: less, not none. **Walking persons still cause contacts and standstills with the LiDAR detector**, which has
   no velocity estimate (as found in E38); this is not new in rounds 5e-5g, but it is not fixed. On the car a person
   stops and the deadman is held, so it matters less there; a velocity estimate for LiDAR tracks would be the fix.
