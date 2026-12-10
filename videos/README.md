@@ -107,6 +107,13 @@ config/car_lap.yaml).
 | `51_football_v_notch_0.5ms_slows_past_12_defenders.gif` | **The real pusher (V notch), the car's own parameter stack + `config/car_notch.yaml` (E41)**: `results/e41_dev/v05_ozrjlc`, `levineclosed_lap5x2_s4`, t 0-150 s (12 of the 14 obstacles), real-car LiDAR detector (ball in the scan), plant wheelbase 0.47 + VESC deadband. The car slows to 0.3 m/s ~3 m before each defender and speeds up 1 m past it; no contact, ball in the notch for the whole clip (that lap later lost the ball twice near the end and still finished, 172 s). Minimap. x6 |
 | `52_FAIL_football_v_notch_corner_after_defender_ball_rolls_out.gif` | **FAIL, the main remaining loss with the V notch (E41):** `v05_ozrjlc`, `lap5x2_s5`, t 69-80 s: past the defender the car speeds back up to 0.5 m/s, then cannot brake to the corner speed with the ball held (~0.1 m/s²), swings on entry and the ball rolls out of the notch. x1.5 |
 | `53_FAIL_football_v_notch_ball_against_wall_cannot_be_seated.gif` | **FAIL, physical limit of the V notch (E41):** a ball resting against the wall (`results/e41_dev/wall`, `wall_s20_L`; 0/12 such scenarios): the notch's tips are 6.6 cm off the centre line and the car is 14 cm wide, so it cannot get the ball into the notch and drives past. x1.5 |
+| `54_football_v_notch_ideal_perception_crossing_defenders.gif` | **Moving obstacles with the V notch (E43), obstacle velocities known** (ideal 8 m perception): `results/e43_dyn/ideal`, `levine2nd_dynamic_s1`, t 0-37 s: 1 static + 2 defenders crossing the corridor; 35.3 s to the goal, no contact (3 ball losses, each recovered). x2 |
+| `55_FAIL_football_v_notch_lidar_no_velocity_hits_crossing_defender.gif` | **FAIL (E43), the same scenario with the real-car LiDAR detector** (no obstacle velocity): `results/e43_dyn/lidar`, `levine2nd_dynamic_s1`, t 0-15 s: the car keeps pushing at 0.3 m/s and the crossing defender walks into its path at 7.5 s. Pair with 54. x1.5 |
+| `56_football_v_notch_ideal_full_lap_14_static_3_moving.gif` | **Full Levine lap, 14 static + 3 moving defenders, V notch, velocities known (E43):** `results/e43_dyn/ideal`, `levineclosed_lap5x2d3_s6`: 169.4 s, no contact (4 ball losses, each recovered). Minimap. x6 |
+| `57_football_v_notch_ideal_f1aut_track_lap_with_movers.gif` | **Another track (F1Aut, 95 m), 13 static + 3 moving, V notch, velocities known (E43):** `results/e43_dyn/ideal`, `stf1aut_lap3x1d3_s0`: 238.6 s, no contact (8 ball losses, each recovered). Minimap. x8 |
+| `58_FAIL_football_v_notch_brakes_for_crossing_defender_ball_out_then_hit_standing.gif` | **FAIL (E43, velocities known):** `results/e43_dyn/ideal`, `levineclosed_lap5x2d3_s4`, t 3-16 s: the car brakes for a crossing defender (BLOCKED), the ball rolls out of the notch, and while the car stands the defender, which patrols blindly, walks into it ("FOUL!"). x1.5 |
+| `59_FAIL_football_v_notch_ball_rolls_out_passing_crossing_defender.gif` | **FAIL (E43, velocities known):** `results/e43_dyn/ideal`, `levine2nd_dynamic_s0`, t 2-13 s: swerving to pass a crossing defender, the ball leaves the notch sideways and the car drives on past it (ball 1.4 m away). x1.5 |
+| `60_FAIL_football_v_notch_lidar_standing_in_search_defender_walks_into_car.gif` | **FAIL (E43), LiDAR detector:** `results/e43_dyn/lidar`, `levineclosed_lap5x2d3_s7`, t 104-135 s: searching for the lost ball the car stops in front of a patrolling defender, which walks through the car again and again (the standstill trap of E42 §1; simulated defenders do not stop for the car). x3 |
 
 Summary (EXPERIMENT_LOG E34): empty laps SIMMAX 23/23, 0 collisions; SIMMAXKICK 2/23 (kicks are chosen and released
 on 18 tracks, but the kicked ball is re-caught only 3 times in 22); obstacle laps at 5 m/s 2/16, capped at 1.5 m/s
@@ -128,7 +135,7 @@ Make more:
     cd ball_dribble
     python3 scripts/make_video.py <results dir> <scenario name> ../videos/<name>.gif --t0 <s> --t1 <s> --title "..."
 
-Football view (clips 46-53; same arguments, `--scoop notch` draws the real V-notch pusher (51-53), default the old channel; the camera follows the track direction; `--seed` changes the defenders'
+Football view (clips 46-60; same arguments, `--scoop notch` draws the real V-notch pusher (51-60), default the old channel; the camera follows the track direction; `--seed` changes the defenders'
 kits and numbers):
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_....gif --t0 3 --t1 22 --title "..."

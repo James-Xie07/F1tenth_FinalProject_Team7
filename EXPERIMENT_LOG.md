@@ -1655,3 +1655,40 @@ car stops 0.48 m before it (blocked_s0). **On the car: an obstacle wider than ~0
 Not changed (a larger max_size may bring back phantom obstacles from unmapped walls, E28; needs a car check): documented
 in REAL_CAR_GUIDE §5k and PARAMETER_TUNING_GUIDE. The other two (level4_s5, near_target_s0) follow ball losses.
 Moving obstacles: the detector has no velocity estimate (E38, §1 above).
+
+## E43 — Moving obstacles with the V notch on several tracks (2026-12-10, simulation only, test only: nothing changed)
+
+Owner request: "test the dynamic obstacle avoidance with the new V notch ... static and dynamic obstacles on various
+tracks; you don't have to fix things". `results/run_e43_dyn.sh` -> `results/e43_dyn/{lidar,ideal}.jsonl`: car stack
+(`scripts/sim_car_config.py`, ball.yaml + car_obstacles.yaml + **config/car_notch.yaml**, 0.5 m/s, V notch, plant wheelbase
+0.47 + VESC deadband), TMAX 900 s, one episode each. 27 scenarios: Levine full laps `levineclosed_lap5x2d3_s0-7` (14 static +
+3 circles crossing the corridor at 0.2-0.5 m/s), Levine segments `levine2nd_dynamic_s0-4` (crossing only) and
+`levine2nd_level5_s0-4` (hardest level, static + moving), full laps on `race2` (s0-2), `stf1aut` (95 m, s0-2), `stwall1`
+(s0-1) and `stspielberg` (342 m, s0) with static + 2-4 moving. Two perceptions: **lidar** = the real-car LiDAR detector
+(no obstacle velocity, what the car has); **ideal** = range-limited (8 m) perception with obstacle velocities (what a
+tracker with velocity would give). The simulated movers patrol blindly: they do not stop for the car.
+
+| | lidar | ideal (with velocities) |
+|---|---|---|
+| success (target, no contact) | **0 / 27** | **5 / 27** (Levine laps s2 178 s, s6 169 s; segments dynamic_s1, _s4; stf1aut_s0 239 s) |
+| reached the target (with contacts) | 6 / 27 | 11 / 27 |
+| runs with a car-obstacle contact | 24 | 17 |
+| contact episodes with a **moving** obstacle: car moving / car stopped (< 0.1 m/s) | **105 / 149** | 15 / 43 |
+| contact episodes with a static obstacle | 5 | 2 |
+| ball losses (near an obstacle / corner / other) | 93 / 15 / 0 | 87 / 23 / 1 |
+
+(contact episode = car-obstacle contact events with the same obstacle less than 1 s apart; classified from the traces.)
+
+* **Static obstacles are handled** (5 and 2 contact episodes in 54 runs, car at 0.10-0.44 m/s). Every other
+  contact is with a mover.
+* **LiDAR detector:** the car drives into crossing movers (105 episodes with the car moving, typically in PUSH at
+  0.3-0.4 m/s within the first 10 s of a lap: the planner avoids where the mover *was*; clip 55). This is the E38 result
+  (0/8 at 0.8 m/s with the channel pusher) and the E42 §1 open item: no velocity estimate for LiDAR tracks.
+* **With velocities** the car itself rarely hits a mover (15 episodes with the car moving, most below 0.2 m/s); 43 of 58
+  are the car standing (BLOCKED / APPROACH / SEARCH) while a mover walks into it (clips 58, 60). A real person would stop,
+  so these overstate the problem; the car has no "back away from an approaching obstacle" behaviour either.
+* **The V notch makes movers costly for the ball:** dodging or braking for a crossing mover throws the ball out of the
+  notch (87-93 losses near obstacles; clips 58, 59), and every loss means a search with movers about. Compare E38 (channel pusher,
+  0.8 m/s, ideal perception): 4/8 of the same Levine laps; here 2/8 (different pusher and speed, so not one change).
+* Clips 54-60 (videos/README). Not changed: moving obstacles are outside the owner's bar (static obstacles; the real setup
+  has none moving).
