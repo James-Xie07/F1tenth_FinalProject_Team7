@@ -1510,3 +1510,31 @@ No stop in the six runs was caused by them (E39's safety-filter fix: the current
 The one controller stop (2044, 15.0-15.4 s, deadman held) was the wall guard: the ball had come to rest ~0.9 m ahead
 against the corridor wall, the car's nose 0.37-0.44 m from that wall; the owner released the deadman after 0.4 s.
 **Not changed.** Tool: `scripts/edge_tracks_bags.py <pickle folder> 2044 2046 ...`.
+
+**9. Speed sweep with the car's parameter stack (2026-12-10, `results/run_e40_speed.sh` -> `results/e40_speed/`,
+table: `python3 results/e42sum.py results/e40_speed --per-run`).** `scripts/sim_car_config.py` (V notch, plant wheelbase
+0.47 + VESC deadband 0.2, real-car LiDAR detector with the ball in the scan), levineclosed: the empty lap (lap0x0_s0)
+and six obstacle laps (lap5x2_s0-s5), TMAX 200 s, one episode each. Losses are classified by what was within 1.5 m of
+the ball when contact ended: an obstacle ("obstacle"), a corner (|kappa| > 0.3, "corner"), else "other".
+
+| config | empty lap | empty-lap losses | obstacle laps done | runs with an obstacle collision | losses obstacle / corner / other (all 7 laps) |
+|---|---|---|---|---|---|
+| car_obstacles.yaml (0.5) | 123.4 s | 0 | 0/6 | 0 | 12 / 15 / 0 |
+| car_lap (0.8) | 95.0 s | 1 (corner, 94 s) | 0/6 | 1 | 15 / 2 / 1 |
+| **car_fast (1.0)** | **86.8 s** | **0** | 0/6 | 2 | 19 / 4 / 0 |
+| car_fastest (1.5) | 79.5 s | 4 (3 on straights at 1.06-1.36 m/s, 1 corner) | 0/6 | 1 | 17 / 7 / 3 |
+| car_fastest + 2.0 m/s top | 78.7 s | 4 (3 straights, 1 corner) | 0/6 | 2 | 22 / 10 / 5 |
+| car_fast, profile_lat_tan 0 | not finished (progress 0.82) | 4 (corners) | 0/6 | 0 | 17 / 16 / 0 |
+| car_fastest, profile_lat_tan 0 | 73.0 s | 5 (4 corners, 1 straight) | 0/6 | 2 | 20 / 10 / 2 |
+
+* **car_fastest vs car_fast:** 7 s faster on the empty lap (79.5 vs 86.8 s) but it lost the ball 4 times on it (and
+  recovered); car_fast none. The "other" losses are on the straights at 1.06-1.36 m/s, in the braking zones before the
+  corners (yaw rate ~0): from 1.5 m/s the held-ball braking budget is used to the limit and the speed loop lags. 2.0 m/s
+  top gains 0.8 s more and loses as often. **car_fast stays the recommended fast config; car_fastest.yaml unchanged
+  (its comment now carries these numbers), only for an empty loop after car_fast works.**
+* **profile_lat_tan is needed:** without it car_fast does not finish the empty lap (4 corner losses).
+* **Every obstacle lap fails in this sim, at every speed** (with the old 'channel' pusher E36 had 11/11 at 0.8 m/s).
+  At >= 0.8 m/s the first loss is at 3-7 s, at the first obstacle pair (obstacle losses: late-revealed obstacles, E40 §7,
+  dominate: 15-22 per config); at 0.5 m/s the first dodge loses the ball in 3 of 6 laps and the losses after that are
+  mostly corners while the car recovers off the path. Collisions: 0-2 runs per config, all after a loss (recovery
+  near a box). The cause analysis and the fixes tried are E41.

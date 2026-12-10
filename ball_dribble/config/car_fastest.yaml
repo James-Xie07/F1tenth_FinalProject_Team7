@@ -8,7 +8,9 @@
 # 1.0 m/s 87.8 s, this file 78.4 s, top 2.0 m/s 77.1 s (2.0 is never reached: peak 1.86).
 # Limit at any speed with the ball held: an obstacle that comes into view less than v^2 / (2 x 0.135) ahead (3.7 m at
 # 1.0 m/s, 8.3 m at 1.5) cannot be dodged without losing the ball (sim, E40) - place obstacles on long straights.
-# Use ONLY after car_fast.yaml works on the car with the E40 settings; first the empty loop, then with obstacles.
+# Sim sweep (E40 §9, car stack, notch): empty lap car_fast 86.8 s 0 losses, this file 79.5 s with 4 losses (3 of them on
+# straights at 1.1-1.4 m/s braking for a corner; recovered), 2.0 m/s top 78.7 s 4 losses. Obstacle laps fail in the sim at
+# every speed (E41). So: car_fast is the fast config; this one is for an EMPTY loop only, after car_fast works on the car.
 ball_push_node:
   ros__parameters:
     max_speed: 1.5

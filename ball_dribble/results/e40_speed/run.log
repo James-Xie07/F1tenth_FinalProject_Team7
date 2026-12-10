@@ -1,0 +1,8 @@
+== v05 (car_obstacles.yaml) 00:21:44
+== car_lap (car_lap.yaml) 00:29:25
+== car_fast (car_fast.yaml) 00:39:56
+== car_fastest (car_fastest.yaml) 00:51:05
+== top20 (car_fastest.yaml,max_speed=2.0,mpc_max_speed=2.0,chase_speed=2.0) 01:04:21
+== car_fast_nolat (car_fast.yaml,profile_lat_tan=0) 01:16:42
+== car_fastest_nolat (car_fastest.yaml,profile_lat_tan=0) 01:29:22
+== done 01:36:31

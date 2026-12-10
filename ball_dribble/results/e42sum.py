@@ -35,5 +35,5 @@ for d in [a for a in sys.argv[1:] if not a.startswith('--')]:
             for r in sorted(R, key=lambda r: r['scenario']):
                 print('    %-28s %-5s t %6s prog %.2f losses %s coll %d/%d' % (
                     r['scenario'], r['success'], '%.1f' % r['time_to_target'] if r['success'] else '-', r['progress'],
-                    ' '.join('%.0fs:%s' % (x['t'], x['cause'][0]) for x in r.get('losses', [])) or '-',
+                    ' '.join('%.0fs:%s' % (x['t'], dict(obstacle='O', corner='c', other='-').get(x['cause'], '?')) for x in r.get('losses', [])) or '-',
                     r['veh_obs_collisions'], r['veh_wall_collisions']))
