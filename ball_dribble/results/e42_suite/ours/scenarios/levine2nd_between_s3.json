@@ -1,0 +1,65 @@
+{
+ "name": "levine2nd_between_s3",
+ "level": 0,
+ "family": "between",
+ "seed": 3,
+ "map": "levine2nd",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 20.696923328526623,
+ "target_s": 35.90817843465415,
+ "target_xy": [
+  12.80381292192868,
+  -34.78261939804939
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  1.4499250201682266,
+  -30.343975689904184,
+  -0.7386005876980696
+ ],
+ "ball_xy": [
+  3.3851262916149776,
+  -32.10073704872547
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "circle",
+   "x": 2.519533486022087,
+   "y": -31.376272123044632,
+   "radius": 0.11688972341218412,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 80.5,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.7067,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 73,
+  "kin_path_len": 14.63,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 1,
+  "redraws": 0
+ }
+}

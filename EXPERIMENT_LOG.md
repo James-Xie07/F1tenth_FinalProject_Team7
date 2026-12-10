@@ -1615,3 +1615,43 @@ the code before E39; same commands, same scenarios, one episode each):
   stops and the deadman is held, so it matters less there; a velocity estimate for LiDAR tracks would be the fix.
 * The E38 runs lost the ball more often with this code (30 vs 11 losses, 0/8 laps in both): every lap with movers is a
   failure either way; not analysed further.
+
+**2. Ablation with the V notch at 0.5 m/s** (`results/run_e42_notch.sh` A -> `results/e42_abl/`; car-stack sim, empty lap +
+lap5x2 s0-s5, one episode each; `full` = `config/car_notch.yaml`; the E41 options themselves were added one at a time in
+E41's table):
+
+| variant | laps done (of 7) | runs w/ obstacle / wall collision | losses obstacle / corner |
+|---|---|---|---|
+| **full** (car_notch.yaml) | **4** (empty 124.5 s; obstacle laps 170-172 s) | 0 / 0 | 7 / 12 |
+| baseline (original controller, min_drive_speed 0.3) | 1 (empty only) | **6** / 0 | 12 / 0 |
+| no planner (`ablate_planner`) | 2 | 0 / 0 | **35** / 0 |
+| no safety filter | 4 | 0 / **2** | 5 / 8 |
+| no held-ball limits in the MPC (`mpc_ball_hold false`) | 1 (empty only) | 1 / 0 | 9 / 7 |
+| no notch lateral term in the profile (`profile_lat_tan 0`) | 3 | 0 / 0 | 6 / 16 |
+| yaw limit from the hold budget instead of 0.30 rad/s | 3 | 0 / 0 | 9 / 15 |
+
+The same roles as in E36 with the channel pusher: the held-ball limits matter most, the planner avoids most obstacle
+losses, the safety filter is what keeps the walls untouched (2 wall collisions without it), the original controller
+drives into obstacles. The notch-specific terms (`profile_lat_tan`, the 0.30 rad/s yaw limit) each save a lap and a
+third of the corner losses. One episode per lap: differences of one lap are within run-to-run variation.
+
+**3. The 115-scenario Levine suite with the V notch and the car stack at 0.5 m/s** (`run_e42_notch.sh` B ->
+`results/e42_suite/`; real-car LiDAR detector, ball in the scan; static = no moving obstacle in the scenario):
+
+| | ours (car_notch.yaml) | original controller |
+|---|---|---|
+| success, all 115 | **55 (48 %)** | 33 (29 %) |
+| static (100): success / runs with a collision | **55 / 7** | 31 / 59 |
+| moving (15): success / runs with a collision | 0 / 10 | 2 / 13 |
+| failures | ball lost 34, collision 17, stalled 8, blocked stop 1 | collision 72, ball lost 10 |
+| time to target, successes (median) | 36.5 s | 25.7 s |
+
+(r3_final, the channel pusher with ideal perception: 80 % vs 26 %.) With the notch the original controller's numbers barely
+change (it never dodged); ours loses the ball more often (34 lost-ball failures) and is slower (it slows to 0.3 m/s near
+obstacles). **5 of the 7 static collision runs are the `blocked` family** (a 1.7 m long box across the corridor): the LiDAR
+detector drops every cluster wider than `max_size` 0.8 m (meant for unmapped walls and people), so the blocking box is
+never reported and the car drives into it. With ideal perception, or with `DET=max_size=2.0,max_track_radius=1.0`, the
+car stops 0.48 m before it (blocked_s0). **On the car: an obstacle wider than ~0.8 m as the LiDAR sees it is invisible.**
+Not changed (a larger max_size may bring back phantom obstacles from unmapped walls, E28; needs a car check): documented
+in REAL_CAR_GUIDE §5k and PARAMETER_TUNING_GUIDE. The other two (level4_s5, near_target_s0) follow ball losses.
+Moving obstacles: the detector has no velocity estimate (E38, §1 above).
