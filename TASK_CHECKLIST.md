@@ -199,8 +199,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Steering response 0.70x the model: wheelbase 0.47 (effective) in ball.yaml, car_wheelbase_033.yaml to compare
 - [x] Held-ball yaw limit 0.30 rad/s (mpc_yaw_rate_max); unit tests (test_real_car_fixes.py), mock ROS, node start
 - [ ] Owner: car runs + bags with the new config (REAL_CAR_GUIDE §5i)
-- [ ] LiDAR detector: tracks at the scan edge next to a standing car (the bags' phantom behind-right)
-- [ ] Benchmark suites with the notch scoop (after the car works; owner 2026-12-09)
+- [x] LiDAR detector: tracks at the scan edge next to a standing car: analysed on the 5f bags, no controller stop from them (E40 §8)
+- [x] Benchmark suites with the notch scoop (after the car works; owner 2026-12-09): round 5g, E42
 
 ## Round 5f (owner message 2026-12-09 night: bags/Newer Run — 4 runs at 0.5 m/s, car_fast, car_lap; "obstacles disappear when the car gets close")
 - [x] Bags -> pickles (scripts/bag_to_run.py), detector replay on all six runs (EXPERIMENT_LOG E40)
@@ -236,4 +236,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Regression check (E42 §1): ideal L0-3 12/12 (not identical: E39 safety fix), E31 7/7, E38 movers: pre-existing trap
 - [x] E42 notch benchmarks: ablation at 0.5 m/s (4/7 vs 1/7), 115-scenario suite 48 % vs 29 %; wide-obstacle limit found
 - [x] Videos with `--scoop notch` (51-53, from the E41 traces of the same config); videos/README
-- [ ] FINAL_ENGINEERING_REPORT / PROJECT_OVERVIEW / results/README with E40-E42; presentation slides
+- [x] FINAL_ENGINEERING_REPORT §5 / PROJECT_OVERVIEW / results/README with E40-E42; PARAMETER_TUNING_GUIDE (speed configs,
+      LiDAR max_size); presentation: new slide "notch" + car slide pointer (repo copy presentation/deck_source)
+- [ ] Owner: car runs per REAL_CAR_GUIDE §5k (plain 0.5 vs car_notch.yaml A/B, car_fast, car_fastest empty loop)
+- [ ] Open (only if the car needs it): LiDAR obstacles wider than max_size 0.8 m are never reported (E42 §3); corner
+      2-3 m after an obstacle (E41)
