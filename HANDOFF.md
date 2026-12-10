@@ -25,12 +25,16 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   `large_reseed: true`; real objects near the car covered 51 % -> 93 % in the replay); `seat_from_camera: 0.25` (the
   camera seeing the ball in the notch keeps PUSH through particle-filter heading noise; PUSH while seated 62-96 % ->
   92-100 %, no new false holds); `v_min: 0.3` (the 0.6 floor overrode the corner yaw limit). Tests:
-  `test/test_real_car_fixes2.py` (4), walking-person detector test updated; 67 unit tests + mock ROS + LiDAR node smoke pass.
+  `test/test_real_car_fixes2.py` (5), walking-person detector test updated; 68 unit tests + mock ROS + LiDAR node smoke pass.
 * Answers for the owner: keep `wheelbase: 0.47` (0.47-0.54 measured again; 0.33 predicts the heading 2x worse; check the
   VESC servo gain); car_fast is better because it covers ~1.6x the distance and the ball rides seated at 1 m/s on the
   straights, its losses are the corner issue fixed here; the speed is limited by the corners (yaw limit) and the
-  held-ball braking (0.11-0.135 m/s^2), not by top speed: 1.5 m/s top gives a 69-71 s lap vs 80 s at 1.0, 2.0 only 66-69 s.
-* SPEED_RESULTS_PLACEHOLDER
+  held-ball braking (0.11-0.135 m/s^2), not by top speed (numbers: next bullet).
+* Sim with the car's yaml stack (E40 §7): the V notch holds the ball sideways only while it is pressed in, so the
+  profile must not brake deep into corners: new `profile_lat_tan: 0.64` in ball.yaml (car_fast empty lap: 2 losses ->
+  0). Obstacles that come into view late at speed (< v^2 / 0.27 m ahead) cannot be dodged with the ball held: a physical
+  limit, not changed. `config/car_fastest.yaml` = car_fast + 1.5 m/s top, hold_margin 0.9, profile_brake_scale 0.8:
+  planned lap 78 s vs 88 s (car_fast); 2.0 m/s would gain 1 s and is never reached on the car's path.
 * Open (next session, prompt.txt): benchmark suites with the notch pusher + the car's yaml stack
   (`scripts/sim_car_config.py`); controller tick 8-17 Hz on the Jetson (E40 §6, not changed); LiDAR tracks at the scan
   edge beside a standing car (E39, not re-checked); knowledge docs.

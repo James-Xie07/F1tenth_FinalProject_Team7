@@ -14,24 +14,24 @@ Start by reading, in this order:
 4. REAL_CAR_GUIDE.md §5j (what the owner runs on the car next) and ball_dribble/config/car_fastest.yaml.
 
 State (2026-12-10): Round 5f code is done and committed (detector `moving_zone_scans: 0` + `large_reseed: true`,
-`seat_from_camera: 0.25`, `v_min: 0.3`, new config/car_fastest.yaml; 67 unit tests, mock ROS test, LiDAR node smoke test
-pass). The owner will drive the car with REAL_CAR_GUIDE §5j later; until their new bags arrive the work is simulation and
+`seat_from_camera: 0.25`, `v_min: 0.3`, `profile_lat_tan: 0.64`, new config/car_fastest.yaml; 68 unit tests, mock ROS
+test, LiDAR node smoke test pass). The owner will drive the car with REAL_CAR_GUIDE §5j later; until their new bags arrive the work is simulation and
 documentation.
 
 Tasks (priority order; tick them in TASK_CHECKLIST "Round 5f" as you go):
 1. Sim speed sweep with the car's own parameter stack: `scripts/sim_car_config.py NAME "extra.yaml[,key=value]" scenario...`
    (ball.yaml + car_obstacles.yaml + extra; notch pusher; plant with effective wheelbase 0.47 and the VESC deadband;
    real-car LiDAR detector with the ball in the scan). Set: levineclosed_lap0x0_s0 + levineclosed_lap5x2_s0..s5,
-   TMAX=200, JOBS=4 (~10 min per episode: run it in the background, one config after another). Configs: car_obstacles
-   (0.5 m/s = no extra yaml, i.e. pass "car_obstacles.yaml"), car_lap.yaml, car_fast.yaml, car_fastest.yaml, and
-   "car_fast.yaml,max_speed=2.0,mpc_max_speed=2.0,chase_speed=2.0,hold_margin=0.9". A first partial sweep from the last
-   session may be in ball_dribble/results/e40_speed/ (speed_sweep.jsonl): reuse it if complete. Known sim pattern (E40):
-   car_fast lost the ball 4x on the EMPTY lap (contact 28 %): in steady left turns at 0.30-0.40 rad/s yaw and 0.6-0.8 m/s
-   the ball rides up the outer wedge (x 0.59 -> 0.64, y -0.02 -> -0.06) and leaves over the outer tip. Find out whether
-   that is the sim's notch / ball contact being pessimistic (the real car kept the ball seated at these speeds, E40 table)
-   or a real controller issue (the car above the planned corner speed = MPC speed-tracking lag; yaw above the 0.27 plan).
-   Compare configs RELATIVE to each other; write the result into E40 and the car_fastest.yaml comment. Change
-   car_fastest.yaml only if the sweep clearly says so; do not change ball.yaml defaults without real-car evidence.
+   TMAX=200, JOBS=4 (~10 min per episode: run it in the background, one config after another; write the output into
+   ball_dribble/results/e40_speed/). Configs: "car_obstacles.yaml" (0.5 m/s), car_lap.yaml, car_fast.yaml,
+   car_fastest.yaml, "car_fastest.yaml,max_speed=2.0,mpc_max_speed=2.0,chase_speed=2.0". ball.yaml now has
+   `profile_lat_tan: 0.64` (E40 §7: the notch's lateral hold; it removed car_fast's corner losses on the empty lap). The
+   earlier partial sweep (before profile_lat_tan) is obsolete. Known limit (E40 §7): obstacles that come into view late
+   at speed (< v^2 / 0.27 m ahead, e.g. lap5x2_s2 at 1.0 m/s) lose the ball; report those separately from corner losses.
+   Compare configs RELATIVE to each other (one episode per cell so far: E40 §7 table); also run car_fast and
+   car_fastest once with `profile_lat_tan=0` to confirm the term on the full set. Write the result into E40 and the
+   car_fastest.yaml comment. Change car_fastest.yaml only if the sweep clearly says so; do not change other ball.yaml
+   defaults without real-car evidence.
 2. Regression check of the round's changes in the existing benchmarks (`python3 -m ball_dribble.benchmark`, see
    HANDOFF §3-§4): (a) default / IMPROVED controller with ideal perception on a small set (levine2nd levels 0-3, seeds
    0-2) must be unchanged (all new fields are opt-in); (b) `--perception lidar --lidar-det car` (CAR_DETECTOR changed:

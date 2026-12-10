@@ -42,6 +42,11 @@ class Config:
                                        # lags the profile and may not brake harder with the ball held) can catch up; 1 = original
     profile_turn_scale: float = 1.0    # steady turns may use this fraction of the ball-hold budget (the rest stays available
                                        # for braking in the curve; 1 = original)
+    profile_lat_tan: float = 0.0       # > 0: a V-notch pusher (walls at angle a to the car's axis) holds the ball SIDEWAYS only
+                                       # with the force that presses it into the V: lateral v^2 kappa <= (ball decel - car
+                                       # decel) / tan(a).  The profile then also charges tan(a) * v^2 * kappa to the ball-hold
+                                       # budget (steady turns and braking into them).  Real notch: tan(a) = 0.066 / 0.103 =
+                                       # 0.64.  0 = off (channel scoop: its side walls hold laterally; E40)
     lat_accel_limit: float = 0.0       # [m/s^2] lateral acceleration cap in turns, v <= sqrt(limit / curvature): slows the corners so max_speed can be
                                        # raised for the straights.  0 = off (only the ball-hold limit of PathRef._profile applies)
     # ---- car ----
@@ -384,6 +389,9 @@ class PathRef:
         n = len(kr)
         v = np.full(n, cfg.max_speed)
         v = np.minimum(v, np.sqrt(mu * cfg.profile_turn_scale / self.x_b) / np.maximum(kr, 1e-6))   # steady turn: w^2 x_b <= mu (x scale)
+        lt = float(cfg.profile_lat_tan)
+        if lt > 0:                                                                     # V notch: lateral hold costs budget
+            v = np.minimum(v, np.sqrt(mu * cfg.profile_turn_scale / np.maximum(kr ** 2 * self.x_b + lt * kr, 1e-9)))
         if cfg.mpc_yaw_rate_max > 0:
             v = np.minimum(v, 0.9 * cfg.mpc_yaw_rate_max / np.maximum(kr, 1e-6))      # within the MPC's held-ball yaw limit
         if cfg.lat_accel_limit > 0:
@@ -393,11 +401,16 @@ class PathRef:
         # obstacle replan)
         v, seg, kr, x_b, up = v.tolist(), self.seg.tolist(), kr.tolist(), float(self.x_b), cfg.speed_up
         mu_b = mu * cfg.profile_brake_scale
+        # budget per v^2 used by the turn: w^2 x_b (+ tan(a) v^2 kappa for a V notch); written so lt = 0 is the original
+        cv = [k ** 2 * x_b for k in kr] if lt <= 0 else [k ** 2 * x_b + lt * k for k in kr]
         for _ in range(3):
             for i in range(n - 1, -2, -1):
                 j, i = (i + 1) % n, i % n
                 ds = seg[i]
-                v[i] = min(v[i], math.sqrt((v[j] ** 2 + 2 * ds * mu_b) / (1 + 2 * ds * kr[i] ** 2 * x_b)))
+                if lt <= 0:
+                    v[i] = min(v[i], math.sqrt((v[j] ** 2 + 2 * ds * mu_b) / (1 + 2 * ds * kr[i] ** 2 * x_b)))
+                else:
+                    v[i] = min(v[i], math.sqrt((v[j] ** 2 + 2 * ds * mu_b) / (1 + 2 * ds * cv[i])))
             for i in range(0, n + 1):
                 j, i = (i - 1) % n, i % n
                 v[i] = min(v[i], math.sqrt(v[j] ** 2 + 2 * up * seg[j]))

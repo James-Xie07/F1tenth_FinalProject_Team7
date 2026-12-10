@@ -210,12 +210,14 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       `seat_from_camera: 0.25`; replay: PUSH while seated 62-96 % -> 92-100 %
 - [x] Corner speed: `v_min` 0.6 floor overrode the held-ball yaw limit (corners at 0.33-0.39 rad/s): `v_min: 0.3`
 - [x] Wheelbase: new bags give 0.47-0.54 effective (0.5-1.0 m/s): keep 0.47 (0.33 predicts heading 2x worse)
-- [x] Tests: test_real_car_fixes2.py (4), test_lidar_obstacles walking-person test updated to the new policy
+- [x] Tests: test_real_car_fixes2.py (5), test_lidar_obstacles walking-person test updated to the new policy
 - [x] Controller tick on the Jetson: 8-17 Hz: profiled (E40 §6: MPC 12 ms + planner 44 ms per replan on the desktop,
       Jetson ~3x). Replan-on-change tolerance tried (no effect, removed); `avoid_period 0.5` -10 % tick: not applied
 - [x] car_fast "performed better": analysis (E40 §5) + speed study on the car's path (E40) + `config/car_fastest.yaml`
-      (1.5 m/s top, hold_margin 0.9, profile_brake_scale 0.8; planned lap 71 s vs 80 s; replay of the car_fast bag OK)
-- [ ] Sim speed sweep with the car's yaml stack (`scripts/sim_car_config.py`, levineclosed 7-lap set): running / next session
+      (1.5 m/s top, hold_margin 0.9, profile_brake_scale 0.8; planned lap 78 s vs 88 s with profile_lat_tan; replay OK)
+- [x] Sim with the car's yaml stack: notch lateral hold -> `profile_lat_tan: 0.64` (ball.yaml; car_fast empty lap 2 -> 0
+      losses); late obstacles at speed = physical limit (E40 §7); unit test
+- [ ] Full 7-lap sim sweep per car config (0.5 / car_lap / car_fast / car_fastest / 2.0): next session (prompt.txt)
 - [ ] Benchmark suites with the notch scoop + the car configs (`scripts/sim_car_config.py`): next session (prompt.txt)
 - [x] Docs: EXPERIMENT_LOG E40, HANDOFF §0---, REAL_CAR_GUIDE §5j (car checklist)
 - [x] Tools into the repo: `scripts/replay_detector.py`, `scripts/eval_detector_bags.py`, `scripts/sim_car_config.py`

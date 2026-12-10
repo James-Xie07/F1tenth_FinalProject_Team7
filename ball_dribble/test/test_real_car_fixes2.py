@@ -107,3 +107,21 @@ def test_static_obstacle_is_not_lost_after_its_track_grows_too_large():
     new = _approach(DetectorParams(**CAR_DETECTOR))
     assert sum(old) < len(old) / 2                               # dropped, then every re-detection was dropped as moving
     assert all(new[1:]), new                                    # restarted from its latest detection: still reported
+
+
+def test_notch_lateral_hold_term_in_the_speed_profile():
+    base = dict(path_file=LEVINE, max_speed=1.0, mpc_yaw_rate_max=0.30, v_min=0.3, **NOTCH)
+    P0 = PathRef(Config(**base))
+    P1 = PathRef(Config(profile_lat_tan=0.0, **base))
+    assert np.array_equal(P0.v_ref, P1.v_ref)                    # 0 = the original profile, bit for bit
+    P = PathRef(Config(profile_lat_tan=0.64, **base))
+    v, kr = np.asarray(P.v_ref), np.abs(P.rear_curvature(P.kappa))
+    assert np.all(v <= np.asarray(P0.v_ref) + 1e-9)               # only ever slower
+    steady = v > 0.3 + 1e-6                                     # where the v_min floor does not apply
+    need = v ** 2 * (kr ** 2 * P.x_b + 0.64 * kr)
+    assert np.all(need[steady] <= P.budget() + 1e-6)             # the turn + lateral hold fit the ball-hold budget
+    # braking into a corner leaves the lateral hold: decel + need <= budget along the path
+    seg = np.asarray(P.seg)
+    dec = (v ** 2 - np.roll(v, -1) ** 2) / (2 * seg)
+    ok = steady & np.roll(steady, -1)
+    assert np.all((dec + need)[ok] <= P.budget() * 1.02 + 1e-6)

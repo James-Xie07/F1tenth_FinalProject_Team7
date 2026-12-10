@@ -42,7 +42,12 @@ ball_push_node:
                                # corners ran at 0.6 m/s = 0.33-0.39 rad/s (limit 0.27).  0.3 = min_drive_speed
     seat_from_camera: 0.25     # the camera sees the ball between the notch walls (<= 0.25 s ago): held, whatever the
                                # map-frame estimate says.  Particle-filter heading jumps (3-13 deg in the corners) moved the
-                               # estimate out of the notch: 14-27 % of the seated time was spent in APPROACH, then lost
+                               # estimate out of the notch: 4-38 % of the seated time was spent in APPROACH, then lost
+    profile_lat_tan: 0.64      # the V notch holds the ball sideways only as hard as the ball is pressed into it (walls at
+                               # atan(0.066/0.103) = 33 deg): the speed profile charges 0.64 x v^2 x kappa to the ball-hold
+                               # budget, i.e. no braking deep into corners.  Sim (E40): the ball left over the outer tip at
+                               # 0.30 rad/s while braking into a corner at 0.6 m/s; with this, 0 losses (was 2) in 45 s of that lap.
+                               # Planned lap on the car path: 0.5 m/s +1 s, car_fast 80 -> 88 s.  0 = off
     max_speed: 0.5
     ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
     ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce

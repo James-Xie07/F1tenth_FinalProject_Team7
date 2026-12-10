@@ -545,8 +545,11 @@ APPROACH and steered off the path. The corner speed floor (0.6 m/s) was above th
 
 **What changed** (`config/ball.yaml`): `moving_zone_scans: 0` and `large_reseed: true` (lidar_obstacle_node: an object
 stays reported up close); `seat_from_camera: 0.25` (an image of the ball in the notch keeps PUSH); `v_min: 0.3` (corners
-slower). `wheelbase: 0.47` stays (the new bags measure 0.47-0.54 again; 0.33 predicts the car's heading 2x worse). New
-`config/car_fastest.yaml`: car_fast + 1.5 m/s on the straights (why not 2.0: see the file).
+slower); `profile_lat_tan: 0.64` (no braking deep into corners: the V notch holds the ball sideways only while it is
+pressed in). `wheelbase: 0.47` stays (the new bags measure 0.47-0.54 again; 0.33 predicts the car's heading 2x worse). New
+`config/car_fastest.yaml`: car_fast + 1.5 m/s on the straights (why not 2.0: see the file). At any speed, an obstacle
+that comes into view only a few metres ahead (3.7 m at 1.0 m/s, 8.3 m at 1.5) cannot be dodged with the ball held: for
+the fast runs put the obstacles on long straights, not just after a corner.
 
 **Before driving:** pull `mpc_dribble`, `colcon build --packages-select ball_dribble --symlink-install` (new config file).
 

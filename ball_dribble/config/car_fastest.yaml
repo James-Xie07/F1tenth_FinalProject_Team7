@@ -3,8 +3,11 @@
 #   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_fastest.yaml
 # Why not 2.0 m/s: the corners decide the lap, not the top speed. With the ball held the car may turn at <= 0.27 rad/s
 # (the ball left the notch at 0.28-0.49, E39) and brake at only hold_margin x ball_roll_decel = 0.135 m/s^2 (harder
-# and the ball rolls out of the notch ahead), so 2.0 -> 0.4 m/s takes ~14 m of straight. Planned lap on the car's path
-# (63 m): car_fast 1.0 m/s 79.9 s, this file 71.2 s, top 2.0 m/s 66-69 s (only 6-12 m of the lap at 2.0).
+# and the ball rolls out of the notch ahead), so 2.0 -> 0.4 m/s takes ~14 m of straight; and the notch holds the ball
+# sideways only while it is pressed in (ball.yaml profile_lat_tan). Planned lap on the car's path (63 m): car_fast
+# 1.0 m/s 87.8 s, this file 78.4 s, top 2.0 m/s 77.1 s (2.0 is never reached: peak 1.86).
+# Limit at any speed with the ball held: an obstacle that comes into view less than v^2 / (2 x 0.135) ahead (3.7 m at
+# 1.0 m/s, 8.3 m at 1.5) cannot be dodged without losing the ball (sim, E40) - place obstacles on long straights.
 # Use ONLY after car_fast.yaml works on the car with the E40 settings; first the empty loop, then with obstacles.
 ball_push_node:
   ros__parameters:

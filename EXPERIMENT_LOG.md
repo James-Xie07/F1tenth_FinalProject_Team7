@@ -1457,3 +1457,34 @@ gain, untested on the car). Not changed in this round.
 The corners decide the lap: the held-ball yaw limit (0.27 rad/s planned) gives 0.41 m/s in the tight ones, and the ball
 lets the car brake only at `hold_margin x ball_roll_decel` = 0.11-0.135 m/s^2 (2.0 -> 0.4 m/s takes ~14 m). Above
 1.5 m/s the straights are too short to gain anything.
+
+**7. Sim with the car's own parameter stack (`scripts/sim_car_config.py`: ball.yaml + car_obstacles.yaml + extra yaml,
+notch, plant wheelbase 0.47 + VESC deadband 0.2, real-car LiDAR detector, ball in the scan), levineclosed.** A first
+sweep (car_fast, 7 laps) was stopped after 5 episodes: all failed. Two mechanisms, traced (`hook` per tick):
+* **The V notch holds the ball sideways only while it is pressed in.** Walls at a = atan(0.066 / 0.103) = 33 deg to the
+  car's axis: lateral v^2 kappa <= (ball rolling decel - car decel) / tan(a). The profile charged the turn only w^2 x_b, so
+  it braked into the corner at the full budget and left no lateral hold: empty lap, steady left turn at 0.61 m/s /
+  0.30 rad/s, the ball rode up the outer wedge (x 0.59 -> 0.63, y -0.02 -> -0.05) and left over the tip (19.6 s, again at
+  21.5 s at 0.8 m/s / 0.35 rad/s). New `profile_lat_tan` (Config, 0 = off; **0.64 in ball.yaml**): the profile also
+  charges tan(a) v^2 kappa_rear to the budget (steady turns and braking into them). Unit test (0 = bit-identical, the
+  budget holds along the path).
+* **Obstacles seen late at speed:** lap5x2_s2, two boxes come into view at 2.7 s (just after a corner) with the car at
+  1.0 m/s; the dodge plan asks for 0.28-0.37 m/s on curvature 1.06 at once, the held ball lets the car brake at only
+  ~0.11 m/s^2 (still 0.93 m/s in the dodge), yaw 0.37-0.49 rad/s, ball lost; then APPROACH <-> REVERSE at a ball
+  beside a box (the E39 limitation). The same with the pre-5f controller (`seat_from_camera 0`, `v_min 0.6`) and with
+  the old detector (identical run): not a regression. A physical limit: with the ball held, an obstacle that appears
+  less than v^2 / (2 x 0.135) ahead (3.7 m at 1.0 m/s, 8.3 m at 1.5) cannot be dodged without losing the ball. Not
+  changed (would need a new planner feature).
+
+| 45 s episodes (sim) | without profile_lat_tan | with 0.64 |
+|---|---|---|
+| car_fast, lap0x0_s0 (empty) | 2 losses (19.6 s, 21.5 s) | **0 losses**, contact 100 %, progress 0.52 |
+| car_fastest, lap0x0_s0 | 2 losses (recovered), progress 0.69 | 1 loss, progress 0.62 |
+| car_lap, lap0x0_s0 | 0 losses, progress 0.50 | 0 losses, progress 0.46 |
+| 0.5 m/s (ball.yaml), lap0x0_s0 | | 0 losses, contact 100 % |
+| 0.5 m/s, lap5x2_s2 | 1 loss in 40 s, contact 93 % | 2 losses in 45 s, contact 95 % |
+| car_fast, lap5x2_s2 | lost at 3.9 s (late obstacle) | lost at 4.0 s (late obstacle) |
+
+Planned lap on the car's path with 0.64: 0.5 m/s 127.4 s (+0.9), car_lap 96.2 s, car_fast 87.8 s (was 79.9),
+car_fastest 78.4 s, top 2.0 m/s 77.1 s (peak 1.86, never 2.0). One episode per cell: indicative only; the full 7-lap
+sweep per config is for the next session (prompt.txt).
