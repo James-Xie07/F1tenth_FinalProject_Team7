@@ -1587,3 +1587,31 @@ Dev set: the six obstacle laps lap5x2_s0-s5 at 0.5 m/s (`car_obstacles.yaml`), T
   entry; obstacles revealed late behind the ball's shadow.
 * Tests: `test/test_real_car_fixes2.py` (obs_zone_speed caps the speed; shadow_fill covers the hidden side); 70 unit
   tests, mock ROS, LiDAR node smoke pass. Speeds above 0.5 m/s with the set: not run (E42 is at 0.5 m/s).
+
+## E42 — Regression check of rounds 5e-5g, and the benchmarks with the V notch (2026-12-10, simulation only)
+
+**1. Regression** (`results/run_e41_regression.sh` -> `results/e41_reg_new/` = this code, `results/e41_reg_old/` = 3f02930,
+the code before E39; same commands, same scenarios, one episode each):
+
+| set | this code | before E39 |
+|---|---|---|
+| improved, ideal perception, levine2nd levels 0-3 seeds 0-2 | **12/12**, 0 collisions, 14 losses | 11/12 (level2_s2 ball lost), 0 collisions, 17 losses |
+| LAP 0.8 m/s, LiDAR car detector, E31 lap set (7) | **7/7**, 0 collisions, 2 losses | 7/7, 0 collisions, 6 losses |
+| same, E38 set with moving obstacles (8) | 0/8, contacts in 8 runs: 95 with movers, **1 with a static obstacle**, 1 wall touch; 30 losses | 0/8, contacts in 8 runs: 65 with movers, 6 with static obstacles; 11 losses |
+
+* **Ideal levels 0-3 are not bit-identical** (4 of 12 runs; the level-0 runs without obstacles are). The new Config fields
+  are all opt-in with the old defaults (checked hunk by hunk in `git diff 3f02930 HEAD -- ball_control.py`); the one
+  always-on change is E39's safety-filter fix (a pose already inside the margin no longer counts as a violation, the
+  prediction starts 0.1 s ahead). With only its threshold patched back, level2_s2 fails exactly as before E39 (ball lost,
+  1 loss): the difference is that fix, and it helps (12/12 vs 11/12, times ~1 s shorter where the filter acted).
+* **E31 lap set:** no new collision, fewer losses.
+* **E38 moving set:** static-obstacle contacts 6 -> 1 (E40's detector fix keeps static objects reported up close). Mover
+  contacts 65 -> 95: s7 (45 in both versions) and now s5 (32; 6 before E39) are the same trap. After the ball is lost
+  the car stands in SEARCH with the safety filter holding it, while a patrolling mover walks through the car's front
+  corner every few seconds (`/tmp`-free reproduction: a benchmark episode with a `hook`; s7 stands still from 9 s to the
+  end in both versions). With `unstick_search` (opt-in, reverse when stuck in SEARCH too) s5 32 -> 12, s7 45 -> 36
+  contacts: less, not none. **Walking persons still cause contacts and standstills with the LiDAR detector**, which has
+  no velocity estimate (as found in E38); this is not new in rounds 5e-5g, but it is not fixed. On the car a person
+  stops and the deadman is held, so it matters less there; a velocity estimate for LiDAR tracks would be the fix.
+* The E38 runs lost the ball more often with this code (30 vs 11 losses, 0/8 laps in both): every lap with movers is a
+  failure either way; not analysed further.

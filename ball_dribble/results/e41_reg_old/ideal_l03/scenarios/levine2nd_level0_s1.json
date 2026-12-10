@@ -1,0 +1,51 @@
+{
+ "name": "levine2nd_level0_s1",
+ "level": 0,
+ "family": "level0",
+ "seed": 1,
+ "map": "levine2nd",
+ "path_file": "/tmp/claude-1000/s/190845678832/scratchpad/pre5f/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 32.89165275004351,
+ "target_s": 46.91086198507516,
+ "target_xy": [
+  10.67264631074458,
+  -26.882391284360796
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  10.787268898049737,
+  -37.57257525492714,
+  0.5852064254804051
+ ],
+ "ball_xy": [
+  11.210820082549674,
+  -37.29191531102936
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 85.1,
+ "feasible": true,
+ "feasibility": {
+  "bottleneck": 0.7087,
+  "connected": true,
+  "car_half_width": 0.17,
+  "disc_feasible": true,
+  "kinematic": true,
+  "kin_expanded": 69,
+  "kin_path_len": 13.84,
+  "feasible": true,
+  "comfortable": true,
+  "n_blocking": 0,
+  "redraws": 0
+ }
+}
