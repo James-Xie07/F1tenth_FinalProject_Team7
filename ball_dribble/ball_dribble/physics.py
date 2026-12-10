@@ -51,6 +51,20 @@ def make_scoop(kind='v', apex_x=None, depth=0.14, half_width=0.15, claw_in=0.05)
         # Parallel walls push the ball sideways only, so it is steered around corners instead of being squeezed out forward.
         a, ch, fl = apex_x, 0.05, 0.17
         return np.array([[a + 0.20, fl], [a + 0.07, ch], [a, ch], [a, -ch], [a + 0.07, -ch], [a + 0.20, -fl]])
+    if kind == 'notch':
+        # The pusher on the real car (measured 2026-12-09 from the camera bags cam_dbg_1209_*: the white top faces seen
+        # from the RealSense, projected onto their 4 cm height): two solid wedges whose inner faces form a V (faces 33 deg
+        # off the car axis),
+        # tips at 0.603 / +-0.066 m ahead of the rear axle, the V bottom at ~0.50 (apex_x); the outer faces run almost
+        # straight back to the bumper (+-0.077..0.085 m).  A ball seated in the V sits at x = 0.562 (bags: 0.560, y 0.000).
+        # Unlike 'channel' (parallel walls holding the ball +-1.7 cm, a funnel catching it out to +-17 cm) the ball is held
+        # only by the V faces: it rides up a face and over a tip once it is ~3-4 cm off centre, and a ball approached
+        # more than ~4 cm off centre glances off a tip.  The bumper segments (BODY_FRONT) catch a ball beside the pusher.
+        a = apex_x
+        tip_x, tip_y = a + 0.103, 0.066
+        back = min(BODY_FRONT, a - 0.02)
+        return np.array([[back, HALF_WIDTH], [back, 0.08], [tip_x, tip_y], [a, 0.0], [tip_x, -tip_y], [back, -0.08],
+                         [back, -HALF_WIDTH]])
     if kind == 'flat':
         return np.array([[apex_x, half_width], [apex_x, -half_width]])
     if kind == 'vnarrow':
@@ -69,13 +83,42 @@ def make_scoop(kind='v', apex_x=None, depth=0.14, half_width=0.15, claw_in=0.05)
     raise ValueError(kind)
 
 
+def scoop_apex(scoop):
+    """Back of the scoop on the car's centre line: where the polyline crosses y = 0 (the farthest back crossing), else its
+    rearmost point.  Equals scoop[:, 0].min() for every shape except 'notch', whose bumper segments lie further back."""
+    xs = []
+    for a, b in zip(scoop[:-1], scoop[1:]):
+        if (a[1] <= 0.0 <= b[1]) or (b[1] <= 0.0 <= a[1]):
+            f = 0.0 if abs(b[1] - a[1]) < 1e-12 else a[1] / (a[1] - b[1])
+            xs.append(float(a[0] + f * (b[0] - a[0])))
+    return min(xs) if xs else float(scoop[:, 0].min())
+
+
 def rider_x(scoop, radius):
     """Where the centre of a ball sits when it is pushed by this scoop (car frame, x forward)."""
-    apex = float(scoop[:, 0].min())
+    apex = scoop_apex(scoop)
     if len(scoop) == 3:                                   # V: ball touches both arms
         half, depth = abs(scoop[0, 1]), scoop[0, 0] - apex
         return apex + radius / max(math.sin(math.atan2(half, max(depth, 1e-6))), 0.3)
-    return apex + radius                                  # flat / channel / claw back wall
+    for a, b in zip(scoop[:-1], scoop[1:]):               # flat / channel: a back wall across the centre line
+        if abs(a[0] - apex) < 1e-12 and abs(b[0] - apex) < 1e-12 and min(a[1], b[1]) <= 0.0 <= max(a[1], b[1]):
+            return apex + radius
+    # any other shape (the real 'notch', claw, arc): the farthest point on the centre line that a ball of this radius
+    # still touches, i.e. where a ball pushed straight ahead sits (both V faces touching, or the bottom)
+    def touches(x):
+        p = np.array([x, 0.0])
+        return min(math.hypot(*(p - _closest_on_segment(p, a, b))) for a, b in zip(scoop[:-1], scoop[1:])) <= radius
+
+    hi = float(scoop[:, 0].max()) + radius
+    xs = np.arange(hi, float(scoop[:, 0].min()) - radius, -0.002)
+    lo = next((float(x) for x in xs if touches(x)), None)
+    if lo is None:
+        return apex + radius
+    hi = lo + 0.002
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if touches(mid) else (lo, mid)
+    return lo
 
 
 def car_to_world(pose, pts):

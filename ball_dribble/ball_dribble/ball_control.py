@@ -24,7 +24,8 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .obstacles import World, footprint_discs
-from .physics import (BODY_FRONT, SCOOP_APEX_X, BallParams, ball_step, car_to_world, car_velocity_field, make_scoop, rider_x, world_to_car, wrap)
+from .physics import (BODY_FRONT, SCOOP_APEX_X, BallParams, ball_step, car_to_world, car_velocity_field, make_scoop, rider_x,
+                      scoop_apex, world_to_car, wrap)
 from .push_mpc import MPCConfig, TrackingMPC, bicycle_step, push_reference
 
 
@@ -46,7 +47,8 @@ class Config:
     # ---- car ----
     wheelbase: float = 0.33            # measured on the real car (0.46 before: an older 'effective' value)
     max_steer: float = 0.4189
-    scoop_kind: str = 'channel'        # 'channel' (recommended), 'v', 'claw', 'flat'
+    scoop_kind: str = 'channel'        # 'channel' (simulation default), 'notch' (the real car's pusher, measured 2026-12-09),
+                                       # 'v', 'claw', 'flat'
     scoop_apex_x: float = SCOOP_APEX_X    # measured 0.52; back of the scoop (where a pushed ball touches it) ahead of the rear axle [m]; ball centre = this + ball_radius
     # ---- steering ----
     k_cross: float = 2.0               # Stanley cross-track gain (push)
@@ -97,6 +99,32 @@ class Config:
     phantom_r_max: float = 2.0
     phantom_fov: float = 0.4           # [rad] half angle (the real colour FOV is +-27.6 deg)
     cam_x: float = 0.295               # camera ahead of the rear axle [m] (phantom check)
+    # ---- the real pusher (2026-12-09, EXPERIMENT_LOG E39).  The defaults keep the original behaviour. ----
+    held_x_ahead: float = 0.25         # a ball estimate counts as held (PUSH) up to this far ahead of the scoop apex ...
+    held_half_width: float = 0.20      # ... and this far to either side of the centre line [m].  The real pusher holds the
+                                       # ball only in its V notch (|y| < ~0.04 m): with the original 0.25 / 0.20 a ball
+                                       # beside or ahead of the pusher was "held", and PUSH steered along the path past it
+    held_keep_x_ahead: float = 0.0     # hysteresis: once in PUSH, keep it while within this far ahead (0 = held_x_ahead) ...
+    held_keep_half_width: float = 0.0  # ... and this far to the side (0 = held_half_width) [m]
+    held_box_only: bool = False        # held = inside the box only; the tracker's predicted scoop contact does not count
+                                       # (with 'notch' a ball touching the bumper beside the pusher is in contact, not held)
+    approach_max_angle: float = 0.0    # > 0: the final approach pushes the ball at most this far from the path direction
+                                       # [rad].  The off-path correction could ask for 45 deg: unreachable from close by,
+                                       # and at the hand-over to PUSH the MPC swung the steering back hard (ball unseated)
+    approach_reachable: bool = False   # final approach without a staging curve and not aligned: push along the candidate
+                                       # direction (wanted, path, toward the path at approach_max_angle, line of sight)
+                                       # that the car can reach best, instead of Stanley onto an unreachable line (the car
+                                       # drove past the ball: real car lidar_dbg_1209_1748, 21-24 s)
+    mpc_yaw_rate_max: float = 0.0      # > 0: the MPC's held-ball yaw-rate limit [rad/s] (else sqrt(hold budget / x_b), 0.45
+                                       # on the car); the speed profile keeps corners below 0.9 x this.  The notch lost the
+                                       # ball at 0.28-0.49 rad/s on the car, kept it below 0.19 rad/s 90 % of the time
+    ball_rel_now: bool = False         # the ball's position relative to the car (held box, MPC ball offset) from the car pose
+                                       # at the same time as the ball estimate, not the pose predicted `lead` s ahead (in a
+                                       # turn that put a seated ball ~5 cm to the side: out of a tight held box)
+    pose_jump_follow: float = 0.0      # > 0: a localisation update this far [m] (or 2x this in rad) from the odometry-
+                                       # predicted pose shifts the ball estimate with the car.  The ball is measured relative
+                                       # to the car; a particle-filter jump (0.37 m in 50 ms on the car) otherwise moved the
+                                       # held ball "behind the scoop" -> safety stop + CHASE, and the ball was lost
     # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
     obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
                                        # obstacle-aware approach staging, safety filter, stop at the target / before a block
@@ -350,6 +378,8 @@ class PathRef:
         n = len(kr)
         v = np.full(n, cfg.max_speed)
         v = np.minimum(v, np.sqrt(mu * cfg.profile_turn_scale / self.x_b) / np.maximum(kr, 1e-6))   # steady turn: w^2 x_b <= mu (x scale)
+        if cfg.mpc_yaw_rate_max > 0:
+            v = np.minimum(v, 0.9 * cfg.mpc_yaw_rate_max / np.maximum(kr, 1e-6))      # within the MPC's held-ball yaw limit
         if cfg.lat_accel_limit > 0:
             v = np.minimum(v, np.sqrt(cfg.lat_accel_limit / np.maximum(kr, 1e-6)))
         v = np.maximum(v, cfg.v_min)
@@ -563,6 +593,33 @@ class BallTracker:
         self.p_seen = self.p.copy()
         self._propagate(t_now)
 
+    def shift_frame(self, old_pose, new_pose):
+        """The car's map pose was corrected from old_pose to new_pose (a localisation jump): move everything this tracker
+        holds in map coordinates (estimate, snapshots, pose history, rejected images) by the same rigid motion, so the ball
+        keeps its position RELATIVE TO THE CAR, which is what the camera measured."""
+        dth = wrap(new_pose[2] - old_pose[2])
+        c, s_ = math.cos(dth), math.sin(dth)
+        R = np.array([[c, -s_], [s_, c]])
+        R4 = np.zeros((4, 4))
+        R4[:2, :2] = R4[2:, 2:] = R
+
+        def pt(q):
+            return car_to_world(new_pose, world_to_car(old_pose, np.asarray(q, float)))[0]
+
+        if self.has:
+            self.p, self.v = pt(self.p), R @ self.v
+            self.P = R4 @ self.P @ R4.T
+            if self.p_seen is not None:
+                self.p_seen = pt(self.p_seen)
+            self.snaps = collections.deque(((ts, pt(p), R @ v, R4 @ P @ R4.T) for ts, p, v, P in self.snaps),
+                                           maxlen=self.snaps.maxlen)
+            self.rej_buf = collections.deque(((ts, pt(q)) for ts, q in self.rej_buf), maxlen=self.rej_buf.maxlen)
+        hist = []
+        for ts, x, y, yaw, v, w in self.hist:
+            q = pt((x, y))
+            hist.append((ts, float(q[0]), float(q[1]), yaw + dth, v, w))
+        self.hist = collections.deque(hist, maxlen=self.hist.maxlen)
+
     # ---- outputs ----
     def contact(self, t):
         return self.has and (t - self.touch_t) < 0.25
@@ -582,7 +639,7 @@ class BallPusher:
         self.path = PathRef(self.cfg)
         self.tracker = BallTracker(self.cfg)
         self.scoop = make_scoop(self.cfg.scoop_kind, apex_x=self.cfg.scoop_apex_x)
-        self.apex = float(self.scoop[:, 0].min())
+        self.apex = scoop_apex(self.scoop)                                       # back of the scoop on the centre line
         self.rider = rider_x(self.scoop, self.cfg.ball_radius)                   # where a pushed ball's centre sits
         self.push_mpc = None
         self.discs = footprint_discs(self.scoop)
@@ -612,6 +669,7 @@ class BallPusher:
                     hold_decel=self.cfg.hold_margin * self.cfg.ball_roll_decel, q_terminal=self.cfg.mpc_q_terminal,
                     rd_accel=self.cfg.mpc_rd_accel, solver=self.cfg.mpc_solver, walls=bool(self.cfg.mpc_walls),
                     wall_margin=self.cfg.mpc_wall_margin, relinearize=bool(self.cfg.mpc_relinearize),
+                    yaw_rate_max=self.cfg.mpc_yaw_rate_max,
                 )
             self.push_mpc = TrackingMPC(mcfg)
         # ---- obstacle-aware state (used only with cfg.obstacle_mode) ----
@@ -725,7 +783,8 @@ class BallPusher:
                                         tight_scale=self.cfg.avoid_tight_scale, dp_order=int(self.cfg.avoid_dp_order),
                                         wall_heading=bool(self.cfg.avoid_wall_heading),
                                         obs_heading=bool(self.cfg.avoid_obs_heading),
-                                        yaw_rate_max=(0.9 * math.sqrt(self.base_path.budget() / self.rider)
+                                        yaw_rate_max=(0.9 * min(math.sqrt(self.base_path.budget() / self.rider),
+                                                                self.cfg.mpc_yaw_rate_max or math.inf)
                                                       if self.cfg.avoid_kappa_speed else 0.0))
         return self.planner
 
@@ -811,14 +870,17 @@ class BallPusher:
 
     def _mpc_prediction_clear(self, t):
         """PUSH with the MPC: the plan being executed is the MPC prediction.  Its smallest footprint clearance (exact
-        obstacle distances, signed wall distance) over the first safety_time seconds, or None if there is no prediction."""
+        obstacle distances, signed wall distance) over the first safety_time seconds after the current pose, or None if
+        there is no prediction."""
         mpc = self.push_mpc
         if mpc is None or mpc.predicted is None:
             return None
         X = mpc.predicted
         k = min(X.shape[1], 1 + int(round(self.cfg.safety_time / mpc.cfg.dt)))
-        poses = [(X[0, i], X[1, i], X[3, i]) for i in range(k)]
-        return self._footprint_clearance(poses, t + self.cfg.lead, mpc.cfg.dt, walls=True)
+        poses = [(X[0, i], X[1, i], X[3, i]) for i in range(1, k)]
+        if not poses:
+            return None
+        return self._footprint_clearance(poses, t + self.cfg.lead + mpc.cfg.dt, mpc.cfg.dt, walls=True)
 
     def _mpc_first_penetration(self, t, horizon, margin):
         """(distance travelled, time) along the MPC prediction to the first pose closer than `margin` to an obstacle or
@@ -832,15 +894,28 @@ class BallPusher:
         while (len(poses) - 1) * dt < horizon:
             x, y, yaw, vv = poses[-1]
             poses.append((x + vv * dt * math.cos(yaw), y + vv * dt * math.sin(yaw), yaw, vv))
+        # already closer than `margin` now (e.g. a LiDAR track that overlaps the car itself): only a pose that gets
+        # closer still counts.  Counting the start pose made every plan "penetrate at 0 m", so the car never moved again
+        # (real car, lidar_dbg_1209_1750: 8 s stopped beside a remembered obstacle).
+        here = self._footprint_clearance([poses[0][:3]], t + self.cfg.lead, walls=True)
+        thr = self._safety_threshold(margin, here)
         d = 0.0
         for k, (x, y, yaw, _) in enumerate(poses):
             if k * dt > horizon:
                 break
-            if k:
-                d += math.hypot(x - poses[k - 1][0], y - poses[k - 1][1])
-            if self._footprint_clearance([(x, y, yaw)], t + self.cfg.lead + k * dt, walls=True) < margin:
+            if not k:
+                continue
+            d += math.hypot(x - poses[k - 1][0], y - poses[k - 1][1])
+            if self._footprint_clearance([(x, y, yaw)], t + self.cfg.lead + k * dt, walls=True) < thr:
                 return d, k * dt
         return None
+
+    @staticmethod
+    def _safety_threshold(margin, here, eps=0.005):
+        """Clearance below which a predicted pose counts as a violation: the margin, or, when the car is already inside
+        the margin (here < margin), anything closer than it is now.  Moving parallel to or away from what is already
+        too close is then allowed; with the margin alone no motion at all was ever clear there."""
+        return min(margin, here - eps)
 
     def _safety_filter(self, pc, v, v_cmd, steer_cmd, t, mode=None, mpc_ok=False):
         """Keep the car clear of obstacles and walls.
@@ -879,9 +954,9 @@ class BallPusher:
             return min(v_cmd, max(0.0, v - budget * self.control_period)), steer_cmd, True
         if mode == 'PUSH' and mpc_ok:
             c = self._mpc_prediction_clear(t)
-            if c is None or c >= cfg.safety_margin + 0.01:
-                return v_cmd, steer_cmd, False
             here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
+            if c is None or c >= self._safety_threshold(cfg.safety_margin + 0.01, here):
+                return v_cmd, steer_cmd, False
             if here > 0.05:                                       # still room: brake at the ball's pace, keep the MPC steering
                 return min(v_cmd, max(0.0, v - self.path.budget() * self.control_period)), steer_cmd, True
             return 0.0, steer_cmd, True
@@ -907,14 +982,18 @@ class BallPusher:
             n = max(n, int(math.ceil((v_eval / max(cfg.chase_brake, 0.1) + delay + 0.2) / 0.1)))
 
         def rollout(steer):
-            state, poses = np.array([pc[0], pc[1], v_eval, pc[2]]), [pc]
+            """The poses 0.1, 0.2, ... n*0.1 s ahead (not the current one: see _safety_threshold)."""
+            state, poses = np.array([pc[0], pc[1], v_eval, pc[2]]), []
             for _ in range(n):
                 state = bicycle_step(state, (0.0, steer), 0.1, cfg.wheelbase)
                 poses.append((state[0], state[1], state[3]))
             return poses
 
+        here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
+        thr = self._safety_threshold(m, here)       # the margin, or (already inside it) no closer than now
+
         def clearance(steer):
-            return self._footprint_clearance(rollout(steer), t + cfg.lead, 0.1, walls=True)
+            return self._footprint_clearance(rollout(steer), t + cfg.lead + 0.1, 0.1, walls=True)
 
         def governed(v_out, steer):
             """Speed governor: whatever steering is chosen, the servo needs time to get there, so keep a speed from which
@@ -924,8 +1003,8 @@ class BallPusher:
                 return v_out
             d_hit = math.inf
             for st in {float(self.steer_cmd), float(steer)}:
-                for k, p in enumerate(rollout(st)[1:], start=1):
-                    if self._footprint_clearance([p], t + cfg.lead + 0.1 * k, walls=True) < m:
+                for k, p in enumerate(rollout(st), start=1):
+                    if self._footprint_clearance([p], t + cfg.lead + 0.1 * k, walls=True) < thr:
                         d_hit = min(d_hit, v_eval * 0.1 * k)
                         break
             if not math.isfinite(d_hit):
@@ -933,16 +1012,15 @@ class BallPusher:
             room = max(0.0, d_hit - v_eval * delay)
             return min(v_out, math.sqrt(2.0 * cfg.chase_brake * room))
 
-        here = self._footprint_clearance([pc], t + cfg.lead, walls=True)
         c0 = clearance(steer_cmd)
-        if c0 >= m or c0 >= here + 0.005:                          # clear, or already moving away from the obstacle
+        if c0 >= thr:                                              # clear, or not getting any closer than now
             v_g = governed(v_cmd, steer_cmd)
             return v_g, steer_cmd, v_g < v_cmd - 1e-6
         best = (c0, steer_cmd)
         for d in (0.06, -0.06, 0.12, -0.12, 0.2, -0.2, 0.3, -0.3, 0.42, -0.42):
             s = float(np.clip(steer_cmd + d, -cfg.max_steer, cfg.max_steer))
             c = clearance(s)
-            if c >= m:
+            if c >= thr:
                 return governed(v_cmd, s), s, True
             if c > best[0]:
                 best = (c, s)
@@ -951,7 +1029,7 @@ class BallPusher:
         state, travelled, t_hit = np.array([pc[0], pc[1], v_eval, pc[2]]), 0.0, None
         for k in range(1, n + 1):
             state = bicycle_step(state, (0.0, best[1]), 0.1, cfg.wheelbase)
-            if self._footprint_clearance([(state[0], state[1], state[3])], t + cfg.lead + 0.1 * k, walls=True) < m:
+            if self._footprint_clearance([(state[0], state[1], state[3])], t + cfg.lead + 0.1 * k, walls=True) < thr:
                 t_hit = 0.1 * k
                 break
         budget = self.path.budget()
@@ -1429,6 +1507,39 @@ class BallPusher:
         self._psi_prev = best[4]
         return best[1], best[2], best[3]
 
+    def _reachable_push(self, F, yaw, B, u0, psi_path):
+        """Final approach with no staging curve (the car is already close): of the push directions wanted (u0), along the
+        path, toward the path at most approach_max_angle, and the line of sight from the scoop to the ball, the one the car
+        can get onto best (heading change now + heading change to close the lateral offset before the ball), with a mild
+        preference for u0.  Only directions with the car behind the ball, the ball free to roll >= 0.8 m and within
+        60 deg of the path direction count.  Returns u0 when none does."""
+        cfg = self.cfg
+        walls = self.obs_world if self.obs_world is not None else self.walls
+        psi0 = math.atan2(u0[1], u0[0])
+        d = B - F
+        cands = [psi0, psi_path, math.atan2(d[1], d[0])]
+        if cfg.approach_max_angle > 0:
+            cands += [psi_path + cfg.approach_max_angle, psi_path - cfg.approach_max_angle]
+        rel = F - B
+        best = None
+        for psi in cands:
+            if abs(wrap(psi - psi_path)) > math.radians(60.0) + 1e-9:
+                continue
+            u = np.array([math.cos(psi), math.sin(psi)])
+            a_along = float(rel @ u)
+            if a_along >= -0.02:
+                continue                                                  # the scoop is not behind the ball on this line
+            if walls is not None:
+                ahead = B[None, :] + np.outer([0.15, 0.4, 0.8], u)
+                if float(np.min(walls.dist(ahead[:, 0], ahead[:, 1]))) < cfg.ball_radius + 0.04:
+                    continue
+            e_line = float(u[0] * rel[1] - u[1] * rel[0])
+            cost = (abs(wrap(psi - yaw)) + abs(math.atan2(e_line, max(-a_along, 0.15)))
+                    + 0.5 * abs(wrap(psi - psi0)))
+            if best is None or cost < best[0]:
+                best = (cost, u)
+        return u0 if best is None else best[1]
+
     def _slew(self, target, dt, up, down):
         if target > self.v_cmd:
             self.v_cmd = min(target, self.v_cmd + up * dt)
@@ -1441,6 +1552,13 @@ class BallPusher:
         t_pose = t if t_pose is None else t_pose
         dt = 0.05 if self.last_t is None else max(1e-3, t - self.last_t)
         self.last_t = t
+        if cfg.pose_jump_follow > 0 and tr.hist and tr.hist[-1][0] < t_pose < tr.hist[-1][0] + 0.5:
+            pred = tr.pose_at(t_pose)                                              # odometry-extrapolated last pose
+            jump = math.hypot(pose[0] - pred[0], pose[1] - pred[1])
+            if jump > cfg.pose_jump_follow or abs(wrap(pose[2] - pred[2])) > 2.0 * cfg.pose_jump_follow:
+                tr.shift_frame(pred[:3], pose)                                     # localisation jumped: the ball moves with the car
+                self.pose_jumps = getattr(self, 'pose_jumps', 0) + 1
+                self.last_pose_jump = (t, jump, wrap(pose[2] - pred[2]))
         tr.add_pose(t_pose, pose, v, yaw_rate)
         tr.walls = self.walls
         tr.predict_to(t)
@@ -1451,9 +1569,12 @@ class BallPusher:
         # a ball predicted inside the scoop region counts as held, even when the camera cannot see it (blind zone)
         near = False
         if tr.has:
-            bc = world_to_car(pc, tr.p)[0]
-            near = (self.apex - 0.04 < bc[0] < self.apex + 0.25) and abs(bc[1]) < 0.20
-        held = in_contact or near
+            bc = world_to_car(tr.pose_at(t)[:3] if cfg.ball_rel_now else pc, tr.p)[0]
+            ax, hw = cfg.held_x_ahead, cfg.held_half_width
+            if self.mode in ('PUSH', 'BLOCKED'):                                     # hysteresis: harder to leave than to enter
+                ax, hw = (cfg.held_keep_x_ahead or ax), (cfg.held_keep_half_width or hw)
+            near = (self.apex - 0.04 < bc[0] < self.apex + ax) and abs(bc[1]) < hw
+        held = (in_contact and not cfg.held_box_only) or near
         lost = (not tr.has) or ((t - tr.last_seen) > cfg.lost_time and not held)
         disproved = getattr(self, '_phantom_seen', None) == tr.last_seen          # this estimate was in clear view, not there
         lost = lost or disproved
@@ -1629,6 +1750,11 @@ class BallPusher:
                 if abs(e_b) > 0.25:                                                # ball off the path: push it back toward it
                     u = u + 0.8 * (self.path.at(s_b)[0] - B)
                 u = u / max(float(np.hypot(*u)), 1e-6)
+                if cfg.approach_max_angle > 0:                                     # not too far from the path direction
+                    d_psi = wrap(math.atan2(u[1], u[0]) - psi_b)
+                    if abs(d_psi) > cfg.approach_max_angle:
+                        a_u = psi_b + math.copysign(cfg.approach_max_angle, d_psi)
+                        u = np.array([math.cos(a_u), math.sin(a_u)])
                 plan = self._plan_stage(F, pc[2], B, u)
                 if plan is not None:
                     u = plan[2]                                                    # push direction actually possible here
@@ -1640,6 +1766,13 @@ class BallPusher:
                 aligned = abs(e_line) < 0.18 and abs(theta) < 0.5 and a_along < 0.0
                 if aligned and gap < 1.0:
                     plan = None
+                if plan is None and not aligned and cfg.approach_reachable:
+                    u = self._reachable_push(F, pc[2], B, u, psi_b)                # a line the car can still get onto
+                    a_along = float(rel @ u)
+                    e_line = float(u[0] * rel[1] - u[1] * rel[0])
+                    theta = wrap(math.atan2(u[1], u[0]) - pc[2])
+                    gap = -a_along - cfg.ball_radius
+                    aligned = abs(e_line) < 0.18 and abs(theta) < 0.5 and a_along < 0.0
                 if plan is not None:
                     P, G, _ = plan
                     steer, _, _ = poly_stanley(F, pc[2], v, P, cfg.k_line, cfg.k_soft)

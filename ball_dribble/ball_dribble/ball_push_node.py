@@ -307,6 +307,12 @@ class BallPushNode(Node):
                                               'yes' if self.pusher.plan is not None else 'no', self.pusher.mode),
                                            throttle_duration_sec=2.0)
                 v_cmd, steer = self.pusher.update(self.now(), pose, speed, yaw_rate, t_pose=min(stamp, self.now()))
+                n_jumps = getattr(self.pusher, 'pose_jumps', 0)
+                if n_jumps != getattr(self, '_pose_jumps_logged', 0):
+                    self._pose_jumps_logged = n_jumps
+                    _, jd, jy = self.pusher.last_pose_jump
+                    self.get_logger().warning('localisation jump %.2f m / %.1f deg (#%d): ball estimate kept relative to the '
+                                              'car (pose_jump_follow)' % (jd, math.degrees(jy), n_jumps))
         except Exception as exc:                                    # never leave the last command running
             self.stop()
             self.get_logger().error(f'controller error, stopped: {exc!r}', throttle_duration_sec=1.0)

@@ -1281,3 +1281,91 @@ the corridor at 0.2-0.5 m/s; 16-17 obstacles). Controller as deployed: `--contro
   Camera on the ball path, turned with it. `--minimap` (whole track), a goal drawn at the target (line at the near edge
   of the target circle, so the ball crosses it as the run registers the reach), "GOAL!" at the target_reached event, "FOUL!" on
   car-obstacle contact.
+
+## E39 — Real-car obstacle-mode runs: "avoids the ball", freezes, erratic steering (2026-12-09, real-car bags)
+
+**Data:** three runs with `car.launch.py obstacles:=true lidar_obstacles:=true` at 0.5 m/s: LiDAR/controller bags
+`bags/lidar_dbg_1209_1742 / _1748 / _1750` (run 1 / 2 / 3) and camera bags `bags/cam_dbg_1209_174224 / _174855 /
+_175035`, logs `bags/logs_run{1,2,3}.txt` (all untracked). Tools (new): `scripts/bag_to_run.py` (bag -> pickle) and
+`scripts/replay_controller.py` (the current controller replayed tick by tick on the recorded pose / speed / ball
+detections / LiDAR obstacles). On the code that was on the car the replay reproduces the car's decisions: mode agreement
+96 / 96 / 92 %, median steering difference 1.1 / 0.7 / 1.5 deg. Replays are open loop (the car moves as recorded), so
+they compare decisions, not outcomes.
+
+**Findings**
+
+1. **Freeze (run 3, 3.7-11.6 s at 0 m/s):** a remembered LiDAR obstacle (from hits at the edge of the scan, -130..-135
+   deg, behind-right; present while the car stood) overlapped the car's own rear-right footprint. The safety filter's
+   rollouts started with the current pose, so every steering already "violated" the margin and `c0 >= here + 0.005`
+   could never hold: stop, forever (the unstick reverse was blocked by the same track). The PUSH-MPC branches had the
+   same flaw (the current pose counted as a penetration at 0 m).
+2. **The pusher is not the 'channel' scoop the controller modelled.** Camera bags (white top faces projected to their
+   4 cm height): a V notch between two wedges, tips at x 0.603 / y +-0.066 m (17 frames, sd 3 / 1 mm), bottom of the V
+   ~0.50 m, outer faces straight back (+-0.077..0.085). Seated ball: x 0.560, y 0.000. While seated it hardly moves:
+   run 1, 4-25 s, |y| < 7 mm for 90 % of 357 detections. New `make_scoop('notch')`. Check against the bags (ball driven by
+   the recorded car motion, 1 s predictions from every seated detection): notch |ex| 2 mm median / 4-5 mm p90, |ey|
+   2-4 mm / 3-7 mm; channel |ey| 10-12 mm median.
+3. **"Avoids the ball", three mechanisms (run 2):**
+   * 15.5 s: PUSH ("held") with the ball at (0.82, -0.14) in the car frame: the held box was 0.25 m ahead of the apex
+     and +-0.20 m wide. PUSH follows the path, so it steered +19..+23 deg, away from the ball.
+   * 4.0-8.0 s: a hard right steer at the start of PUSH (-3 -> -17 deg in 0.15 s) lifted the ball onto the left wedge
+     (camera frames). It then rode 5-9 cm ahead of the seat (x 0.61-0.65) for 3 s, still "held", while the MPC steered
+     back to the path (left). The free ball went straight and left over the right tip (y -0.13 at 8 s).
+   * 21-24 s: final approach to a ball 0.33 m off the path. The push direction `A - B + 0.8 (P - B)` was 45 deg off the
+     path, toward the side the car was already on; no staging curve fitted, and Stanley onto that unreachable line drove
+     past the ball (steering +17 deg away).
+4. **What unseats the ball (all runs):** yaw rate while it stayed seated |w| p50 0.08 / p90 0.19 / p99 0.42 rad/s; it
+   left the seat at 0.28-0.49 rad/s. Steering swing within 0.8 s: kept seated p90 0.24 rad, losses 0.3-0.7 rad (start of
+   PUSH, after a localisation jump, evasive safety steering at 5 rad/s).
+5. **Particle-filter jumps:** run 1 at 25.73-25.78 s 0.095 + 0.200 + 0.077 m in 50 ms (odometry: ~0.01 m); also run 1
+   6.3 s, run 2 30.0 s, run 3 17.4 / 33.6 s. The ball estimate is a map position, so the seated ball jumped to (0.23,
+   -0.09) "behind the scoop": safety stop, CHASE with +24 deg, ball lost (the replay CHASEs at up to 1.09 m/s).
+6. **The car turns 0.70 x as much as the controller's model** (`v tan(steer) / 0.33`): heading change over 1 s windows
+   vs the commanded steering through the actuator model, 0.69 / 0.73 / 0.78 in the three runs (correlation 0.96 / 0.99
+   / 0.84, best lag 0.10-0.15 s), 0.61-0.75 across steering sizes; trim 0.36 deg (negligible). The VESC speed agrees
+   with the particle filter (distance ratio 0.96-1.03), so it is the steering: effective wheelbase 0.47 m (the "old
+   effective 0.46"). The MPC, safety filter and planner expected 1.4x more turn than the car made.
+7. **Corridor slope:** in run 2 (26-31 s) a free ball rolled 2.3 m at ~0.48 m/s without slowing down. There a pushed ball
+   is not pressed into the notch, and any turn lifts it out.
+
+**Changes** (all `Config` fields default to the original behaviour; the car gets them from `config/ball.yaml`)
+
+* Safety filter: a predicted pose counts only below `min(margin, clearance now - 5 mm)` (`_safety_threshold`), and only
+  the poses after the current one (Stanley rollouts, speed governor, `_mpc_first_penetration`, `_mpc_prediction_clear`).
+  Moving parallel to or away from something already too close is allowed; getting closer still stops the car.
+* `scoop_kind: notch`, `scoop_apex_x: 0.50` (tracker physics, seat 0.561, MPC x_b); `physics.scoop_apex` (centre-line
+  back of the scoop; `rider_x` handles any polyline).
+* Held = in the notch: `held_x_ahead 0.09`, `held_half_width 0.03`, hysteresis `held_keep_x_ahead 0.13`,
+  `held_keep_half_width 0.045`, `held_box_only` (scoop contact alone does not count), `ball_rel_now` (ball vs the car
+  pose at the same time, not 0.14 s ahead; in a turn that moved a seated ball ~5 cm sideways).
+* Final approach: `approach_max_angle 0.35` (push direction within 20 deg of the path), `approach_reachable` (no
+  staging curve and not lined up: of the wanted / path / +-20 deg / line-of-sight directions, the one the car can reach).
+* `pose_jump_follow 0.05`: a pose update > 5 cm (or 0.1 rad) away from the odometry prediction moves the tracker's map
+  state (estimate, snapshots, pose history) with the car (`BallTracker.shift_frame`); the node logs each jump.
+* `mpc_yaw_rate_max 0.30` (held-ball yaw limit, also in the speed profile and the planner's speed-dependent curvature).
+* `wheelbase 0.47` (effective) in ball.yaml; `config/car_wheelbase_033.yaml` puts 0.33 back for a comparison.
+
+**Checks (owner 2026-12-09: car first, no benchmark suites)**
+
+* Replays with the new config, at the failure moments: run 2 15.5 s APPROACH steering -20..-24 deg (toward the ball)
+  instead of PUSH +19..+23; 21-22 s -20..-24 instead of -7 -> +4; 6-8 s APPROACH steering right toward the drifting ball
+  instead of left; run 1 25.8 s ball stays at (0.58, 0.00), PUSH continues (without `pose_jump_follow`: CHASE); run 3
+  3.7-11.6 s commands 0.40-0.50 m/s instead of 0 (and at 3.8-4.1 s no evasive -18..-24 deg steer).
+* Tests: 63 existing + `test/test_real_car_fixes.py` (6: notch geometry, freeze, still stops before going deeper,
+  held box + hysteresis, localisation jump, reachable approach); mock ROS wiring test; ball_push_node starts with
+  ball.yaml + car_obstacles.yaml (scoop=notch, 1.5 ms per tick).
+* Five simulation episodes (Levine L0 s0 / s1, L2 s0, L3 s1, near_ball s0; IMPROVED + the car's 0.5 m/s settings) with
+  the notch and a simulated car that turns like the real one (`CarParams(wheelbase=0.47)`), sanity check only:
+
+  | controller | success | obstacle hits | ball losses |
+  |---|---|---|---|
+  | old settings (channel model, box, L 0.33) | 2 / 5 | 2 | 4 |
+  | new, L 0.33 | 2 / 5 | 3 | 5 |
+  | **new, L 0.47 (ball.yaml)** | **3 / 5** | **0** | 5 |
+
+  L3 s1 and near_ball s0 fail in every notch variant (they pass with the channel scoop): the ball sits beside an
+  obstacle, the safety filter keeps the car off it and the notch does not hold the ball through the dodge. Default
+  (channel) controller unchanged: 4 / 4 on L0 s0, L2 s0, L3 s1, near_ball s0; L3 s1 identical to the last commit.
+
+**Not done yet:** benchmark suites (after the car test); LiDAR detector side of finding 1 (tracks at the scan edge next
+to a standing car); PUSH start / safety steering swings are bounded only by the yaw limit.

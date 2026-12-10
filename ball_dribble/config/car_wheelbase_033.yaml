@@ -1,0 +1,6 @@
+# Comparison run only: the controller's steering model with the physical wheelbase 0.33 (before 2026-12-09).
+# config/ball.yaml uses the effective 0.47 measured from the car's turning (EXPERIMENT_LOG E39). Loaded last:
+#   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_wheelbase_033.yaml
+ball_push_node:
+  ros__parameters:
+    wheelbase: 0.33

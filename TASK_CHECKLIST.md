@@ -189,3 +189,15 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       videos 46-50, deck cover + "reel" slide; full Levine lap with static + moving obstacles (E38, clip 50)
 - [ ] Moving obstacles with the LiDAR detector: 0/8 Levine laps (E38) — would need obstacle tracking with velocity
       (extension; the real setup has static obstacles only)
+
+## Round 5e (owner message 2026-12-09 evening: LiDAR + camera bags, "avoids the ball", erratic decisions)
+- [x] Bag pipeline: scripts/bag_to_run.py + scripts/replay_controller.py (replay reproduces the car: 92-96 % modes)
+- [x] Freeze beside a LiDAR track overlapping the footprint: safety threshold min(margin, now - 5 mm) (E39)
+- [x] Real pusher measured from the camera bags: 'notch' scoop (tips 0.603 / +-0.066, seat 0.560); config notch 0.50
+- [x] Held only in the notch (box + hysteresis, held_box_only, ball_rel_now); approach line reachable / <= 20 deg
+- [x] Particle-filter jumps: pose_jump_follow (ball estimate kept relative to the car; node logs each jump)
+- [x] Steering response 0.70x the model: wheelbase 0.47 (effective) in ball.yaml, car_wheelbase_033.yaml to compare
+- [x] Held-ball yaw limit 0.30 rad/s (mpc_yaw_rate_max); unit tests (test_real_car_fixes.py), mock ROS, node start
+- [ ] Owner: car runs + bags with the new config (REAL_CAR_GUIDE §5i)
+- [ ] LiDAR detector: tracks at the scan edge next to a standing car (the bags' phantom behind-right)
+- [ ] Benchmark suites with the notch scoop (after the car works; owner 2026-12-09)

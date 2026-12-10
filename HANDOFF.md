@@ -16,6 +16,25 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0--. Round 5e (2026-12-09 evening): obstacle-mode car runs — "avoids the ball", freezes (EXPERIMENT_LOG E39) — read first
+
+* Data: `bags/lidar_dbg_1209_{1742,1748,1750}` + `bags/cam_dbg_1209_*` (untracked). Tools: `scripts/bag_to_run.py`
+  (bag -> pickle), `scripts/replay_controller.py` (current controller on the recorded inputs; 92-96 % mode agreement
+  with what the car did on the old code; `--trace t0,t1`, `--set`, `--params`).
+* Causes found: (1) safety filter froze the car 8 s next to a LiDAR track overlapping its own footprint (the current
+  pose counted as a violation); (2) the real pusher is a V notch, not the modelled channel, and the held box (0.25 m
+  ahead, +-0.20 m) called a ball beside / ahead of it "held", so PUSH steered along the path past it; (3) the final
+  approach asked for a 45 deg push line the car could not reach and drove past the ball; (4) a 0.37 m particle-filter
+  jump put the held ball "behind the scoop"; (5) the car turns only 0.70x as much as `v tan(steer)/0.33`; (6) yaw rates
+  above ~0.3 rad/s (start of PUSH, evasive steering) lift the ball out of the notch; (7) one corridor slopes (a free
+  ball kept 0.48 m/s for 4.7 s).
+* Fixed in `ball_control.py` (safety threshold, held box + hysteresis, reachable approach, pose-jump follow, yaw limit;
+  all opt-in `Config` fields) and `config/ball.yaml` (notch 0.50, the new fields, **wheelbase 0.47 effective**;
+  `params:=car_wheelbase_033.yaml` puts 0.33 back). Checked with replays at every failure moment, 6 new unit tests,
+  the mock ROS test, a node start and 5 sim episodes. **No benchmark suites (owner: car first).**
+* Next: the owner drives the car with these settings and records bags (REAL_CAR_GUIDE §5i); then decide from those
+  bags. Open: LiDAR tracks at the scan edge beside a standing car; sim near_ball / L3 s1 with the notch.
+
 ## 0-. Round 5d (2026-12-09): robust ball detector, camera pose from the floor (EXPERIMENT_LOG E37) — read first
 
 * Owner's biggest blocker: ghost balls in walls / on objects, the car going for them instead of the ball in front of it,

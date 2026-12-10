@@ -502,6 +502,39 @@ Note the wall-clock time (`date +%T`) of every swerve away from the ball, stall 
 is fine) and the times noted. Offline: `scripts/replay_lidar_bag.py <lidar_dbg> --compare --out replay.png`,
 `scripts/ball_detect_tune.py <cam_dbg> --floor`.
 
+## 5i. After the obstacle-mode bags (`lidar_dbg_1209_*`, 2026-12-09 evening): what changed, what to run
+
+**What the bags showed** (EXPERIMENT_LOG E39): the car froze 8 s beside a LiDAR track that overlapped its own body; a
+ball beside or just ahead of the pusher counted as "held", so the car steered along the path past it; the approach
+aimed at a 45 deg line it could not reach and drove past the ball; a 0.37 m particle-filter jump made the held ball look
+"behind the scoop" (stop, hard steer, ball lost); the car turns only 0.70x as much as the controller assumed; hard
+steering (> ~0.3 rad/s yaw) lifts the ball out of the V notch.
+
+**What changed** (`config/ball.yaml`, used by every `car.launch.py` run): pusher model `notch` (V bottom 0.50 m); "held"
+only with the ball in the notch; reachable approach lines within 20 deg of the path; the ball estimate follows the car
+through localisation jumps; held-ball yaw limit 0.30 rad/s; safety filter lets the car move away from something it is
+already too close to; **`wheelbase: 0.47`** = the measured *turning* of the car (the physical 0.33 is unchanged; the
+servo turns the wheels less than commanded).
+
+**Before driving:** pull `mpc_dribble`, then `colcon build --packages-select ball_dribble --symlink-install` (new config
+file and scripts). ball_push_node's start line must say `scoop=notch`.
+
+**Runs** (deadman / emergency stop as always; record bag 1 of §5h for the whole session and bag 2 during each run):
+1. **A, new settings, 3 runs:** `ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true`, ball in
+   the pusher at the start. First the empty loop, then with your obstacles.
+2. **B, comparison, 2 runs, same course:** add `params:=car_wheelbase_033.yaml` (the old steering model, everything
+   else new). If A weaves or oversteers, B tells whether the 0.47 is the reason.
+3. **Slope check (no car, 1 min):** put the ball down at rest at 3-4 places along the corridor where it rolled on its
+   own (the long straight after the start); note where it starts rolling and in which direction.
+
+**Watch for and note the time (`date +%T`) of:** the car standing > 2 s with free space ahead; the car turning away
+from a ball beside the pusher; the ball leaving the notch (and what the car did just before); weaving. The node logs
+`localisation jump ... (pose_jump_follow)` whenever the particle filter jumps: copy those lines.
+
+**Send:** both bag folders, the launch logs (`| tee`), which runs used which params, the noted times, the slope check.
+Offline (developer): `scripts/bag_to_run.py <lidar_dbg> run.pkl`, then `scripts/replay_controller.py run.pkl --sync
+--trace t0,t1`.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

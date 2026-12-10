@@ -53,6 +53,7 @@ class MPCConfig:
     ball_hold: bool = False        # contact (scoop deceleration) and yaw-rate limits
     x_b: float = 0.5081            # ball centre ahead of the rear axle [m]
     hold_decel: float = 0.2625     # deceleration budget of the scoop point [m/s^2]
+    yaw_rate_max: float = 0.0      # > 0: soft yaw-rate limit with the ball held [rad/s] instead of sqrt(hold_decel/x_b)
     w_yaw_slack: float = 200.0     # weight of the yaw-rate limit slack
     solver: str = 'OSQP'           # 'OSQP' (original) or 'CLARABEL' (interior point: robust on the slack-weighted QP)
     relinearize: bool = False      # re-solve around the reference's steering when the shifted plan's nominal is poor
@@ -268,6 +269,8 @@ class TrackingMPC:
             self.yaw_slack = cp.Variable(n, nonneg=True)
             w = cp.multiply(self.Wv, self.X[2, :n]) + cp.multiply(self.Wd, steer) + self.W0
             w_max = math.sqrt(cfg.hold_decel / max(cfg.x_b, 1e-6))
+            if cfg.yaw_rate_max > 0:
+                w_max = min(w_max, cfg.yaw_rate_max)
             constraints += [w <= w_max + self.yaw_slack, w >= -w_max - self.yaw_slack]
             cost = cost + cfg.w_yaw_slack * cp.sum(self.yaw_slack)
         self.problem = cp.Problem(cp.Minimize(cost), constraints)

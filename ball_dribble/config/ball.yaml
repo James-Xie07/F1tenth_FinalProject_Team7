@@ -6,13 +6,37 @@ ball_push_node:
     speed_topic: "/odom"
     odom_is_laser_pose: true
     lidar_offset_x: 0.275      # measured: rear axle -> middle of the LiDAR (scan origin)
-    wheelbase: 0.33            # measured
+    # EFFECTIVE wheelbase of the controller's steering model (physical: 0.33, measured).  2026-12-09 runs (EXPERIMENT_LOG
+    # E39): over 1 s windows the car turned 0.70 x as much as v tan(steering command) / 0.33 predicts (0.69 / 0.73 / 0.78
+    # in the three runs, correlation up to 0.99; VESC speed matches the particle filter): the wheels turn less than
+    # commanded.  With 0.33 the MPC / safety filter / planner expect 1.4x more turn than the car makes (in simulation with
+    # such a car: obstacle collisions).  Back to 0.33 for a comparison: params:=car_wheelbase_033.yaml.  Long-term fix: the
+    # VESC servo gain (steering_angle_to_servo_gain); then set this back to 0.33.
+    wheelbase: 0.47
     # 2026-12-02: the centred path (same as the simulator; >= 0.43 m ball-to-wall, car body >= 0.23 m on the Levine SLAM
     # map). The old "levine_ball_path.csv" (min-curvature, 0.30 m ball-to-wall) leaves the car body 3-6 cm in the corners
     # and runs it INTO the wall at s~39 m on that map: the corner clipping. Check against YOUR map first:
     #   python3 scripts/make_car_path.py check --map <your map>.yaml --path paths/ball_path_levine2nd.csv paths/levine_ball_path.csv
     waypoint_file: "ball_path_levine2nd.csv"
-    scoop_apex_x: 0.52         # measured: back of the scoop 0.52 m ahead of the rear axle -> ball centre ~0.553 m
+    # 2026-12-09, from the camera bags cam_dbg_1209_* (EXPERIMENT_LOG E39): the pusher is a V notch between two wedges,
+    # tips 0.603 m ahead / +-0.066 m, bottom of the V 0.50 m; a seated ball sits at x 0.560, y 0.000 (model: 0.561).  The
+    # 'channel' model (walls +-5 cm, funnel to +-17 cm) does not exist on this car.
+    scoop_kind: "notch"
+    scoop_apex_x: 0.50
+    # held (PUSH) only when the ball is in the notch; beyond ~3.8 cm sideways it goes over a tip, ahead of the tips
+    # (> 0.63 m) it is free.  The old box (0.25 m ahead, +-0.20 m) made PUSH steer along the path past a ball beside
+    # the pusher.  Enter: x < 0.59 and |y| < 0.03; stay in PUSH while x < 0.63 and |y| < 0.045.
+    held_x_ahead: 0.09
+    held_half_width: 0.03
+    held_keep_x_ahead: 0.13
+    held_keep_half_width: 0.045
+    held_box_only: true
+    approach_max_angle: 0.35   # final approach at most 20 deg from the path direction (was up to 45 deg: unreachable)
+    approach_reachable: true   # no staging curve and not lined up: take the line the car can still reach
+    pose_jump_follow: 0.05     # particle-filter jumps (0.37 m in 50 ms seen) carry the ball estimate along with the car
+    ball_rel_now: true         # held box / MPC ball offset from the car pose at the ball estimate's time (not 0.14 s ahead)
+    mpc_yaw_rate_max: 0.30     # held-ball yaw-rate limit (obstacle mode MPC): the ball left the notch at 0.28-0.49 rad/s,
+                               # stayed at < 0.19 rad/s 90 % of the time (corners at 0.5 m/s need ~0.25)
     max_speed: 0.5
     ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
     ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce
