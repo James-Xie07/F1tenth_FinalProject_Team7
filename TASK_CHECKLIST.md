@@ -217,10 +217,23 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       (1.5 m/s top, hold_margin 0.9, profile_brake_scale 0.8; planned lap 78 s vs 88 s with profile_lat_tan; replay OK)
 - [x] Sim with the car's yaml stack: notch lateral hold -> `profile_lat_tan: 0.64` (ball.yaml; car_fast empty lap 2 -> 0
       losses); late obstacles at speed = physical limit (E40 §7); unit test
-- [ ] Full 7-lap sim sweep per car config (0.5 / car_lap / car_fast / car_fastest / 2.0): next session (prompt.txt)
-- [ ] Benchmark suites with the notch scoop + the car configs (`scripts/sim_car_config.py`): next session (prompt.txt)
+- [x] Full 7-lap sim sweep per car config (0.5 / car_lap / car_fast / car_fastest / 2.0): round 5g, E40 §9
+- [x] Benchmark suites with the notch scoop + the car configs (`scripts/sim_car_config.py`): round 5g, E41 / E42
 - [x] Docs: EXPERIMENT_LOG E40, HANDOFF §0---, REAL_CAR_GUIDE §5j (car checklist)
 - [x] Tools into the repo: `scripts/replay_detector.py`, `scripts/eval_detector_bags.py`, `scripts/sim_car_config.py`
-- [ ] Knowledge docs (PARAMETER_TUNING_GUIDE, PROJECT_OVERVIEW, FINAL_ENGINEERING_REPORT, results/README): next session
+- [x] Knowledge docs (PARAMETER_TUNING_GUIDE, PROJECT_OVERVIEW, FINAL_ENGINEERING_REPORT, results/README): round 5g
 - [x] LiDAR tracks at the scan edge beside a standing car (E39 open item) on the new bags: present while standing, but
       every such stop began with the deadman released; no controller stop from them (E40 §8). Not changed
+
+## Round 5g (2026-12-10, prompt.txt; owner away ~12 h: long runs allowed; simulation only, no new bags)
+- [x] Speed sweep with the car stack, 7 laps x 7 configs (E40 §9, results/e40_speed): car_fast 86.8 s / 0 losses on the
+      empty lap, car_fastest 79.5 s / 4 losses; obstacle laps 0/6 at every speed; car_fastest.yaml comment updated
+- [x] Why obstacle laps fail with the V notch (E41): dodges at 0.5, plan snapping back at a corner, no braking without lag
+      comp, recovery loops, wall balls (physical limit)
+- [x] Opt-in fixes: `obs_zone_speed`, `plan_rejoin`, `mpc_lat_tan`, `unstick_search`, `DetectorParams.shadow_fill`
+      (tests); set -> `config/car_notch.yaml` (0/6 -> 3/6 laps, 0 collisions)
+- [x] REAL_CAR_GUIDE §5k: car checklist with the car_notch A/B
+- [ ] Regression check (E42 §1): ideal L0-3 identical, LiDAR E31 / E38 sets: no new collisions / freezes
+- [ ] E42 notch benchmarks: ablation at 0.5 m/s, 115-scenario suite ours vs baseline
+- [ ] Videos with `--scoop notch` from the E42 traces; videos/README
+- [ ] FINAL_ENGINEERING_REPORT / PROJECT_OVERVIEW / results/README with E40-E42; presentation slides

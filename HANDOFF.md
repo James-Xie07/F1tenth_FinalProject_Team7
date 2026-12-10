@@ -16,7 +16,28 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
-## 0---. Round 5f (2026-12-09 night): obstacles vanish up close, corner losses, speed configs (EXPERIMENT_LOG E40) — read first
+## 0----. Round 5g (2026-12-10): speed sweep, V-notch obstacle laps in the car-stack sim (EXPERIMENT_LOG E40 §8-9, E41, E42) — read first
+
+* No new bags (newest 12-09 21:05). Simulation only; nothing was deployed.
+* **Speed sweep** (E40 §9, `results/e40_speed/`, car stack + V notch): empty lap car_obstacles 123.4 s, car_lap 95.0 s,
+  **car_fast 86.8 s with 0 ball losses**, car_fastest 79.5 s with 4 losses (3 on straights braking from 1.1-1.4 m/s), 2.0 m/s
+  top 78.7 s / 4 losses; `profile_lat_tan` is needed (car_fast without it does not finish). car_fast stays the fast config;
+  car_fastest.yaml unchanged (comment updated).
+* **Every obstacle lap failed in the car-stack sim at every speed** (E36's 11/11 was with the old channel pusher). E41
+  traced why: dodges at 0.5 m/s throw the ball out of the notch, the plan snapped back to the base path at a corner after
+  a dodge, without lag compensation the car did not brake for corners. New opt-in set in **`config/car_notch.yaml`**
+  (`obs_zone_speed 0.3`, `plan_rejoin 0.10`, `mpc_lag_comp`): 0/6 -> **3/6 laps, 0 collisions** at 0.5 m/s. Not in ball.yaml
+  (no car evidence): REAL_CAR_GUIDE §5k has the A/B and the run order. Still lost: a corner 2-3 m after an obstacle, obstacles revealed late
+  behind the ball's LiDAR shadow (`DetectorParams.shadow_fill`, opt-in, no clear closed-loop gain), a ball resting
+  against a wall (the notch cannot seat it: physical limit).
+* E39 open item (scan-edge tracks beside a standing car): checked on the six 12-09 bags, every stand was the owner
+  releasing the deadman; no change (E40 §8, `scripts/edge_tracks_bags.py`).
+* Regression (E42 §1, `results/e41_reg_{new,old}`) and the notch benchmarks (E42, `results/e42_abl`, `results/e42_suite`):
+  see EXPERIMENT_LOG E42.
+* Tools: `scripts/sim_car_config.py` (OUT traces, PERC, DET, SCOOP, WB, BALLSCAN, saved .json scenarios, loss causes),
+  `results/e42sum.py` (table + `--per-run` loss list), `--scoop notch` in the video scripts.
+
+## 0---. Round 5f (2026-12-09 night): obstacles vanish up close, corner losses, speed configs (EXPERIMENT_LOG E40)
 
 * Data: `bags/Newer Run/lidar_dbg_1209_{2044,2046,2047,2052}` (0.5 m/s), `_2102` (car_fast, 1.0), `_2104` (car_lap,
   0.8), camera bags, logs (untracked). Owner: "mostly fine, hitches in the corners", "no longer avoids the ball",

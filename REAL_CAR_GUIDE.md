@@ -570,6 +570,40 @@ ball leaving the notch (corner or straight, and the speed); the car standing > 2
 
 **Send:** both bag folders, logs, which runs used which params, the noted times.
 
+## 5k. After round 5g (2026-12-10, simulation only): what changed, what to run
+
+**What changed:** no change to ball.yaml / car_obstacles.yaml / car_lap / car_fast. New overlay **`config/car_notch.yaml`**
+(0.5 m/s with obstacles; EXPERIMENT_LOG E41): slows to 0.3 m/s while an obstacle beside the path is < 3 m ahead of the
+ball (`obs_zone_speed`), returns to the path gradually after a dodge instead of snapping back (`plan_rejoin`), and leads
+the speed loop so the car really brakes for corners (`mpc_lag_comp`, already on in car_lap / car_fast). In the car-stack
+sim with the V notch the obstacle laps went from 0/6 to 3/6 finished, 0 collisions. The sim's speed sweep (E40 §9): on
+the empty loop car_fast 86.8 s with no ball losses, car_fastest 79.5 s but the ball left the notch 4 times (3 on straights
+while braking for a corner from 1.1-1.4 m/s).
+
+**Before driving:** pull `mpc_dribble`, `colcon build --packages-select ball_dribble --symlink-install` (new config file).
+
+**Runs, in this order** (deadman / emergency stop; bag 1 of §5h for the whole session, bag 2 during each run, logs with
+`| tee`; note which params each run used). Place obstacles on the straights, not within ~3 m before a corner (the sim
+still loses the ball there: the held ball lets the car brake at only ~0.1 m/s²):
+1. **0.5 m/s with obstacles, 2 runs:** `ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true`
+   (as §5j step 1).
+2. **Same course, 2 runs with the overlay:** `... params:=car_notch.yaml`. Expect the car to slow to 0.3 m/s ~3 m before
+   each obstacle and speed up again 1 m past it, and to drift back to the path after a dodge (no sharp turn back).
+   Compare with run 1: ball losses at the obstacles and in the corner after them.
+3. **car_fast, empty loop, then with obstacles (2 runs):** `... params:=car_fast.yaml` (as §5j step 2).
+4. **car_fastest, empty loop only (1-2 runs):** `... params:=car_fastest.yaml`. Stop if the ball leaves the notch on the
+   straight-to-corner braking; car_fast is then the speed to keep.
+5. Optional: wheelbase check / VESC steering gain (§5j step 4).
+
+**Known limits (do not count as failures of the run):** a ball resting against a wall cannot be seated in the V notch
+(the car drives past it; put the ball back by hand); an obstacle that appears from behind the ball only ~1.5 m ahead
+cannot be dodged with the ball held.
+
+**Watch for and note the time (`date +%T`) of:** the ball leaving the notch (where: dodge, after a dodge, corner, straight;
+speed); an obstacle vanishing in Foxglove in front of the car; the car standing > 2 s with free space ahead; weaving.
+
+**Send:** both bag folders, logs, which runs used which params, the noted times.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |
