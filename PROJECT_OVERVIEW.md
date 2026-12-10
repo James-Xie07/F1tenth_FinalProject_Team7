@@ -235,7 +235,9 @@ car_fast (1.0 m/s) does 86.8 s without losing the ball and car_fastest (1.5) 79.
 fast setting. With obstacles every lap failed at first (0/6 at every speed; the old channel pusher had 11/11 in E36): the
 notch lets the ball go at yaw rates and braking the channel tolerated. `config/car_notch.yaml` (slow to 0.3 m/s near
 obstacles, return to the path gradually after a dodge, lead the speed loop) finishes 3/6 at 0.5 m/s with 0 collisions
-(clips `videos/51-53`). A ball resting against a wall cannot be seated in the notch at all.
+(clips `videos/51-53`). On the 115-scenario suite with the notch and the LiDAR detector: 48 % vs the original
+controller's 29 %, static-obstacle collision runs 7 vs 59 (E42); 5 of those 7 are obstacles wider than 0.8 m, which the
+LiDAR detector ignores by design. A ball resting against a wall cannot be seated in the notch at all.
 
 **Still to record:** a full obstacle lap on video with the current settings, and the car_notch A/B (REAL_CAR_GUIDE §5k).
 

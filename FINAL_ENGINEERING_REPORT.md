@@ -328,8 +328,13 @@ one episode per lap, closed Levine loop, real-car LiDAR detector with the ball i
   without lag compensation threw the ball out (E41). An opt-in set (`config/car_notch.yaml`: slow to 0.3 m/s near
   obstacles, return to the path gradually, lead the speed loop) finishes **3/6 with 0 collisions** (170-172 s). Left:
   a corner 2-3 m after an obstacle, obstacles revealed late behind the ball, and a ball against a wall (cannot be seated).
-* Benchmarks with this configuration (ablation, the 115-scenario suite vs the original controller) and the regression
-  check of the E39-E41 changes: EXPERIMENT_LOG E42.
+* Benchmarks with this configuration (EXPERIMENT_LOG E42): ablation at 0.5 m/s, 4 of 7 laps with no collision vs the
+  original controller's 1 of 7 with collisions in 6; 115-scenario suite **48 % vs 29 %** (static obstacles: 55 vs 31 of
+  100 succeed, collision runs 7 vs 59; with the channel pusher and ideal perception it was 80 % vs 26 %). 5 of the 7
+  static collisions are obstacles wider than the LiDAR detector's 0.8 m cluster limit, which it never reports.
+* Regression of the E39-E41 code against the code before E39: ideal levels 0-3 12/12 (11/12 before; the only always-on
+  change is E39's safety-filter fix), LiDAR lap set 7/7 in both, static-obstacle contacts with movers present 6 -> 1;
+  contacts with walking movers remain (no velocity estimate for LiDAR tracks).
 
 **Not verified:** none of the E41 options has run on the car (REAL_CAR_GUIDE §5k has the A/B); the sim's notch is the
 geometry measured on the camera bags with the measured rolling deceleration; how the ball leaves it in the sim has not

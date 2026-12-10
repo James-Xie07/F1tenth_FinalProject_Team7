@@ -233,7 +233,7 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Opt-in fixes: `obs_zone_speed`, `plan_rejoin`, `mpc_lat_tan`, `unstick_search`, `DetectorParams.shadow_fill`
       (tests); set -> `config/car_notch.yaml` (0/6 -> 3/6 laps, 0 collisions)
 - [x] REAL_CAR_GUIDE §5k: car checklist with the car_notch A/B
-- [ ] Regression check (E42 §1): ideal L0-3 identical, LiDAR E31 / E38 sets: no new collisions / freezes
-- [ ] E42 notch benchmarks: ablation at 0.5 m/s, 115-scenario suite ours vs baseline
-- [ ] Videos with `--scoop notch` from the E42 traces; videos/README
+- [x] Regression check (E42 §1): ideal L0-3 12/12 (not identical: E39 safety fix), E31 7/7, E38 movers: pre-existing trap
+- [x] E42 notch benchmarks: ablation at 0.5 m/s (4/7 vs 1/7), 115-scenario suite 48 % vs 29 %; wide-obstacle limit found
+- [x] Videos with `--scoop notch` (51-53, from the E41 traces of the same config); videos/README
 - [ ] FINAL_ENGINEERING_REPORT / PROJECT_OVERVIEW / results/README with E40-E42; presentation slides

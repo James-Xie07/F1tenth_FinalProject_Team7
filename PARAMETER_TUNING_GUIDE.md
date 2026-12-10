@@ -44,6 +44,7 @@ anything below it pointless.
 | 11 | **Controller timing on the car's computer** | `control_period` 0.05; MPC `mpc_dt` 0.1 / `mpc_horizon_s` 2.0 | sim | The MPC + planner must finish well inside 50 ms; check the `/drive` rate (`ros2 topic hz /drive` ≈ 20 Hz). In the ROS simulator on this PC it was only ~10 Hz. If it's slow: `mpc_horizon_s` 1.5, or `control_period` 0.08. |
 | 12 | **Safety margin to the ball limits** | `hold_margin` (0.75) | tuning | Fraction of the measured rolling deceleration the car may use for braking and turning. Lower = gentler and safer, but slower. |
 | 13 | **Unstick (reverse) manoeuvre** | `unstick_time` 2.0, `unstick_dist` 0.7, `unstick_speed` 0.3; ball_push_node `allow_reverse` (true) | sim-tuned | The car backs up 0.7 m when wedged. Before 2026-12-02 the ROS node clipped the reverse speed to 0, so on the car it stood still and only turned its wheels. Keep the space behind it clear; set `unstick_time` 0 or `allow_reverse: false` to disable. |
+| 10b | **Widest obstacle the LiDAR reports** | `max_size` (cluster), `max_track_radius` (lidar_obstacle_node) | 0.8 m, 0.5 m (code defaults, not in ball.yaml) | Anything wider is treated as an unmapped wall / a person and never reported: a box across the corridor is invisible and the car drives into it (E42 §3: 5 of 7 static collisions in the suite). Raise to 2.0 / 1.0 only for wide obstacles, and check for phantoms on the walls (E28). |
 
 ### Tier 2b: keeping the ball in the V notch (real-car rounds E39-E40; all opt-in `Config` fields, set in `config/ball.yaml`)
 

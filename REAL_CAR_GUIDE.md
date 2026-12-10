@@ -597,7 +597,11 @@ still loses the ball there: the held ball lets the car brake at only ~0.1 m/s²)
 
 **Known limits (do not count as failures of the run):** a ball resting against a wall cannot be seated in the V notch
 (the car drives past it; put the ball back by hand); an obstacle that appears from behind the ball only ~1.5 m ahead
-cannot be dodged with the ball held.
+cannot be dodged with the ball held. **Use obstacles narrower than ~0.8 m as the LiDAR sees them** (boxes, chairs, bags):
+the LiDAR detector ignores anything wider (`max_size` 0.8 m, so unmapped walls and people are not obstacles), so a board
+or a row of boxes across the corridor is invisible and the car drives into it (sim, EXPERIMENT_LOG E42 §3). If the course
+needs one, add `max_size: 2.0` and `max_track_radius: 1.0` to lidar_obstacle_node in ball.yaml and watch Foxglove for
+phantom obstacles on the walls first.
 
 **Watch for and note the time (`date +%T`) of:** the ball leaving the notch (where: dodge, after a dodge, corner, straight;
 speed); an obstacle vanishing in Foxglove in front of the car; the car standing > 2 s with free space ahead; weaving.

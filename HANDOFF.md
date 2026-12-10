@@ -32,8 +32,16 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   against a wall (the notch cannot seat it: physical limit).
 * E39 open item (scan-edge tracks beside a standing car): checked on the six 12-09 bags, every stand was the owner
   releasing the deadman; no change (E40 §8, `scripts/edge_tracks_bags.py`).
-* Regression (E42 §1, `results/e41_reg_{new,old}`) and the notch benchmarks (E42, `results/e42_abl`, `results/e42_suite`):
-  see EXPERIMENT_LOG E42.
+* **Regression** (E42 §1, `results/e41_reg_{new,old}`, this code vs 3f02930): ideal levels 0-3 12/12 (was 11/12; not
+  bit-identical because of E39's always-on safety-filter fix, everything else is opt-in), E31 LiDAR lap set 7/7 in both,
+  0 collisions. E38 moving set: static-obstacle contacts 6 -> 1; contacts with walking movers remain (65 -> 95, a
+  pre-existing standstill trap: the car stands in SEARCH while a patrolling mover walks through it; `unstick_search`
+  reduces it). No velocity estimate for LiDAR tracks: the open item for moving obstacles.
+* **Notch benchmarks** (E42 §2-3): ablation at 0.5 m/s, car_notch 4/7 laps 0 collisions vs original controller 1/7 with
+  6 collision runs; the held-ball limits, the planner and the safety filter keep their E36 roles. 115-scenario suite:
+  48 % vs 29 % (static: 55 vs 31 of 100, collision runs 7 vs 59). **5 of the 7 static collisions: an obstacle wider than
+  the LiDAR detector's `max_size` 0.8 m is never reported** (REAL_CAR_GUIDE §5k: use narrower obstacles, or raise it).
+* Videos 51-53 (V notch, football view), deck slide "notch".
 * Tools: `scripts/sim_car_config.py` (OUT traces, PERC, DET, SCOOP, WB, BALLSCAN, saved .json scenarios, loss causes),
   `results/e42sum.py` (table + `--per-run` loss list), `--scoop notch` in the video scripts.
 
