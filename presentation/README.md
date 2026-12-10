@@ -1,6 +1,6 @@
 # Presentation (10 min): AnCARa Messi — obstacle-aware ball dribbling
 
-**Deck:** https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 (Slides artifact, 25 slides, speaker notes on every slide; edit it
+**Deck:** https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 (Slides artifact, 26 slides, speaker notes on every slide; edit it
 in the browser, or download as PowerPoint / PDF from its share menu). Owner-private until shared.
 
 * `deck_source/project/` — the deck's files as published (deck.json, deck.css, one HTML file per slide), for reference.
