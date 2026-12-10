@@ -1,0 +1,24 @@
+<section id="notch" class="tight">
+<p class="eyebrow">Results · the real pusher</p>
+<h2>The car’s pusher is a V notch, and it holds the ball far less</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 680px; gap:10px;">
+<img class="gif" src="/_blob/06eefdefd4a057983af517406a4205af" alt="Football view, simulation with the car's own settings and the V-notch pusher at 0.5 m/s: the car slows to 0.3 m/s before each defender and passes 12 of the 14 obstacles with the ball in the notch" style="width:680px; height:383px;">
+<p class="cap" style="margin-top:0;">Simulation, the car’s own settings, V notch: slows to 0.3 m/s near each obstacle, back to the path gently after a dodge.</p>
+<img class="gif" src="/_blob/9949f6356143e6b61a8830f03f27531f" alt="Football view, simulation failure with the V notch: after passing a defender the car speeds up, cannot brake enough for the corner with the ball held, and the ball rolls out of the notch" style="width:360px; height:203px;">
+<p class="cap" style="margin-top:0;">Still lost: a corner just after an obstacle.</p>
+</div>
+<div class="col" style="gap:20px;">
+<table class="restab">
+<tr><th style="width:62%;">Simulation, car settings, V notch</th><th>Result</th></tr>
+<tr><td>Empty lap, car_fast (1.0 m/s)</td><td class="good">86.8 s, 0 losses</td></tr>
+<tr><td>Empty lap, car_fastest (1.5 m/s)</td><td>79.5 s, 4 losses</td></tr>
+<tr><td>6 obstacle laps, 0.5 m/s, car settings</td><td>0 / 6</td></tr>
+<tr><td>+ slow near obstacles, gentle rejoin, lag compensation</td><td class="good">3 / 6, 0 collisions</td></tr>
+<tr><td>115 Levine scenarios: ours vs original</td><td><span class="good">48 %</span> vs 29 %, static collision runs 7 vs 59</td></tr>
+</table>
+<p class="why"><b>Why:</b> its 33° walls hold the ball sideways only while it is pressed in, so turning costs extra budget: x_b·ω² + tan 33°·|v·ω| + a_brake ≤ μ. Dodges that the old channel model tolerated throw the ball out, and a ball resting against a wall cannot be seated at all.</p>
+</div>
+</div>
+<aside>The real pusher (45 s). The car sessions showed that the pusher is a V notch, not the channel we had modelled. Its walls hold the ball sideways only while it is pressed in, so every turn costs extra from the same small budget. With the car's own settings and the notch, the empty lap still works, fastest without losses at 1 m/s, but at first every obstacle lap failed in simulation. Slowing down near obstacles, rejoining the path gently after a dodge, and compensating the speed loop so the car really brakes for corners brought it to 3 of 6 laps with no collisions. What is still lost: a corner just after an obstacle, where the held ball does not let the car brake in time. On the full 115-scenario suite with the notch and the LiDAR detector we succeed in 48 percent against the original controller’s 29, with 7 colliding static runs against 59; five of those seven are obstacles wider than the LiDAR detector accepts.</aside>
+</section>

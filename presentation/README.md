@@ -1,6 +1,6 @@
 # Presentation (10 min): AnCARa Messi — obstacle-aware ball dribbling
 
-**Deck:** https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 (Slides artifact, 24 slides, speaker notes on every slide; edit it
+**Deck:** https://claude.ai/artifact/R2rLesXtp8MZBR63cSrEk5 (Slides artifact, 25 slides, speaker notes on every slide; edit it
 in the browser, or download as PowerPoint / PDF from its share menu). Owner-private until shared.
 
 * `deck_source/project/` — the deck's files as published (deck.json, deck.css, one HTML file per slide), for reference.
@@ -11,6 +11,8 @@ in the browser, or download as PowerPoint / PDF from its share menu). Owner-priv
   index.json per bag, every 2nd frame); the extraction step is not in the repo (`ros2 bag` → png, see EXPERIMENT_LOG E37).
 * Football view: cover = `videos/50_*` (full Levine lap, static + moving); "reel" slide after the demo = `46_*` and `47_*`; made with
   `ball_dribble/scripts/make_football_video.py` (see videos/README).
+* Slide "notch" (after "On the real car", added 2026-12-10): the V-notch pusher in the car-stack sim, clips `videos/51_*`
+  and `52_*`, numbers from EXPERIMENT_LOG E40 §9, E41, E42.
 * Other clips are from `videos/` (40, 41, 31, 36, 38, 42, 39, 45, 23, 35, 24, 14) and real camera frames from
   `ball_dribble/test/data/cam_frames`.
 

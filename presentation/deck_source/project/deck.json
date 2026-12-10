@@ -1,15 +1,1 @@
-{"v":5,"createdOnFiles":{"v":1,"at":"2026-12-09T08:30:04Z"},"lists":"css","format":{"v":1,"shared":["project/deck.css"]},
-"title":"AnCARa Messi — Obstacle-Aware Ball Dribbling with an F1TENTH Car",
-"cover":"cover",
-"order":["cover","problem","hard","proposal","system","pipeline","ballhold","planner","mpc","safety","perception","evaluation","levine","demo","reel","world","worlddemos","car","ablation","ablation2","kicking","kickdemos","failures","challenges","conclusion"],
-"sections":{
-"s1":{"description":"The problem: dribble a ball round a track fast, with obstacles, and why the scoop makes it hard","start":"cover"},
-"s2":{"description":"Methodology: system, the held-ball constraint, planner, MPC, safety filter, perception, evaluation","start":"system"},
-"s3":{"description":"Results against the original controller, in simulation, on 23 circuits and on the car","start":"levine"},
-"s4":{"description":"Ablations: what each part of the method contributes","start":"ablation"},
-"s5":{"description":"Extensions we tested, failures we observed, challenges and next steps","start":"kicking"}},
-"faces":{
-"space-grotesk":{"family":"Space Grotesk","href":"https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap"},
-"inter":{"family":"Inter","href":"https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"},
-"jetbrains-mono":{"family":"JetBrains Mono","href":"https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"}},
-"designSystems":[]}
+{"v":5,"createdOnFiles":{"v":1,"at":"2026-12-09T08:30:04Z"},"lists":"css","format":{"v":1,"shared":["project/deck.css"]},"title":"AnCARa Messi — Obstacle-Aware Ball Dribbling with an F1TENTH Car","cover":"cover","order":["cover","problem","hard","proposal","system","pipeline","ballhold","planner","mpc","safety","perception","evaluation","levine","demo","reel","world","worlddemos","car","notch","ablation","ablation2","kicking","kickdemos","failures","challenges","conclusion"],"sections":{"s1":{"description":"The problem: dribble a ball round a track fast, with obstacles, and why the scoop makes it hard","start":"cover"},"s2":{"description":"Methodology: system, the held-ball constraint, planner, MPC, safety filter, perception, evaluation","start":"system"},"s3":{"description":"Results against the original controller, in simulation, on 23 circuits and on the car","start":"levine"},"s4":{"description":"Ablations: what each part of the method contributes","start":"ablation"},"s5":{"description":"Extensions we tested, failures we observed, challenges and next steps","start":"kicking"}},"faces":{"space-grotesk":{"family":"Space Grotesk","href":"https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap"},"inter":{"family":"Inter","href":"https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"},"jetbrains-mono":{"family":"JetBrains Mono","href":"https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"}},"designSystems":[]}
