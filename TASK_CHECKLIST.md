@@ -238,6 +238,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Videos with `--scoop notch` (51-53, from the E41 traces of the same config); videos/README
 - [x] FINAL_ENGINEERING_REPORT §5 / PROJECT_OVERVIEW / results/README with E40-E42; PARAMETER_TUNING_GUIDE (speed configs,
       LiDAR max_size); presentation: new slide "notch" + car slide pointer (repo copy presentation/deck_source)
+- [x] Owner request: moving obstacles with the V notch on 5 tracks, test only (E43: LiDAR 0/27, with velocities 5/27;
+      static obstacles handled, movers hit or walk into the stopped car; clips 54-60)
 - [ ] Owner: car runs per REAL_CAR_GUIDE §5k (plain 0.5 vs car_notch.yaml A/B, car_fast, car_fastest empty loop)
 - [ ] Open (only if the car needs it): LiDAR obstacles wider than max_size 0.8 m are never reported (E42 §3); corner
       2-3 m after an obstacle (E41)

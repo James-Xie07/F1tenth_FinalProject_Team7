@@ -42,6 +42,10 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
   48 % vs 29 % (static: 55 vs 31 of 100, collision runs 7 vs 59). **5 of the 7 static collisions: an obstacle wider than
   the LiDAR detector's `max_size` 0.8 m is never reported** (REAL_CAR_GUIDE §5k: use narrower obstacles, or raise it).
 * Videos 51-53 (V notch, football view), deck slide "notch".
+* **Moving obstacles with the V notch** (E43, test only, owner request): 27 scenarios on Levine, race2, stf1aut, stwall1,
+  stspielberg. LiDAR detector 0/27 (the car drives into crossing movers: no velocity), ideal perception with velocities
+  5/27 (mostly movers walking into the stopped car; dodging a mover throws the ball out of the notch). Static obstacles:
+  5 / 2 contact episodes in 54 runs. Clips 54-60.
 * Tools: `scripts/sim_car_config.py` (OUT traces, PERC, DET, SCOOP, WB, BALLSCAN, saved .json scenarios, loss causes),
   `results/e42sum.py` (table + `--per-run` loss list), `--scoop notch` in the video scripts.
 
