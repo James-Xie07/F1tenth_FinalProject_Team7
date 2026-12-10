@@ -91,3 +91,16 @@ LAP at 0.8 m/s with the real-car LiDAR detector (`--perception lidar --lidar-det
 | `e36_lidar4m` | LiDAR obstacle detection range 4 m (instead of 8 m) |
 | `e36_no_unstick` | `unstick_time=0`: no reverse when wedged |
 | `e36_no_reserve` | `profile_brake_scale=1, hold_margin=1`: speed profile uses the whole ball-hold budget |
+
+### E40-E42 (2026-12-10): the real pusher (V notch) and the car's own parameter stack, SIMULATION ONLY
+`scripts/sim_car_config.py`: config/ball.yaml + car_obstacles.yaml + an extra yaml / key=value (`BASELINE` = the original
+controller), V-notch pusher, plant wheelbase 0.47 + VESC deadband 0.2, real-car LiDAR detector with the ball in the scan.
+Output: one JSON line per episode (with `losses`: time, speed, yaw rate, nearest obstacle, cause), traces in `<name>/`
+(git-ignored). Tables: `python3 results/e42sum.py <folder> [--per-run]`.
+| Folder | What |
+|---|---|
+| `e40_speed/` | E40 §9 speed sweep (`run_e40_speed.sh`): empty lap + lap5x2 s0-s5 per config: `v05` (car_obstacles), `car_lap`, `car_fast`, `car_fastest`, `top20` (car_fastest at 2.0 m/s), `*_nolat` (profile_lat_tan 0) |
+| `e41_dev/` | E41 dev chain at 0.5 m/s on lap5x2 s0-s5: `v05_oz` (obs_zone_speed 0.3), `v05_ozrj` (+ plan_rejoin 0.10), `v05_ozrjlc` (+ mpc_lag_comp = config/car_notch.yaml), `v05_ozrjlcsf` (+ shadow_fill), `v05_rj`, `v05_us` (unstick_search); `wall/`: ball-against-the-wall pickups (`scripts/make_wall_scenarios.py`, 0/12) |
+| `e41_reg_new/`, `e41_reg_old/` | E42 §1 regression (`run_e41_regression.sh`): this code vs 3f02930 (before E39): improved + ideal perception levine2nd levels 0-3 seeds 0-2 (`ideal_l03`); LAP 0.8 m/s with the LiDAR car detector on the E31 lap set (`e31set`) and the E38 moving set (`e38set`) |
+| `e42_abl/` | E42 ablation at 0.5 m/s (`run_e42_notch.sh` A): empty lap + lap5x2 s0-s5; `full` = car_notch.yaml, `baseline`, `no_planner`, `no_safety`, `no_ballhold`, `no_lattan`, `yaw_from_hold` |
+| `e42_suite/` | E42 115-scenario Levine suite at 0.5 m/s (`run_e42_notch.sh` B): `ours` (car_notch.yaml) vs `baseline` |

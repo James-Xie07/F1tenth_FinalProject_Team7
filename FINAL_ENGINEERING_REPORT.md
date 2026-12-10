@@ -302,3 +302,35 @@ pre-fix rows are in `r3_final/pre_plant_fix/`; `results/speed_fix_v*`).
 * **Live ROS simulator:** a callback starvation in `ball_push_node` made it forget the obstacles under load
   (collisions in live runs only); fixed; live level 3/4 runs: 0 collisions.
 * Videos of successes and failures: `videos/` (see its README).
+
+## 5. Real car (E28-E40) and the V-notch pusher in simulation (E40-E42)
+
+**On the car** (the owner drove; every round was replayed from its bags through the current code before anything changed;
+details: PROJECT_OVERVIEW §5 "Real car", EXPERIMENT_LOG E28-E40):
+* E28-E31: the LiDAR saw the ball as an obstacle, stale obstacles, reverse clipped to 0, the VESC deadband (~0.2 m/s),
+  phantom balls in walls -> ball exclusion, obstacle clearing, `min_drive_speed` 0.3, `ball_wall_reject`.
+* E37: ghost balls, camera pitch ~15.5° not 19°, half the frames dropped -> `detector: robust`, camera pose from the
+  floor, reliable image QoS.
+* E39: **the pusher is a V notch** (walls at 33°, tips ±6.6 cm, apex 0.50 m), not the channel modelled until then. A ball
+  beside the notch was counted as held; the car froze beside a LiDAR track overlapping its footprint; the car turns ~0.7x
+  the commanded steering (effective wheelbase 0.47) -> held box = notch only, reachable approach, PF-jump follow, held-ball
+  yaw limit 0.30 rad/s, safety filter ignores the current pose.
+* E40: obstacles vanished up close (detector "moving zones") -> `moving_zone_scans 0`, `large_reseed`; corner losses with
+  the camera seeing the ball seated -> `seat_from_camera`; `v_min` 0.3; the notch holds the ball sideways only while it is
+  pressed in -> `profile_lat_tan` 0.64.
+
+**Simulation with the car's own parameter stack and the V notch** (`scripts/sim_car_config.py`; all numbers below are
+one episode per lap, closed Levine loop, real-car LiDAR detector with the ball in the scan):
+* Speed (E40 §9): empty lap car_fast (1.0 m/s) 86.8 s with no ball loss; car_fastest (1.5) 79.5 s with 4 losses; 2.0 m/s
+  78.7 s. The corners and the held-ball braking (0.11-0.135 m/s²) set the lap time, not the top speed.
+* Obstacle laps: **0/6 at every speed** with the E40 settings (with the old channel pusher, E36: 11/11 at 0.8 m/s). The
+  notch tolerates much less: dodges at 0.5 m/s, a plan snapping back to the path at a corner, and too little braking
+  without lag compensation threw the ball out (E41). An opt-in set (`config/car_notch.yaml`: slow to 0.3 m/s near
+  obstacles, return to the path gradually, lead the speed loop) finishes **3/6 with 0 collisions** (170-172 s). Left:
+  a corner 2-3 m after an obstacle, obstacles revealed late behind the ball, and a ball against a wall (cannot be seated).
+* Benchmarks with this configuration (ablation, the 115-scenario suite vs the original controller) and the regression
+  check of the E39-E41 changes: EXPERIMENT_LOG E42.
+
+**Not verified:** none of the E41 options has run on the car (REAL_CAR_GUIDE §5k has the A/B); the sim's notch is the
+geometry measured on the camera bags with the measured rolling deceleration; how the ball leaves it in the sim has not
+been compared with a recorded loss on the car.
