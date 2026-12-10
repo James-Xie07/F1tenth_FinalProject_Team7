@@ -6,7 +6,8 @@ spec BASELINE[,k=v] = the original controller (episode.baseline_config: MPC push
 same notch / plant / perception; it stalls below the VESC deadband from standstill: use BASELINE,min_drive_speed=0.3.  Environment: TMAX (s, default 200), JOBS (4), OUT (folder: also save traces/<scn>.npz and
 scenarios/<scn>.json in the benchmark layout, for make_football_video.py / report.py), PERC (lidar | ideal; ideal = the
 episode's range-limited obstacle perception, 8 m), DET (LiDAR detector overrides k=v,k=v on CAR_DETECTOR);
-diagnostics only: SCOOP (channel: the pusher modelled before E39), WB (plant wheelbase)."""
+diagnostics only: SCOOP (channel: the pusher modelled before E39), WB (plant wheelbase), BALLSCAN=0 (the LiDAR does not see the
+ball, as with a scan plane above it)."""
 import sys, json, os
 from multiprocessing import Pool
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,7 +59,11 @@ def det_params():
 def job(a):
     name, spec, scn_name, t_max = a
     parts = [s for s in spec.split(',') if s]
-    scn = scenario_from_name(scn_name)
+    if scn_name.endswith('.json'):                         # a saved scenario (e.g. results/<run>/scenarios/<name>.json)
+        from ball_dribble.scenarios import Scenario
+        scn = Scenario.load(scn_name)
+    else:
+        scn = scenario_from_name(scn_name)
     if parts and parts[0] == 'BASELINE':
         import yaml
         cfg = episode.baseline_config(scn, **{k: yaml.safe_load(v) for k, v in (q.split('=', 1) for q in parts[1:])})
@@ -77,7 +82,7 @@ def job(a):
     m, tr = episode.run(scn, cfg, scoop=scoop, scoop_apex=0.50 if scoop == 'notch' else None,
                        car_prm=CarParams(wheelbase=float(os.environ.get('WB', 0.47)), speed_deadband=0.2),
                        perception='lidar' if perc == 'lidar' else True,
-                       lidar_kw=dict(ball_in_scan=True, det=det_params()), stop_on_reach=True)
+                       lidar_kw=dict(ball_in_scan=os.environ.get('BALLSCAN', '1') != '0', det=det_params()), stop_on_reach=True)
     out = os.environ.get('OUT')
     if out:
         os.makedirs(out + '/traces', exist_ok=True); os.makedirs(out + '/scenarios', exist_ok=True)

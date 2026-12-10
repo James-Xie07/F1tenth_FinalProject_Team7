@@ -84,6 +84,8 @@ class DetectorParams:
                                    # zone" (0.5 m) for this many scans: new tracks there are born moving and dropped.  0 = no
                                    # zones.  OFF on the car (EXPERIMENT_LOG E40): every track born in a zone was dropped and
                                    # renewed the zone, so a static chair / backpack stayed invisible for seconds
+    shadow_fill: float = 0.0       # > 0: a cluster bordering a nearer return (the held ball's shadow straight ahead) is
+                                   # extended this far [m] behind it, so its circle covers the hidden side (E41, sim)
     large_reseed: bool = False     # a confirmed track whose circle grows beyond max_track_radius restarts from its latest
                                    # detection (stays reported) instead of being dropped, and tracks are not merged into a
                                    # circle larger than max_track_radius.  ON on the car (E40): chairs seen from new
@@ -172,6 +174,8 @@ class LidarObstacleDetector:
             if len(c) < p.min_points:
                 continue
             q = pts[c]
+            if p.shadow_fill > 0:
+                q = self._fill_shadow(q, idx[c], ranges, angles, lidar_pose)
             span = float(np.max(np.hypot(*(q[:, None, :] - q[None, :, :]).transpose(2, 0, 1))))
             st['clusters'] += 1
             if span > p.max_size:
@@ -203,6 +207,26 @@ class LidarObstacleDetector:
             away /= max(float(np.hypot(*away)), 1e-6)
             dets.append((m + away * (rad - p.radius_pad) * 0.8, rad, q))
         return dets
+
+    def _fill_shadow(self, q, ia, ranges, angles, lidar_pose):
+        """A cluster whose end beam borders a nearer return (the held ball shadows ~13 deg straight ahead, or another
+        object) may go on behind it: add points at the cluster's edge range on up to shadow_fill metres of the hidden
+        beams, so its circle covers that side too (E41).  Returns the points."""
+        p = self.p
+        da = abs(float(angles[1] - angles[0]))
+        extra = []
+        for end, step in ((ia[0], -1), (ia[-1], 1)):
+            r_e = float(ranges[end])
+            nb = [end + step, end + 2 * step]
+            if not any(0 <= j < len(ranges) and np.isfinite(ranges[j]) and ranges[j] < r_e - 0.15 for j in nb):
+                continue
+            for k in range(1, int(math.ceil(p.shadow_fill / max(da * r_e, 1e-3))) + 1):
+                j = end + step * k
+                if not (0 <= j < len(ranges) and np.isfinite(ranges[j]) and ranges[j] < r_e - 0.15):
+                    break                                        # the shadow ends: that beam sees past or onto the object
+                a = lidar_pose[2] + angles[end] + step * k * da
+                extra.append((lidar_pose[0] + r_e * math.cos(a), lidar_pose[1] + r_e * math.sin(a)))
+        return np.vstack([q, np.asarray(extra, float)]) if extra else q
 
     def update(self, ranges, angles, lidar_pose, ball_xy=None, t=None):
         """One scan -> list of confirmed static obstacles (Obstacle circles, map frame).  t: scan time [s] (default: scans

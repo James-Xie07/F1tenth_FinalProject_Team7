@@ -158,6 +158,8 @@ class Config:
     avoid_wall_margin: float = 0.04    # planner: clearance between the car footprint and the walls [m]
     avoid_tight_scale: float = 0.4     # planner: margin scale tried before declaring a passage blocked
     tight_speed: float = 0.3           # speed cap while the plan only fits with the reduced margins [m/s]
+    obs_zone_speed: float = 0.0        # > 0: PUSH speed cap while an obstacle within 1.5 m of the base path is less than
+    obs_zone_dist: float = 3.0         # obs_zone_dist ahead of the ball (until 1 m behind it) [m/s, m] (E41: V notch)
     avoid_kappa_speed: bool = False    # planner: near the car, dodges may only curve as much as the ball-held yaw-rate limit
                                        # allows at the current speed (avoid_kappa alone is tuned for 0.5 m/s)
     avoid_dp_order: int = 1            # planner DP: 1 = lateral slope only, 2 = curvature-aware (coarse stations)
@@ -1702,6 +1704,16 @@ class BallPusher:
                 if self.plan is not None and self.plan.get('tight'):
                     v_target = min(v_target, cfg.tight_speed)                  # little room: go slowly
                     self.kick_plan = None
+                if cfg.obs_zone_speed > 0 and self.obstacles:
+                    # E41: dodges at full speed throw the ball out of the V notch (its yaw rates scale with speed and the
+                    # held ball lets the car brake at only ~0.1 m/s^2): slow down while an obstacle beside the path is
+                    # within obs_zone_dist ahead of the ball, until it is 1 m behind
+                    for o in self.obstacles:
+                        s_o, e_o = self.base_path.project(np.asarray(o.center(t), float))[:2]
+                        d_o = self._dist_ahead(s_bb, float(s_o))
+                        if -1.0 < d_o < cfg.obs_zone_dist and abs(float(e_o)) < 1.5:
+                            v_target = min(v_target, cfg.obs_zone_speed)
+                            break
                 if cfg.kick_mode:
                     self._kick_consider(t, s_bb, v)
                     if (self.kick_plan is not None and 's_commit' in self.kick_plan and not self.kick_plan.get('committed')

@@ -125,3 +125,57 @@ def test_notch_lateral_hold_term_in_the_speed_profile():
     dec = (v ** 2 - np.roll(v, -1) ** 2) / (2 * seg)
     ok = steady & np.roll(steady, -1)
     assert np.all((dec + need)[ok] <= P.budget() * 1.02 + 1e-6)
+
+
+def _push_speed_past_an_obstacle(**kw):
+    """Along the path at 0.5 m/s with the ball seated in the notch, an obstacle 0.6 m beside the path 2.5 m ahead of the
+    ball: the speed commands."""
+    p = BallPusher(Config(path_file=PATH, obstacle_mode=True, **NOTCH, **kw))
+    bp = p.base_path
+    s_b = 21.5
+    xy, yaw = np.asarray(bp.at(s_b + 2.5)[0], float), float(bp.at(s_b + 2.5)[1])
+    p.set_obstacles([Obstacle('circle', *(xy + 0.6 * np.array([-math.sin(yaw), math.cos(yaw)])), radius=0.15)], 0.0)
+    t, v, vs = 0.0, 0.5, []
+    p.v_cmd = 0.5
+    for _ in range(30):
+        b, yaw = np.asarray(bp.at(s_b)[0], float), float(bp.at(s_b)[1])
+        rear = b - 0.562 * np.array([math.cos(yaw), math.sin(yaw)])
+        p.observe(t, (0.562, 0.0))
+        v, _ = p.update(t, (rear[0], rear[1], yaw), v)
+        vs.append(v)
+        t += 0.05
+        s_b += 0.05 * v
+    return np.array(vs), p.mode
+
+
+def test_obstacle_zone_speed_caps_push_speed_near_obstacles():
+    off, m_off = _push_speed_past_an_obstacle()
+    on, m_on = _push_speed_past_an_obstacle(obs_zone_speed=0.3, obs_zone_dist=3.0)
+    assert m_off == m_on == 'PUSH'
+    assert off[-5:].min() > 0.45                                # default: no cap
+    assert on[-5:].max() < 0.31                                 # opt-in: down to 0.3 m/s (gently: the ball is held)
+
+
+def test_shadow_fill_covers_the_side_of_an_obstacle_hidden_behind_the_ball():
+    """The held ball (0.29 m ahead of the LiDAR) shadows ~13 deg straight ahead: an obstacle half behind it is fitted from
+    its outer part only and its circle misses the hidden side (by 16 cm here); shadow_fill covers it (E41)."""
+    class Corridor:
+        def dist(self, x, y):
+            return np.maximum(1.0 - np.abs(np.asarray(y, float)), 0.0)
+
+    obs = Obstacle('circle', 2.2, -0.10, radius=0.15)
+    stick = {}
+    for fill in (0.0, 0.15):
+        rng = np.random.default_rng(0)
+        det = LidarObstacleDetector(Corridor(), DetectorParams(**{**CAR_DETECTOR, 'shadow_fill': fill}))
+        for x in np.arange(0.0, 1.0, 0.05):
+            ball = Obstacle('circle', x + 0.29, 0.0, radius=0.0335)
+            pose = (x, 0.0, 0.0)
+            out = det.update(simulate_scan(pose, det.walls, [obs, ball], 0.0, det.lidar, rng), scan_angles(det.lidar),
+                             pose, (ball.x, ball.y))
+        o = min(out, key=lambda q: math.hypot(q.x - obs.x, q.y - obs.y))
+        th = np.linspace(0.0, 2.0 * math.pi, 72)
+        stick[fill] = max(math.hypot(obs.x + 0.15 * math.cos(a) - o.x, obs.y + 0.15 * math.sin(a) - o.y) - o.radius
+                          for a in th)
+    assert stick[0.0] > 0.1                                     # default: the hidden side sticks out of the circle
+    assert stick[0.15] < 0.01                                   # shadow_fill: covered

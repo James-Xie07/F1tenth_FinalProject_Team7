@@ -5,7 +5,7 @@
 # OLD=<worktree of 3f02930>  (git worktree add --detach $OLD 3f02930)
 cd "$(dirname "$0")/.."
 PY=${PY:-$HOME/roboracer_ws/.venv/bin/python3}
-while pgrep -f run_e40_speed.sh > /dev/null; do sleep 30; done      # never two sweeps at once
+while pgrep -f 'run_e40_speed.sh|devq[34].sh' > /dev/null; do sleep 30; done      # never two sweeps at once
 L31="levineclosed_lap0x0_s0"; for i in 0 1 2 3 4 5; do L31="$L31 levineclosed_lap5x2_s$i"; done
 L38=""; for i in 0 1 2 3 4 5 6 7; do L38="$L38 levineclosed_lap5x2d3_s$i"; done
 V="--set max_speed=0.8 --set mpc_max_speed=0.8 --set chase_speed=0.9"
