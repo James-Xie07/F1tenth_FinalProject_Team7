@@ -104,6 +104,9 @@ config/car_lap.yaml).
 | `48_football_zandvoort_1.5ms_past_6_defenders.gif` | Football view, Zandvoort capped at 1.5 m/s (`e34_obs_simmax_v1.5`, `lap4x2d4_s0`, t 97-118 s): past 6 defenders. x2 |
 | `49_football_zandvoort_dodges_running_defender.gif` | Football view, same run, t 185-192 s: a moving obstacle (a running defender) crosses the track and the car goes round it. Real time |
 | `50_football_full_levine_lap_static_and_moving_defenders.gif` | **Full Levine lap, football view (E38):** `e38_levine_dyn_ideal`, `levineclosed_lap5x2d3_s7`: 14 static + 3 moving obstacles (trails show the movers), car config at 0.8 m/s, **ideal obstacle perception** (with the LiDAR detector, which has no velocity estimate, all 8 such laps had contacts with movers): 81.8 s, 0 contacts, ball within 2 cm of the scoop throughout. Minimap of the whole loop; ends in a goal (posts, crossbar, net; goal line at the near edge of the target circle) with "GOAL!". x4 |
+| `51_football_v_notch_0.5ms_slows_past_12_defenders.gif` | **The real pusher (V notch), the car's own parameter stack + `config/car_notch.yaml` (E41)**: `results/e41_dev/v05_ozrjlc`, `levineclosed_lap5x2_s4`, t 0-150 s (12 of the 14 obstacles), real-car LiDAR detector (ball in the scan), plant wheelbase 0.47 + VESC deadband. The car slows to 0.3 m/s ~3 m before each defender and speeds up 1 m past it; no contact, ball in the notch for the whole clip (that lap later lost the ball twice near the end and still finished, 172 s). Minimap. x6 |
+| `52_FAIL_football_v_notch_corner_after_defender_ball_rolls_out.gif` | **FAIL, the main remaining loss with the V notch (E41):** `v05_ozrjlc`, `lap5x2_s5`, t 69-80 s: past the defender the car speeds back up to 0.5 m/s, then cannot brake to the corner speed with the ball held (~0.1 m/s²), swings on entry and the ball rolls out of the notch. x1.5 |
+| `53_FAIL_football_v_notch_ball_against_wall_cannot_be_seated.gif` | **FAIL, physical limit of the V notch (E41):** a ball resting against the wall (`results/e41_dev/wall`, `wall_s20_L`; 0/12 such scenarios): the notch's tips are 6.6 cm off the centre line and the car is 14 cm wide, so it cannot get the ball into the notch and drives past. x1.5 |
 
 Summary (EXPERIMENT_LOG E34): empty laps SIMMAX 23/23, 0 collisions; SIMMAXKICK 2/23 (kicks are chosen and released
 on 18 tracks, but the kicked ball is re-caught only 3 times in 22); obstacle laps at 5 m/s 2/16, capped at 1.5 m/s
@@ -125,7 +128,7 @@ Make more:
     cd ball_dribble
     python3 scripts/make_video.py <results dir> <scenario name> ../videos/<name>.gif --t0 <s> --t1 <s> --title "..."
 
-Football view (clips 46-49; same arguments; the camera follows the track direction; `--seed` changes the defenders'
+Football view (clips 46-53; same arguments, `--scoop notch` draws the real V-notch pusher (51-53), default the old channel; the camera follows the track direction; `--seed` changes the defenders'
 kits and numbers):
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_....gif --t0 3 --t1 22 --title "..."

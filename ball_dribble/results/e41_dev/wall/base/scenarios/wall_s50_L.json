@@ -1,0 +1,41 @@
+{
+ "name": "wall_s50_L",
+ "level": 0,
+ "family": "wall",
+ "seed": 0,
+ "map": "levineclosed",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/ball_path_levine2nd.csv",
+ "start_s": 48.0,
+ "target_s": 55.0,
+ "target_xy": [
+  4.695799189921541,
+  -21.43227994539183
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  9.883571377865383,
+  -26.131677464103333,
+  2.386791017873519
+ ],
+ "ball_xy": [
+  7.9102602242620055,
+  -25.32787261493553
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 4.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 90.0,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}
