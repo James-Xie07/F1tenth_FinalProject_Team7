@@ -230,7 +230,14 @@ which the ball left the notch (0.28-0.49 rad/s), braking (~0.9 m/s²), ball roll
 **Assumed / simulation only:** that the fixes of E39-E40 behave on the car as in the replays (the replays are open loop:
 the car moves as recorded); everything about obstacle laps at speed (the sweep below).
 
-**Still to record:** a full obstacle lap on video with the current settings (REAL_CAR_GUIDE §5j).
+**The V notch in simulation (E40 §9-E42, car's own parameter stack, `scripts/sim_car_config.py`):** on the empty loop
+car_fast (1.0 m/s) does 86.8 s without losing the ball and car_fastest (1.5) 79.5 s with 4 losses, so car_fast is the
+fast setting. With obstacles every lap failed at first (0/6 at every speed; the old channel pusher had 11/11 in E36): the
+notch lets the ball go at yaw rates and braking the channel tolerated. `config/car_notch.yaml` (slow to 0.3 m/s near
+obstacles, return to the path gradually after a dodge, lead the speed loop) finishes 3/6 at 0.5 m/s with 0 collisions
+(clips `videos/51-53`). A ball resting against a wall cannot be seated in the notch at all.
+
+**Still to record:** a full obstacle lap on video with the current settings, and the car_notch A/B (REAL_CAR_GUIDE §5k).
 
 ## 6. Ablation studies
 
