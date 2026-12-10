@@ -201,3 +201,17 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [ ] Owner: car runs + bags with the new config (REAL_CAR_GUIDE §5i)
 - [ ] LiDAR detector: tracks at the scan edge next to a standing car (the bags' phantom behind-right)
 - [ ] Benchmark suites with the notch scoop (after the car works; owner 2026-12-09)
+
+## Round 5f (owner message 2026-12-09 night: bags/Newer Run — 4 runs at 0.5 m/s, car_fast, car_lap; "obstacles disappear when the car gets close")
+- [x] Bags -> pickles (scripts/bag_to_run.py), detector replay on all six runs (EXPERIMENT_LOG E40)
+- [x] Obstacles vanishing up close: the detector's "moving zones" cascaded (573-896 drops per run): `moving_zone_scans: 0`,
+      `large_reseed: true` (config/ball.yaml, CAR_DETECTOR); replay: real objects near the car covered 51 % -> 93 %
+- [x] Corner losses: camera saw the ball seated while the PF-noisy map estimate said APPROACH (14-27 % of seated time):
+      `seat_from_camera: 0.25`; replay: PUSH while seated 62-96 % -> 92-100 %
+- [x] Corner speed: `v_min` 0.6 floor overrode the held-ball yaw limit (corners at 0.33-0.39 rad/s): `v_min: 0.3`
+- [x] Wheelbase: new bags give 0.47-0.54 effective (0.5-1.0 m/s): keep 0.47 (0.33 predicts heading 2x worse)
+- [x] Tests: test_real_car_fixes2.py (4), test_lidar_obstacles walking-person test updated to the new policy
+- [ ] Controller tick on the Jetson: 8-17 Hz (40-80 ms per tick; MPC ~30 ms): profile
+- [ ] car_fast "performed better": analysis + config/car_fastest.yaml (sim speed study with the notch + real steering)
+- [ ] Benchmark suites with the notch scoop (benchmark --scoop notch)
+- [ ] Docs: EXPERIMENT_LOG E40, HANDOFF, REAL_CAR_GUIDE §5j, knowledge docs

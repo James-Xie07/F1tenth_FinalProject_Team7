@@ -76,15 +76,24 @@ def test_ball_in_the_scan_is_not_an_obstacle():
 
 
 def test_walking_person_is_not_a_static_obstacle():
+    """A person walking across is not left behind as a smeared static obstacle.  With the moving zones (the old car
+    settings) the person is dropped altogether; with the car settings since E40 (no zones, oversized tracks restart from
+    their latest detection) they are an obstacle where they are NOW, never a wide smear across the corridor."""
     rng = np.random.default_rng(3)
     walls = Corridor()
-    det = _car_det(walls)
-    found = []
-    for k in range(60):                                                          # 0.15 m leg walking across at 1 m/s
-        leg = Obstacle('circle', 3.0, -0.8 + k * 0.025, radius=0.07)
-        found = det.update(simulate_scan((0.0, 0.0, 0.0), walls, [leg], 0.0, det.lidar, rng), scan_angles(det.lidar),
-                           (0.0, 0.0, 0.0))
-    assert found == []
+    for kw in (dict(moving_zone_scans=40, large_reseed=False), {}):
+        det = _car_det(walls, **kw)
+        found = []
+        for k in range(60):                                                      # 0.15 m leg walking across at 1 m/s
+            leg = Obstacle('circle', 3.0, -0.8 + k * 0.025, radius=0.07)
+            found = det.update(simulate_scan((0.0, 0.0, 0.0), walls, [leg], 0.0, det.lidar, rng), scan_angles(det.lidar),
+                               (0.0, 0.0, 0.0))
+        if kw:
+            assert found == []
+        else:
+            assert all(o.radius <= det.p.max_track_radius for o in found)
+            # every reported circle covers the leg's latest position: nothing is left behind on its path
+            assert all(math.hypot(o.x - leg.x, o.y - leg.y) < o.radius + leg.radius for o in found), found
     # a static obstacle is still found with the car settings
     det = _car_det(walls)
     o = Obstacle('circle', 3.0, 0.3, radius=0.1)

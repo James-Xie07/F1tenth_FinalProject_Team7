@@ -80,6 +80,14 @@ class DetectorParams:
                                    # confirmed is moving: dropped [m].  OFF on the car: a static box seen from changing
                                    # viewpoints shifts its single-scan centre by ~0.3 m and was dropped (E28: collision);
                                    # moving things are caught by max_track_radius instead
+    moving_zone_scans: int = 40    # a track dropped as moving / large (or seen through right after a hit) leaves a "moving
+                                   # zone" (0.5 m) for this many scans: new tracks there are born moving and dropped.  0 = no
+                                   # zones.  OFF on the car (EXPERIMENT_LOG E40): every track born in a zone was dropped and
+                                   # renewed the zone, so a static chair / backpack stayed invisible for seconds
+    large_reseed: bool = False     # a confirmed track whose circle grows beyond max_track_radius restarts from its latest
+                                   # detection (stays reported) instead of being dropped, and tracks are not merged into a
+                                   # circle larger than max_track_radius.  ON on the car (E40): chairs seen from new
+                                   # viewpoints (and with pose drift) grew past 0.5 m right beside the car and vanished
 
 
 # Real-car detector settings (config/ball.yaml, lidar_obstacle_node; `benchmark --lidar-det car`).  After the first
@@ -89,8 +97,11 @@ class DetectorParams:
 # error stay walls at long range (wall_reject_per_m). confirm stays 3: 5 confirmed obstacles too late (E28); move_tol off (E28).
 # Free-space clearing (clear_scans 3) and stale_time 20 s added 2026-12-04 (bag lidar_dbg_1203_1648: a track the scan
 # saw through in 26 of 30 scans stayed reported ~2 s; obstacles behind the car were never re-checked).
+# 2026-12-09 evening (bags lidar_dbg_1209_20xx/21xx, E40): obstacles vanished as the car came close -> no moving zones,
+# oversized tracks restart from their latest detection.
 CAR_DETECTOR = dict(wall_reject=0.12, wall_reject_per_m=0.02, min_width=0.10, ball_exclude=0.25, ball_track_clear=0.12,
-                    max_track_radius=0.5, move_tol=0.0, confirm=3, clear_scans=3, stale_time=20.0)
+                    max_track_radius=0.5, move_tol=0.0, confirm=3, clear_scans=3, stale_time=20.0,
+                    moving_zone_scans=0, large_reseed=True)
 
 
 def scan_angles(prm):
@@ -205,6 +216,11 @@ class LidarObstacleDetector:
         if not hasattr(self, '_moving_zones'):
             self._moving_zones = []                              # [centre, scans left] of tracks dropped as moving
         self._moving_zones = [[z[0], z[1] - 1] for z in self._moving_zones if z[1] > 1]
+        zone_scans = int(p.moving_zone_scans)
+
+        def add_zone(c):
+            if zone_scans > 0:
+                self._moving_zones.append([np.array(c, float).copy(), zone_scans])
         for c, r, q in dets:
             best, bd = None, p.merge_dist
             for i, tr in enumerate(self.tracks):
@@ -217,7 +233,7 @@ class LidarObstacleDetector:
                 moved = any(float(np.hypot(*(np.asarray(c) - z[0]))) < 0.5 for z in self._moving_zones)
                 self.tracks.append(dict(id=self._next_id, c=np.array(c, float), r=float(r), c1=np.array(c, float), r1=float(r),
                                         hits=1, misses=0, pts=np.array(q, float), anchor=None, cs=[np.array(c, float)],
-                                        moved=moved, t_hit=t, clear=0))
+                                        moved=moved, t_hit=t, clear=0, last=(np.array(c, float), float(r), np.array(q, float))))
                 self._next_id += 1
                 used.add(len(self.tracks) - 1)
             else:
@@ -229,6 +245,7 @@ class LidarObstacleDetector:
                 tr['hits'] += 1
                 tr['misses'] = 0
                 tr['t_hit'] = t
+                tr['last'] = (np.array(c, float), float(r), np.array(q, float))
                 if p.move_tol > 0:
                     if tr.get('hits_anchor', 0) > 10 ** 8:
                         pass
@@ -276,18 +293,27 @@ class LidarObstacleDetector:
                 if cleared and t - tr.get('t_hit', -1e9) < 0.5:
                     # detected a moment ago and now free space: it moved (a person walking on), so new tracks next to it
                     # are moving too (as for tracks dropped as 'large')
-                    self._moving_zones.append([tr['c1'].copy(), 40])
+                    add_zone(tr['c1'])
             self.tracks = keep
         self.tracks = [tr for tr in self.tracks if not (tr['misses'] >= p.forget or (tr['hits'] < p.confirm and tr['misses'] >= 3))]
         self._merge()
         keep = []
         for tr in self.tracks:
+            if (p.large_reseed and p.max_track_radius > 0 and tr['r'] > p.max_track_radius and not tr.get('moved')
+                    and tr.get('last') is not None and tr['last'][1] <= p.max_track_radius):
+                # restart from the latest detection: a static object keeps being reported (only the smear of old
+                # viewpoints / pose drift is forgotten), a walking person is followed instead of left behind
+                c, r, q = tr['last']
+                tr['c'], tr['r'], tr['c1'], tr['r1'] = c.copy(), r, c.copy(), r
+                tr['pts'] = q.copy()
+                self._fit(tr)
+                self.dropped['reseeded'] = self.dropped.get('reseeded', 0) + 1
             if tr.get('moved'):
                 self.dropped['moving'] += 1
-                self._moving_zones.append([tr['c1'].copy(), 40])
+                add_zone(tr['c1'])
             elif p.max_track_radius > 0 and tr['r'] > p.max_track_radius:
                 self.dropped['large'] += 1
-                self._moving_zones.append([tr['c1'].copy(), 40])     # a person walking on: new tracks there too
+                add_zone(tr['c1'])                                 # a person walking on: new tracks there too
             elif (p.ball_track_clear > 0 and ball_xy is not None and tr['r'] <= p.ball_track_rmax
                   and float(np.hypot(tr['c'][0] - ball_xy[0], tr['c'][1] - ball_xy[1])) < p.ball_track_clear):
                 self.dropped['ball'] += 1
@@ -355,6 +381,11 @@ class LidarObstacleDetector:
                         u = (b['c'] - a['c']) / max(d, 1e-6)
                         lo = min(-a['r'], d - b['r'])
                         hi = max(a['r'], d + b['r'])
+                        if (self.p.large_reseed and self.p.max_track_radius > 0
+                                and (hi - lo) / 2 > self.p.max_track_radius):
+                            continue                              # two overlapping circles, not one oversized one
+                        if b.get('t_hit', -1e9) > a.get('t_hit', -1e9) and b.get('last') is not None:
+                            a['last'], a['t_hit'] = b['last'], b['t_hit']
                         a['c'] = a['c'] + u * (lo + hi) / 2
                         a['r'] = (hi - lo) / 2
                         a['hits'] = max(a['hits'], b['hits'])

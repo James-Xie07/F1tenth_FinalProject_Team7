@@ -125,6 +125,12 @@ class Config:
                                        # predicted pose shifts the ball estimate with the car.  The ball is measured relative
                                        # to the car; a particle-filter jump (0.37 m in 50 ms on the car) otherwise moved the
                                        # held ball "behind the scoop" -> safety stop + CHASE, and the ball was lost
+    seat_from_camera: float = 0.0      # > 0: a camera image at most this old [s] that shows the ball between the notch walls
+                                       # (car frame, the PUSH keep box) makes it held, gives the MPC its measured lateral
+                                       # offset, and is accepted by the tracker even when the estimate disagrees.  Particle-
+                                       # filter heading noise (3-13 deg per update in corners) dragged the map-frame estimate
+                                       # out of the box while the camera saw the ball seated: APPROACH steering at 1 m/s
+                                       # through the corner, then a real loss (car, 2026-12-09 evening, E40)
     # ---- obstacle-aware dribbling.  obstacle_mode = False (default) is the original controller, bit for bit. ----
     obstacle_mode: bool = False        # replan the ball path around obstacles, MPC clearance + ball-hold constraints,
                                        # obstacle-aware approach staging, safety filter, stop at the target / before a block
@@ -540,8 +546,9 @@ class BallTracker:
         self.rej_buf.clear()
         self.p_seen = self.p.copy()
 
-    def update(self, t_meas, z_car):
-        """z_car: ball centre in the car frame (x forward, y left) as seen at time t_meas."""
+    def update(self, t_meas, z_car, force=False):
+        """z_car: ball centre in the car frame (x forward, y left) as seen at time t_meas.  force: accept the image even when
+        it disagrees with the estimate (the ball seen in the notch: the estimate is the one that is wrong)."""
         if not self.hist:                                 # no car pose yet: the image cannot be placed in the world
             return
         z_car = np.asarray(z_car, float)
@@ -570,8 +577,8 @@ class BallTracker:
         innov = zw - self.p
         maha = float(innov @ np.linalg.solve(S, innov))
         gone = (t_meas - self.last_seen) > self.cfg.lost_time
-        reacquire = gone
-        if maha > self.cfg.gate and not gone:
+        reacquire = gone or (force and maha > self.cfg.gate)
+        if maha > self.cfg.gate and not reacquire:
             self.rejected += 1
             self.rej_buf.append((t_meas, zw))
             if len(self.rej_buf) == self.rej_buf.maxlen and (t_meas - self.rej_buf[0][0]) > 0.2:
@@ -708,6 +715,8 @@ class BallPusher:
         self.push_since = None             # time the ball was last (re)captured
         self._corners = None
         self.kick_log = []                 # (t, decision dict) for analysis
+        self._last_seat_obs = None         # (t, car-frame position) of the newest image if it shows the ball in the notch
+        self._last_obs_t = -1e9            # time of the newest image
 
     def observe(self, t_meas, z_car):
         if self.cfg.ball_wall_reject > 0 and self.walls is not None and self.tracker.hist:
@@ -720,7 +729,21 @@ class BallPusher:
             if float(wf(np.array([zw[0]]), np.array([zw[1]]))[0]) < -tol:
                 self.wall_rejected = getattr(self, 'wall_rejected', 0) + 1
                 return
-        self.tracker.update(t_meas, z_car)
+        seated = False
+        if self.cfg.seat_from_camera > 0:
+            zc = np.asarray(z_car, float)
+            seated = self._in_notch(zc)
+            if t_meas >= self._last_obs_t:                    # the newest image decides (a later one may show it leaving)
+                self._last_obs_t = float(t_meas)
+                self._last_seat_obs = (float(t_meas), zc.copy()) if seated else None
+        self.tracker.update(t_meas, z_car, force=seated)
+
+    def _in_notch(self, zc):
+        """The ball seen at zc (car frame) is between the notch walls: the PUSH keep box (held_keep_*, else held_*)."""
+        cfg = self.cfg
+        ax = cfg.held_keep_x_ahead or cfg.held_x_ahead
+        hw = cfg.held_keep_half_width or cfg.held_half_width
+        return bool(self.apex - 0.04 < zc[0] < self.apex + ax and abs(zc[1]) < hw)
 
     # ---- obstacles and target (obstacle_mode) ----
     def set_obstacles(self, obstacles, t=0.0):
@@ -1574,6 +1597,9 @@ class BallPusher:
             if self.mode in ('PUSH', 'BLOCKED'):                                     # hysteresis: harder to leave than to enter
                 ax, hw = (cfg.held_keep_x_ahead or ax), (cfg.held_keep_half_width or hw)
             near = (self.apex - 0.04 < bc[0] < self.apex + ax) and abs(bc[1]) < hw
+            so = self._last_seat_obs
+            if cfg.seat_from_camera > 0 and so is not None and t - so[0] <= cfg.seat_from_camera:
+                near, bc = True, so[1]                     # the camera sees it in the notch: held, at the measured offset
         held = (in_contact and not cfg.held_box_only) or near
         lost = (not tr.has) or ((t - tr.last_seen) > cfg.lost_time and not held)
         disproved = getattr(self, '_phantom_seen', None) == tr.last_seen          # this estimate was in clear view, not there

@@ -37,6 +37,12 @@ ball_push_node:
     ball_rel_now: true         # held box / MPC ball offset from the car pose at the ball estimate's time (not 0.14 s ahead)
     mpc_yaw_rate_max: 0.30     # held-ball yaw-rate limit (obstacle mode MPC): the ball left the notch at 0.28-0.49 rad/s,
                                # stayed at < 0.19 rad/s 90 % of the time (corners at 0.5 m/s need ~0.25)
+    # 2026-12-09 evening, bags lidar_dbg_1209_2044..2104 (EXPERIMENT_LOG E40):
+    v_min: 0.3                 # floor of the PUSH speed profile (was 0.6): it overrode the yaw-rate limit above, the
+                               # corners ran at 0.6 m/s = 0.33-0.39 rad/s (limit 0.27).  0.3 = min_drive_speed
+    seat_from_camera: 0.25     # the camera sees the ball between the notch walls (<= 0.25 s ago): held, whatever the
+                               # map-frame estimate says.  Particle-filter heading jumps (3-13 deg in the corners) moved the
+                               # estimate out of the notch: 14-27 % of the seated time was spent in APPROACH, then lost
     max_speed: 0.5
     ball_roll_decel: 0.15      # measured median 0.187 m/s^2 x 0.8 (scripts/calibrate_ball.py)
     ball_wall_tangential: 0.598   # measured (calibrate_wall.py): along-wall speed kept in a bounce
@@ -90,3 +96,10 @@ lidar_obstacle_node:
                                # removed at once (moved, a person who walked on, a phantom); was only 'not detected for 15 scans'
     stale_time: 20.0           # an obstacle not detected for 20 s and > 2 m away (behind the car, never re-checked) is dropped
     pose_interp: true          # pose interpolated to the scan time (stale poses put wall points off the walls in turns)
+    # 2026-12-09 evening (bags lidar_dbg_1209_2044..2104, EXPERIMENT_LOG E40): obstacles shown in Foxglove vanished as the
+    # car came close.  A track dropped as "large" (a folding chair seen from new viewpoints grew past 0.5 m) or seen
+    # through left a 0.5 m "moving zone"; every new detection there was dropped as moving and renewed the zone (573-896
+    # such drops per run), so the chair / backpack stayed invisible for seconds.  Replayed on all six bags: real objects
+    # near the car covered 51 % -> 93 % of the time.
+    moving_zone_scans: 0       # no moving zones (people are obstacles while they stand there; seen-through tracks clear)
+    large_reseed: true         # an oversized track restarts from its latest detection instead of vanishing
