@@ -1,0 +1,25 @@
+# Fastest dribbling the real car is expected to manage (EXPERIMENT_LOG E40): car_fast.yaml + 1.5 m/s on the straights.
+# Loaded last, on top of ball.yaml + car_obstacles.yaml:
+#   ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true params:=car_fastest.yaml
+# Why not 2.0 m/s: the corners decide the lap, not the top speed. With the ball held the car may turn at <= 0.27 rad/s
+# (the ball left the notch at 0.28-0.49, E39) and brake at only hold_margin x ball_roll_decel = 0.135 m/s^2 (harder
+# and the ball rolls out of the notch ahead), so 2.0 -> 0.4 m/s takes ~14 m of straight. Planned lap on the car's path
+# (63 m): car_fast 1.0 m/s 79.9 s, this file 71.2 s, top 2.0 m/s 66-69 s (only 6-12 m of the lap at 2.0).
+# Use ONLY after car_fast.yaml works on the car with the E40 settings; first the empty loop, then with obstacles.
+ball_push_node:
+  ros__parameters:
+    max_speed: 1.5
+    mpc_max_speed: 1.5
+    chase_speed: 1.6
+    hold_margin: 0.9            # 0.9 x ball_roll_decel 0.15 (car_lap's value, ran on the car in lidar_dbg_1209_2104)
+    profile_brake_scale: 0.8    # plan corner braking at 80 % of that: the MPC tracks the profile with some lag (sim, E40)
+    mpc_lag_comp: true          # MPC speed command leads the speed-loop lag
+    safety_speed_aware: true    # hard stop when the plan would really hit something
+    safety_hard_brake: 0.9      # the real car's braking [m/s^2] (measured median ~0.9)
+    avoid_kappa_speed: true     # dodges no sharper than the car can follow with the ball at its speed
+    mpc_max_accel: 1.0
+    mpc_max_brake: 1.0
+    lat_accel_limit: 3.0
+    chase_lat_accel: 3.0
+    avoid_margin: 0.02          # the LiDAR circles are already inflated
+    mpc_obs_margin: 0.01

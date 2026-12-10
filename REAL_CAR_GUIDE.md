@@ -535,6 +535,38 @@ from a ball beside the pusher; the ball leaving the notch (and what the car did 
 Offline (developer): `scripts/bag_to_run.py <lidar_dbg> run.pkl`, then `scripts/replay_controller.py run.pkl --sync
 --trace t0,t1`.
 
+## 5j. After the 2026-12-09 night bags (`bags/Newer Run/`): what changed, what to run
+
+**What the bags showed** (EXPERIMENT_LOG E40): obstacles disappeared from Foxglove as the car got close: the LiDAR
+detector dropped a box whose circle had grown too big and then ignored it for 2 s as "moving", over and over (only half of
+the real objects near the car were reported). In the corners the camera saw the ball sitting in the notch while the
+controller's map estimate (pushed around by the particle filter's heading noise) said "not held", so it switched to
+APPROACH and steered off the path. The corner speed floor (0.6 m/s) was above the held-ball yaw limit.
+
+**What changed** (`config/ball.yaml`): `moving_zone_scans: 0` and `large_reseed: true` (lidar_obstacle_node: an object
+stays reported up close); `seat_from_camera: 0.25` (an image of the ball in the notch keeps PUSH); `v_min: 0.3` (corners
+slower). `wheelbase: 0.47` stays (the new bags measure 0.47-0.54 again; 0.33 predicts the car's heading 2x worse). New
+`config/car_fastest.yaml`: car_fast + 1.5 m/s on the straights (why not 2.0: see the file).
+
+**Before driving:** pull `mpc_dribble`, `colcon build --packages-select ball_dribble --symlink-install` (new config file).
+
+**Runs, in this order** (deadman / emergency stop; bag 1 of §5h for the whole session, bag 2 during each run, logs with
+`| tee`; note which params each run used):
+1. **0.5 m/s, 2 runs, with obstacles:** `ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true`.
+   Watch Foxglove `/lidar_obstacles`: boxes should stay while the car drives up to and past them.
+2. **car_fast, 2 runs:** `... params:=car_fast.yaml`. Same course. Corners: does the car keep pushing (PUSH) with the
+   ball in the notch?
+3. **car_fastest, empty loop first, then with obstacles (2-3 runs):** `... params:=car_fastest.yaml`. Stop if the ball
+   leaves the notch on every straight-to-corner transition; then car_fast is the speed to keep.
+4. Optional, if time: **wheelbase check** `params:=car_wheelbase_033.yaml` once (REAL_CAR_GUIDE §5i B), and on the bench
+   the VESC steering mapping: command +-0.4189 rad and measure the wheel angle; if it is ~16 deg instead of 24 deg, the
+   servo gain (`steering_angle_to_servo_gain`) is why the car turns wider than commanded.
+
+**Watch for and note the time (`date +%T`) of:** an obstacle vanishing in Foxglove while it is in front of the car; the
+ball leaving the notch (corner or straight, and the speed); the car standing > 2 s with free space ahead; weaving.
+
+**Send:** both bag folders, logs, which runs used which params, the noted times.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

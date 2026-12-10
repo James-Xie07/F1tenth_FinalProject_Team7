@@ -206,12 +206,18 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Bags -> pickles (scripts/bag_to_run.py), detector replay on all six runs (EXPERIMENT_LOG E40)
 - [x] Obstacles vanishing up close: the detector's "moving zones" cascaded (573-896 drops per run): `moving_zone_scans: 0`,
       `large_reseed: true` (config/ball.yaml, CAR_DETECTOR); replay: real objects near the car covered 51 % -> 93 %
-- [x] Corner losses: camera saw the ball seated while the PF-noisy map estimate said APPROACH (14-27 % of seated time):
+- [x] Corner losses: camera saw the ball seated while the PF-noisy map estimate said APPROACH (4-38 % of camera-seated time):
       `seat_from_camera: 0.25`; replay: PUSH while seated 62-96 % -> 92-100 %
 - [x] Corner speed: `v_min` 0.6 floor overrode the held-ball yaw limit (corners at 0.33-0.39 rad/s): `v_min: 0.3`
 - [x] Wheelbase: new bags give 0.47-0.54 effective (0.5-1.0 m/s): keep 0.47 (0.33 predicts heading 2x worse)
 - [x] Tests: test_real_car_fixes2.py (4), test_lidar_obstacles walking-person test updated to the new policy
-- [ ] Controller tick on the Jetson: 8-17 Hz (40-80 ms per tick; MPC ~30 ms): profile
-- [ ] car_fast "performed better": analysis + config/car_fastest.yaml (sim speed study with the notch + real steering)
-- [ ] Benchmark suites with the notch scoop (benchmark --scoop notch)
-- [ ] Docs: EXPERIMENT_LOG E40, HANDOFF, REAL_CAR_GUIDE §5j, knowledge docs
+- [x] Controller tick on the Jetson: 8-17 Hz: profiled (E40 §6: MPC 12 ms + planner 44 ms per replan on the desktop,
+      Jetson ~3x). Replan-on-change tolerance tried (no effect, removed); `avoid_period 0.5` -10 % tick: not applied
+- [x] car_fast "performed better": analysis (E40 §5) + speed study on the car's path (E40) + `config/car_fastest.yaml`
+      (1.5 m/s top, hold_margin 0.9, profile_brake_scale 0.8; planned lap 71 s vs 80 s; replay of the car_fast bag OK)
+- [ ] Sim speed sweep with the car's yaml stack (`scripts/sim_car_config.py`, levineclosed 7-lap set): running / next session
+- [ ] Benchmark suites with the notch scoop + the car configs (`scripts/sim_car_config.py`): next session (prompt.txt)
+- [x] Docs: EXPERIMENT_LOG E40, HANDOFF §0---, REAL_CAR_GUIDE §5j (car checklist)
+- [x] Tools into the repo: `scripts/replay_detector.py`, `scripts/eval_detector_bags.py`, `scripts/sim_car_config.py`
+- [ ] Knowledge docs (PARAMETER_TUNING_GUIDE, PROJECT_OVERVIEW, FINAL_ENGINEERING_REPORT, results/README): next session
+- [ ] LiDAR tracks at the scan edge beside a standing car (E39 open item) on the new bags: next session

@@ -16,6 +16,25 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0---. Round 5f (2026-12-09 night): obstacles vanish up close, corner losses, speed configs (EXPERIMENT_LOG E40) — read first
+
+* Data: `bags/Newer Run/lidar_dbg_1209_{2044,2046,2047,2052}` (0.5 m/s), `_2102` (car_fast, 1.0), `_2104` (car_lap,
+  0.8), camera bags, logs (untracked). Owner: "mostly fine, hitches in the corners", "no longer avoids the ball",
+  "obstacles disappear when the car gets close", "car_fast performed better". The wheelbase-0.33 comparison was not run.
+* Fixed (all opt-in, on in `config/ball.yaml`): LiDAR detector moving-zone cascade (`moving_zone_scans: 0`,
+  `large_reseed: true`; real objects near the car covered 51 % -> 93 % in the replay); `seat_from_camera: 0.25` (the
+  camera seeing the ball in the notch keeps PUSH through particle-filter heading noise; PUSH while seated 62-96 % ->
+  92-100 %, no new false holds); `v_min: 0.3` (the 0.6 floor overrode the corner yaw limit). Tests:
+  `test/test_real_car_fixes2.py` (4), walking-person detector test updated; 67 unit tests + mock ROS + LiDAR node smoke pass.
+* Answers for the owner: keep `wheelbase: 0.47` (0.47-0.54 measured again; 0.33 predicts the heading 2x worse; check the
+  VESC servo gain); car_fast is better because it covers ~1.6x the distance and the ball rides seated at 1 m/s on the
+  straights, its losses are the corner issue fixed here; the speed is limited by the corners (yaw limit) and the
+  held-ball braking (0.11-0.135 m/s^2), not by top speed: 1.5 m/s top gives a 69-71 s lap vs 80 s at 1.0, 2.0 only 66-69 s.
+* SPEED_RESULTS_PLACEHOLDER
+* Open (next session, prompt.txt): benchmark suites with the notch pusher + the car's yaml stack
+  (`scripts/sim_car_config.py`); controller tick 8-17 Hz on the Jetson (E40 §6, not changed); LiDAR tracks at the scan
+  edge beside a standing car (E39, not re-checked); knowledge docs.
+
 ## 0--. Round 5e (2026-12-09 evening): obstacle-mode car runs — "avoids the ball", freezes (EXPERIMENT_LOG E39) — read first
 
 * Data: `bags/lidar_dbg_1209_{1742,1748,1750}` + `bags/cam_dbg_1209_*` (untracked). Tools: `scripts/bag_to_run.py`

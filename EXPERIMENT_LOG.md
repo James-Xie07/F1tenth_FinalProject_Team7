@@ -1369,3 +1369,91 @@ they compare decisions, not outcomes.
 
 **Not done yet:** benchmark suites (after the car test); LiDAR detector side of finding 1 (tracks at the scan edge next
 to a standing car); PUSH start / safety steering swings are bounded only by the yaw limit.
+
+## E40 — Real-car runs on the E39 settings: obstacles vanish up close, corner losses, car_fast vs car_lap (2026-12-09 night, real-car bags)
+
+**Data** (`bags/Newer Run/`, untracked): six runs with `car.launch.py obstacles:=true lidar_obstacles:=true` on the E39
+code: `lidar_dbg_1209_2044 / _2046 / _2047 / _2052` at 0.5 m/s, `_2102` with `params:=car_fast.yaml` (1.0 m/s),
+`_2104` with `params:=car_lap.yaml` (0.8 m/s); camera bags `cam_dbg_1209_2044*..2104*`, logs `logs_new*.txt`. Owner:
+"runs mostly fine with a few hitches around the corners", "does not avoid the ball anymore", "objects disappear from
+Foxglove when the car gets close (collided a few times or lost the ball)", "car_fast performed better". The
+wheelbase 0.33 comparison (REAL_CAR_GUIDE §5i B) was not run. Pickles: `scripts/bag_to_run.py`. New tools:
+`scripts/replay_detector.py` (the LiDAR detector replayed on a run, every track's birth / drop / reason),
+`scripts/eval_detector_bags.py` (coverage of real objects near the car, phantoms), `scripts/sim_car_config.py`
+(closed-loop sim with the car's own yaml stack, notch pusher, a plant that turns like the car).
+
+**1. Obstacles vanish up close = the detector's "moving zones" cascade.** A confirmed track whose circle grew beyond
+`max_track_radius` 0.5 (a chair / box seen from new viewpoints, pose drift) was dropped as "large", and its place became
+a *moving zone* (0.5 m, 40 scans) in which every new detection was dropped as "moving" - for 2 s, then the same thing
+again. Per run 573-896 "moving" drops; every one was a static object (no person walked through the runs). Close to the car
+(x -0.1..1.5 m, |y| < 0.45 in the car frame) only **51.2 %** of the real non-wall LiDAR points were inside a reported
+obstacle, 348 scans with >= 3 uncovered points. Changes (`DetectorParams`, both off by default; on in `CAR_DETECTOR` and
+`config/ball.yaml`): `moving_zone_scans: 0` (no zones) and `large_reseed: true` (an oversized confirmed track restarts
+from its latest detection instead of being dropped; merges that would produce an oversized track are skipped).
+Replay on the six runs: covered **92.9 %**, scans with >= 3 uncovered points 36; see-through phantoms 40 obstacle-scans
+(unchanged); per run 2052 95 %, 2102 86 %, 2104 98 %. A person walking through is now reported as a chain of small
+circles at its latest positions (was: not reported); the test asserts that.
+
+**2. Corner losses: the camera saw the ball seated while the map-frame estimate said "not held".** The particle filter's
+heading jumps 3-13 deg per update in corners (below the 0.1 rad `pose_jump_follow` threshold); the ball estimate is a
+map position, so it slid out of the held box and the next images were gated out by the Kalman filter. Camera-seated time
+(ball within 6 cm / 4.5 cm of the seat, image <= 0.25 s old, deadman held) not in PUSH on the car: 2044 8 %, 2046 38 %,
+2047 4 %, 2052 17 %, 2102 31 %, 2104 7 %; APPROACH at a seated ball steers toward it, i.e. off the path. New
+`seat_from_camera: 0.25` (Config, 0 = off; on in ball.yaml): an image <= 0.25 s old that shows the ball in the PUSH keep
+box makes the ball held, the MPC gets the image's lateral offset, and the tracker accepts that image despite the gate. A
+newer image of the ball elsewhere ends it. Replay (current code, recorded inputs):
+
+| run | seated ticks | PUSH while seated, car | replay | replay w/o seat_from_camera | PUSH with the ball clearly out (car / replay) |
+|---|---|---|---|---|---|
+| 2044 | 182 | 92 % | 99 % | | 0 / 0 % |
+| 2046 | 32 | 62 % | 100 % | | 0 / 0 % |
+| 2047 | 542 | 96 % | 99 % | | 3 / 6 % |
+| 2052 | 554 | 83 % | 92 % | 77 % | 0 / 0 % |
+| 2102 (car_fast) | 310 | 69 % | 99 % | 75 % | 0 / 0 % |
+| 2104 (car_lap) | 196 | 93 % | 99 % | | 1 / 2 % |
+
+("clearly out": x > 0.70 or |y| > 0.08; no new false holds.) Whole-run mode agreement replay vs car 95 / 81 / 79 / 92 %
+(2047 / 2052 / 2102 / 2104): the differences are this effect.
+
+**3. Corner speed: `v_min` 0.6 overrode the held-ball yaw limit.** `PathRef._profile` applies `v <= 0.9 x
+mpc_yaw_rate_max / kappa` and then the floor `v_min` (0.6): in the tight corners the plan asked for 0.33-0.39 rad/s, above
+the 0.28 rad/s at which the ball left the notch (E39). `v_min: 0.3` in ball.yaml: planned yaw rate <= 0.27 rad/s
+everywhere; corner minimum 0.41 m/s on the car's path. Unit test.
+
+**4. Wheelbase 0.47 vs 0.33 (owner: "takes the turns with a bigger radius").** Heading change over 1 s windows vs the
+commanded steering through the actuator model, new runs: effective wheelbase 0.47-0.54 m at 0.5-1.0 m/s; 1 s heading
+prediction error rms 0.047-0.057 rad with 0.47, 0.081-0.114 rad with 0.33. **Keep 0.47.** The bigger radius is the car:
+the wheels turn ~0.7x the commanded angle (24 deg commanded lock -> ~16 deg effective); 0.33 in the controller would only
+make it plan turns it cannot make. Worth checking on the car: the VESC servo gain / min-max (`steering_angle_to_servo_gain`,
+servo limits) - with the right servo mapping the physical 0.33 would be correct again. Small steering commands are
+followed at only ~0.42 (servo deadzone / offset).
+
+**5. Why car_fast "performed better".** In 40 s it covered 35 m (0.88 m/s mean) vs 22-24 m in the 0.5 m/s runs; on the
+straights the ball rode seated at 1 m/s (pushing presses it into the V); losses per 10 m 0.8 vs 0.4-0.5, almost all in
+the left corner, from finding 2 (31 % of its seated time not in PUSH). car_fast also has `mpc_lag_comp`,
+`safety_speed_aware`, `avoid_kappa_speed` and smaller margins (0.02 / 0.01: the LiDAR circles are already inflated), which
+the 0.5 m/s config does not. car_lap (0.8) has the same plus `profile_brake_scale 0.7` / `hold_margin 0.9`.
+
+**6. Controller tick on the Jetson: 8-17 Hz** (40-83 ms between ticks, target 20 Hz; detector 50-78 ms per frame). Desktop
+profile of the replay (2047): `update()` mean 22.5 ms, p95 63 ms; MPC solve 12 ms per tick (cvxpy overhead ~half), the
+avoidance planner 44 ms per replan at 2.4 replans/s while obstacles are in range, the tracker's ball physics ~1 ms.
+The Jetson is ~3x slower: this explains the tick. Tried: replanning only when an obstacle changes by > 5 cm (127 -> 125
+replans: no effect, removed); `avoid_period` 0.5 s: -28 % replans, -10 % mean tick, same decisions - not applied (small
+gain, untested on the car). Not changed in this round.
+
+**Speed study (planned PUSH lap on the car's path `paths/ball_path.csv`, 63.1 m; `PathRef` profile only):**
+
+| config | top speed | lap | distance at top speed |
+|---|---|---|---|
+| car_obstacles (ball.yaml) | 0.5 | 126.5 s | 62.0 m |
+| car_lap | 0.8 | 89.8 s | 40.4 m |
+| car_fast | 1.0 | 79.9 s | 33.9 m |
+| car_fast, top 1.5 | 1.5 | 70.8 s | 22.2 m |
+| car_fast, top 2.0 | 2.0 | 68.7 s | 6.4 m |
+| car_fast, top 1.5, hold_margin 0.9 | 1.5 | 69.0 s | 24.9 m |
+| car_fast, top 2.0, hold_margin 0.9 | 2.0 | 66.2 s | 11.5 m |
+| car_fast, top 1.5, yaw limit 0.4 | 1.5 | 61.6 s | 23.8 m |
+
+The corners decide the lap: the held-ball yaw limit (0.27 rad/s planned) gives 0.41 m/s in the tight ones, and the ball
+lets the car brake only at `hold_margin x ball_roll_decel` = 0.11-0.135 m/s^2 (2.0 -> 0.4 m/s takes ~14 m). Above
+1.5 m/s the straights are too short to gain anything.
