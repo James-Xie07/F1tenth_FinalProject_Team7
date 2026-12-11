@@ -1,0 +1,19 @@
+rtbudapest     c0 drib success    53.0 | kick stalled     nan kicks 1 losses 1
+     plan t=3.7 pred saving +12.06 actual +nan
+rtbudapest     c1 drib success    53.7 | kick ball_lost    nan kicks 1 losses 1
+     plan t=3.9 pred saving +10.55 actual +nan
+rtbudapest     c2 drib success    54.9 | kick success    61.7 kicks 1 losses 1
+     plan t=2.1 pred saving +5.29 actual +0.10
+rtspielberg    c0 drib success    44.9 | kick ball_lost    nan kicks 1 losses 2
+     plan t=3.8 pred saving +1.86 actual +3.40
+rtspielberg    c1 drib success    50.1 | kick ball_lost    nan kicks 1 losses 1
+     plan t=3.7 pred saving +9.86 actual +nan
+rtspielberg    c2 drib success    49.0 | kick success    49.0 kicks 0 losses 0
+rtbrandshatch  c0 drib success    54.1 | kick ball_lost    nan kicks 2 losses 2
+     plan t=3.8 pred saving +9.58 actual -169.60
+     plan t=205.3 pred saving +1.38 actual +nan
+rtbrandshatch  c1 drib success    46.5 | kick stalled     nan kicks 1 losses 1
+     plan t=3.7 pred saving +4.65 actual +nan
+rtbrandshatch  c2 drib success    40.0 | kick stalled     nan kicks 1 losses 1
+     plan t=15.2 pred saving +1.76 actual +nan
+both finished: 9, dribble 446.3 s, kick nan s

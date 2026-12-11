@@ -1,0 +1,23 @@
+corner 0 (56.6-61.1, straight 106 m) rtbudapest_seg398+104
+  kick   : stalled t=nan losses=1 kicks=1
+    log {'t': 3.7, 'corner': 56.55, 's_from': np.float64(6.59), 'v': np.float64(3.37), 'saving': np.float64(12.06), 's_release': 52.55, 's_commit': np.float64(6.59)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': -0.02, 'hd': np.float64(2.46), 'v': 3.25}
+    release: heading error -0.009 rad, ball -0.014 m off the path, v 3.36
+    log {'t': 15.35, 'release_check': 'ok', 'gain': np.float64(8.98), 'hd': np.float64(2.45), 'v': np.float64(3.36)}
+corner 1 (322.7-327.2, straight 71 m) rtbudapest_seg262+104
+  kick   : ball_lost t=nan losses=1 kicks=1
+    log {'t': 3.9, 'corner': 322.66, 's_from': np.float64(272.7), 'v': np.float64(3.11), 'saving': np.float64(10.55), 's_release': 315.66, 's_commit': np.float64(272.7)}
+    log {'t': 3.9, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': -0.02, 'hd': np.float64(-2.33), 'v': 5.0}
+    release: heading error +0.002 rad, ball +0.002 m off the path, v 4.40
+    log {'t': 15.25, 'release_check': 'ok', 'gain': np.float64(13.15), 'hd': np.float64(-2.33), 'v': np.float64(4.4)}
+corner 2 (218.0-220.6, straight 51 m) rtbudapest_seg168+92
+  kick   : success t=61.73 losses=1 kicks=1
+    log {'t': 2.1, 'corner': 218.01, 's_from': np.float64(171.99), 'v': np.float64(2.52), 'saving': np.float64(5.29), 's_release': 211.01, 's_commit': np.float64(171.99)}
+    log {'t': 2.1, 'commit_check': 'not catchable (11 of 18 caught)', 'herr': np.float64(0.02), 'e_ball': -0.02, 'hd': np.float64(-0.82), 'v': 4.12}
+    log {'t': 27.0, 'corner': 222.41, 's_from': np.float64(217.54), 'v': np.float64(0.92), 'saving': None}
+    log {'t': 32.0, 'corner': 250.51, 's_from': np.float64(221.92), 'v': np.float64(1.07), 'saving': np.float64(1.38), 's_release': 246.51, 's_commit': np.float64(221.92)}
+    log {'t': 32.0, 'commit_check': 'ok', 'herr': np.float64(0.02), 'e_ball': 0.07, 'hd': np.float64(-0.09), 'v': 5.0}
+    release: heading error +0.063 rad, ball -0.010 m off the path, v 2.51
+    log {'t': 43.45, 'release_check': 'not catchable (11 of 18 caught)', 'gain': None, 'hd': np.float64(-0.04), 'v': np.float64(2.51)}
+    release: heading error +0.070 rad, ball -0.016 m off the path, v 2.49
+    log {'t': 43.55, 'release_check': 'ok', 'gain': np.float64(5.39), 'hd': np.float64(-0.03), 'v': np.float64(2.49)}

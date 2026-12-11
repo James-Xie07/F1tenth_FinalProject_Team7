@@ -1,0 +1,22 @@
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1564: RuntimeWarning: invalid value encountered in sqrt
+  vmax = np.minimum(vmax, np.sqrt(v_end * v_end + 2.0 * mu * (d - h * np.arange(n + 1))))
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1564: RuntimeWarning: invalid value encountered in sqrt
+  vmax = np.minimum(vmax, np.sqrt(v_end * v_end + 2.0 * mu * (d - h * np.arange(n + 1))))
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1564: RuntimeWarning: invalid value encountered in sqrt
+  vmax = np.minimum(vmax, np.sqrt(v_end * v_end + 2.0 * mu * (d - h * np.arange(n + 1))))
+corner 0 (56.6-61.1, straight 106 m) rtbudapest_seg398+104
+  kick   : success t=51.28 losses=2 kicks=1
+    log {'t': 3.7, 'corner': 56.55, 's_from': np.float64(6.59), 'v': np.float64(3.37), 'saving': np.float64(1.11), 's_release': 39.55, 's_commit': np.float64(6.59)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': -0.02, 'hd': np.float64(2.46), 'v': 2.38}
+    release: heading error -0.012 rad, ball +0.013 m off the path, v 2.46
+    log {'t': 14.45, 'release_check': 'ok', 'gain': np.float64(9.25), 'hd': np.float64(2.44), 'v': np.float64(2.46)}
+    log {'t': 26.15, 'corner': 102.5, 's_from': np.float64(56.09), 'v': np.float64(0.83), 'saving': None}
+corner 1 (322.7-327.2, straight 71 m) rtbudapest_seg262+104
+  kick   : success t=53.72 losses=0 kicks=0
+    log {'t': 3.9, 'corner': 322.66, 's_from': np.float64(272.7), 'v': np.float64(3.11), 'saving': None}
+    log {'t': 25.5, 'corner': 347.16, 's_from': np.float64(322.18), 'v': np.float64(1.28), 'saving': None}
+corner 2 (218.0-220.6, straight 51 m) rtbudapest_seg168+92
+  kick   : success t=54.93 losses=0 kicks=0
+    log {'t': 2.1, 'corner': 218.01, 's_from': np.float64(171.99), 'v': np.float64(2.52), 'saving': None}
+    log {'t': 27.0, 'corner': 222.41, 's_from': np.float64(217.54), 'v': np.float64(0.92), 'saving': None}
+    log {'t': 32.0, 'corner': 250.51, 's_from': np.float64(221.92), 'v': np.float64(1.07), 'saving': None}

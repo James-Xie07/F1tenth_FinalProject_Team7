@@ -1,0 +1,41 @@
+{
+ "name": "rtyasmarina_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtyasmarina",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_yasmarina.csv",
+ "start_s": 112.65352595848508,
+ "target_s": 111.15352595848509,
+ "target_xy": [
+  9.921558170047433,
+  71.76389843481077
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  9.41070171368917,
+  70.91309937668088,
+  -2.0075726781317136
+ ],
+ "ball_xy": [
+  9.19576491864622,
+  70.4526997848732
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 693,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,15 @@
+rtbudapest     c0 drib success    53.0 | kick success    51.3 kicks 1 losses 2
+     plan t=3.7 pred saving +1.11 actual +1.70
+rtbudapest     c1 drib success    53.7 | kick success    53.7 kicks 0 losses 0
+rtbudapest     c2 drib success    54.9 | kick success    54.9 kicks 0 losses 0
+rtspielberg    c0 drib success    44.9 | kick success    44.9 kicks 0 losses 0
+rtspielberg    c1 drib success    50.1 | kick success    50.7 kicks 1 losses 3
+     plan t=3.7 pred saving +3.69 actual -1.10
+rtspielberg    c2 drib success    49.0 | kick success    47.5 kicks 1 losses 1
+     plan t=3.6 pred saving +0.58 actual +1.10
+rtbrandshatch  c0 drib success    54.1 | kick success    54.1 kicks 0 losses 0
+rtbrandshatch  c1 drib success    46.5 | kick success    45.0 kicks 1 losses 1
+     plan t=3.7 pred saving +0.62 actual +1.15
+rtbrandshatch  c2 drib success    40.0 | kick success    43.9 kicks 1 losses 1
+     plan t=2.1 pred saving +0.95 actual -0.45
+both finished: 9, dribble 446.3 s, kick 446.0 s

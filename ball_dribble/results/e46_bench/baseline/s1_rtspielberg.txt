@@ -1,0 +1,64 @@
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1465: RuntimeWarning: invalid value encountered in sqrt
+  vmax = np.minimum(vmax, np.sqrt(v_end * v_end + 2.0 * mu * (d - h * np.arange(n + 1))))
+corner 0 (314.6-316.5, straight 138 m) rtspielberg_seg254+101
+  dribble: success t=44.94 losses=0
+  kick   : success t=44.94 losses=0 kicks=0
+    log {'t': 10.9, 'corner': 314.64, 's_from': np.float64(284.7), 'v': np.float64(2.45), 'saving': np.float64(7.27), 's_release': 312.64, 's_commit': np.float64(284.7)}
+    log {'t': 10.9, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(0.01), 'e_ball': -0.01, 'hd': np.float64(-1.21), 'v': 5.0}
+    log {'t': 31.65, 'corner': 'target', 's_from': np.float64(326.49), 'v': np.float64(3.28), 'saving': np.float64(-0.02)}
+    log {'t': 32.7, 'corner': 'target', 's_from': np.float64(329.89), 'v': np.float64(3.19), 'saving': np.float64(-0.03)}
+    log {'t': 33.7, 'corner': 'target', 's_from': np.float64(332.94), 'v': np.float64(3.01), 'saving': np.float64(-0.03)}
+    log {'t': 34.7, 'corner': 'target', 's_from': np.float64(335.83), 'v': np.float64(2.86), 'saving': np.float64(-0.03)}
+    log {'t': 35.7, 'corner': 'target', 's_from': np.float64(338.55), 'v': np.float64(2.66), 'saving': np.float64(-0.03)}
+    log {'t': 36.7, 'corner': 'target', 's_from': np.float64(341.12), 'v': np.float64(2.51), 'saving': np.float64(nan)}
+    log {'t': 37.7, 'corner': 'target', 's_from': np.float64(1.53), 'v': np.float64(2.37), 'saving': np.float64(-0.04)}
+    log {'t': 38.7, 'corner': 'target', 's_from': np.float64(3.78), 'v': np.float64(2.2), 'saving': np.float64(-0.04)}
+    log {'t': 39.7, 'corner': 'target', 's_from': np.float64(5.85), 'v': np.float64(2.05), 'saving': np.float64(-0.05)}
+    log {'t': 40.7, 'corner': 'target', 's_from': np.float64(7.79), 'v': np.float64(1.86), 'saving': np.float64(-0.06)}
+    log {'t': 41.7, 'corner': 'target', 's_from': np.float64(9.58), 'v': np.float64(1.75), 'saving': np.float64(-0.07)}
+    log {'t': 42.7, 'corner': 'target', 's_from': np.float64(11.23), 'v': np.float64(1.62), 'saving': np.float64(-0.08)}
+    log {'t': 43.7, 'corner': 'target', 's_from': np.float64(12.73), 'v': np.float64(1.43), 'saving': np.float64(-0.12)}
+    log {'t': 44.7, 'corner': 34.45, 's_from': np.float64(14.01), 'v': np.float64(1.27), 'saving': np.float64(10.02), 's_release': 31.45, 's_commit': np.float64(14.31)}
+    plan t=10.9 from 30.1 m to 68.8 m: predicted saving 7.27 s (kick 12.39 / drib 19.67), actual 0.00 s (kick 19.85 / drib 19.85)
+    plan t=44.7 from 101.4 m to 128.9 m: predicted saving 10.02 s (kick 7.64 / drib 17.67), actual nan s (kick nan / drib nan)
+corner 1 (108.2-111.8, straight 71 m) rtspielberg_seg48+103
+  dribble: success t=50.09 losses=0
+  kick   : success t=50.09 losses=0 kicks=0
+    log {'t': 10.45, 'corner': 108.2, 's_from': np.float64(78.23), 'v': np.float64(2.63), 'saving': np.float64(14.09), 's_release': 105.2, 's_commit': np.float64(78.23)}
+    log {'t': 10.45, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(-0.02), 'e_ball': -0.01, 'hd': np.float64(2.35), 'v': 5.0}
+    log {'t': 37.6, 'corner': 'target', 's_from': np.float64(121.96), 'v': np.float64(3.36), 'saving': np.float64(-0.02)}
+    log {'t': 38.6, 'corner': 'target', 's_from': np.float64(125.17), 'v': np.float64(3.24), 'saving': np.float64(-0.03)}
+    log {'t': 39.6, 'corner': 'target', 's_from': np.float64(128.3), 'v': np.float64(3.03), 'saving': np.float64(-0.03)}
+    log {'t': 40.6, 'corner': 'target', 's_from': np.float64(131.26), 'v': np.float64(2.95), 'saving': np.float64(-0.03)}
+    log {'t': 41.6, 'corner': 'target', 's_from': np.float64(134.04), 'v': np.float64(2.75), 'saving': np.float64(-0.03)}
+    log {'t': 42.6, 'corner': 'target', 's_from': np.float64(136.69), 'v': np.float64(2.57), 'saving': np.float64(-0.04)}
+    log {'t': 43.6, 'corner': 'target', 's_from': np.float64(139.2), 'v': np.float64(2.44), 'saving': np.float64(-0.04)}
+    log {'t': 44.6, 'corner': 'target', 's_from': np.float64(141.52), 'v': np.float64(2.27), 'saving': np.float64(-0.04)}
+    log {'t': 45.6, 'corner': 'target', 's_from': np.float64(143.7), 'v': np.float64(2.07), 'saving': np.float64(-0.05)}
+    log {'t': 46.6, 'corner': 'target', 's_from': np.float64(145.7), 'v': np.float64(1.94), 'saving': np.float64(-0.06)}
+    log {'t': 47.6, 'corner': 'target', 's_from': np.float64(147.54), 'v': np.float64(1.83), 'saving': np.float64(-0.07)}
+    log {'t': 48.6, 'corner': 'target', 's_from': np.float64(149.25), 'v': np.float64(1.69), 'saving': np.float64(-0.09)}
+    log {'t': 49.6, 'corner': 172.34, 's_from': np.float64(150.92), 'v': np.float64(1.67), 'saving': np.float64(10.11), 's_release': 169.34, 's_commit': np.float64(151.12)}
+    log {'t': 49.75, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(0.07), 'e_ball': -0.02, 'hd': np.float64(0.05), 'v': 5.0}
+    plan t=10.5 from 30.0 m to 67.2 m: predicted saving 14.09 s (kick 10.70 / drib 24.79), actual 0.00 s (kick 25.30 / drib 25.30)
+    plan t=49.6 from 102.7 m to 131.6 m: predicted saving 10.11 s (kick 9.08 / drib 19.19), actual nan s (kick nan / drib nan)
+corner 2 (172.3-177.1, straight 60 m) rtspielberg_seg112+104
+  dribble: success t=49.0 losses=0
+  kick   : success t=49.0 losses=0 kicks=0
+    log {'t': 10.15, 'corner': 172.34, 's_from': np.float64(142.43), 'v': np.float64(2.69), 'saving': np.float64(11.96), 's_release': 169.34, 's_commit': np.float64(142.43)}
+    log {'t': 10.15, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(-0.02), 'e_ball': -0.01, 'hd': np.float64(-0.04), 'v': 5.0}
+    log {'t': 35.3, 'corner': 'target', 's_from': np.float64(187.15), 'v': np.float64(3.02), 'saving': np.float64(-0.03)}
+    log {'t': 36.3, 'corner': 'target', 's_from': np.float64(190.13), 'v': np.float64(2.96), 'saving': np.float64(-0.03)}
+    log {'t': 37.3, 'corner': 'target', 's_from': np.float64(193.01), 'v': np.float64(2.88), 'saving': np.float64(-0.03)}
+    log {'t': 38.3, 'corner': 'target', 's_from': np.float64(195.8), 'v': np.float64(2.78), 'saving': np.float64(-0.03)}
+    log {'t': 39.3, 'corner': 'target', 's_from': np.float64(198.48), 'v': np.float64(2.64), 'saving': np.float64(-0.03)}
+    log {'t': 40.3, 'corner': 'target', 's_from': np.float64(201.0), 'v': np.float64(2.49), 'saving': np.float64(-0.03)}
+    log {'t': 41.3, 'corner': 'target', 's_from': np.float64(203.38), 'v': np.float64(2.32), 'saving': np.float64(-0.04)}
+    log {'t': 42.3, 'corner': 'target', 's_from': np.float64(205.6), 'v': np.float64(2.18), 'saving': np.float64(-0.04)}
+    log {'t': 43.3, 'corner': 'target', 's_from': np.float64(207.67), 'v': np.float64(1.98), 'saving': np.float64(-0.05)}
+    log {'t': 44.3, 'corner': 'target', 's_from': np.float64(209.59), 'v': np.float64(1.85), 'saving': np.float64(-0.05)}
+    log {'t': 45.3, 'corner': 'target', 's_from': np.float64(211.34), 'v': np.float64(1.72), 'saving': np.float64(-0.06)}
+    log {'t': 46.3, 'corner': 'target', 's_from': np.float64(212.94), 'v': np.float64(1.58), 'saving': np.float64(-0.07)}
+    log {'t': 47.3, 'corner': 'target', 's_from': np.float64(214.44), 'v': np.float64(1.53), 'saving': np.float64(-0.09)}
+    log {'t': 48.3, 'corner': 'target', 's_from': np.float64(215.93), 'v': np.float64(1.52), 'saving': np.float64(-0.14)}
+    plan t=10.2 from 29.6 m to 66.9 m: predicted saving 11.96 s (kick 10.58 / drib 22.54), actual 0.00 s (kick 22.80 / drib 22.80)

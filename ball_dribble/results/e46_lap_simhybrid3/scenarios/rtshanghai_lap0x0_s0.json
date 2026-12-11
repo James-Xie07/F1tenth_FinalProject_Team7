@@ -1,0 +1,41 @@
+{
+ "name": "rtshanghai_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtshanghai",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_shanghai.csv",
+ "start_s": 297.46267604179207,
+ "target_s": 295.96267604179207,
+ "target_xy": [
+  -27.72493283895073,
+  65.61657196828754
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -28.51812307003784,
+  66.21513791219813,
+  2.295600379135949
+ ],
+ "ball_xy": [
+  -28.85498766063202,
+  66.59551648362904
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 845,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

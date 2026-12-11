@@ -16,6 +16,31 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0-------. Bonus (2026-12-11): the kicking controller (EXPERIMENT_LOG E46) — SIMULATION ONLY, read first for kicks
+
+* Owner: why does the kick controller never take over; go through the cost functions; make it predict better and win;
+  videos where it predicts a gain and gets it. **Nothing on the car changed**: every new field is opt-in, default off.
+* **Why it did not take over** (E46 §2, measured with the new corner bench `scripts/kick_bench.py`): the release state was
+  not the planned one (the MPC turned in early: 0.04-0.20 rad, up to 0.4 m off); the vetoes judged the rest point a 40-60 m
+  multi-bounce roll would reach 20 s later (chaotic) although the catch model takes the ball back much earlier; the catch
+  model "caught" balls zig-zagging across the track after a wall bounce; the re-catch knocked the rolling ball on (PUSH
+  before contact, braking limited to the hold budget near the ball, balls caught faster than the profile); the run-up
+  could not brake on gentle bends. The ball prediction itself was right.
+* **What works: straight kicks** (preset `simhybrid`): the planner picks release point and SPEED, follows every release
+  sample to its catch (moving along the path, near it, clear of walls, slowed to the held-ball profile >= 5 m before the
+  next curve) and decides on the expected time with a 15 s failure penalty; the car releases on a straight launch line
+  (MPC brakes freely after the release step), shadows the free ball ~10 cm behind and re-seats it softly.
+  **23 f1tenth_racetracks laps: 23/23 finish, 19 faster than dribbling (0.9-6.0 s), none slower** (E34's kick preset: 2/23).
+  Every executed kick measured more saving than predicted. Kicks banked off a corner wall (predicted 5-12 s per corner)
+  are **not feasible** with this car / camera / ball (after a bounce the ball cannot be re-caught): `kick_no_bounce`.
+* New: `kick.predict_roll_batch`, `LaunchPath`, `TrackingMPC.free_from`, Config `kick_launch`, `kick_lat_tol`,
+  `kick_v_options`, `kick_v_min`, `kick_screen`, `kick_offsets_far`, `kick_catch_*`, `kick_fail_cost`, `kick_min_success`,
+  `kick_no_bounce`, `kick_follow_pred`, `kick_follow_horizon`, `kick_release_window`; scripts `kick_bench.py`,
+  `make_kick_video.py`; `test/test_e46_kick.py` (83 tests pass); clips 64-69; `results/e46_*`, `run_e46_laps.sh`.
+* Open (only if wanted): the gain is modest (~1-2.5 % of a lap) because it only exploits the free ball's deceleration vs
+  the held-ball profile's reserve; obstacle laps with `simhybrid` were not run; the real car would need a free-rolling
+  floor and 3-5 m/s.
+
 ## 0------. Round 5i (2026-12-10/11): benchmarks on the final code; the corner swing in the sim (EXPERIMENT_LOG E45) — read first
 
 * Simulation only; nothing deployed; **no car yaml changed**. The final code is still 4c438b7's controller + config.

@@ -1,0 +1,26 @@
+corner 0 (226.3-228.0, straight 85 m) rtsepang_seg166+101
+  dribble: success t=48.68 losses=0
+  kick   : stalled t=nan losses=1 kicks=1
+    log {'t': 10.7, 'corner': 226.25, 's_from': np.float64(196.35), 'v': np.float64(2.81), 'saving': np.float64(9.42), 's_release': 223.25, 's_commit': np.float64(196.35)}
+    log {'t': 10.7, 'commit_check': 'ok', 'herr': np.float64(-0.0), 'e_ball': 0.04, 'hd': np.float64(-0.9), 'v': 5.0}
+    log {'t': 16.7, 'release_check': 'ok', 'gain': 5.4, 'hd': np.float64(-0.9), 'v': np.float64(4.33)}
+    plan t=10.7 from 30.1 m to 70.8 m: predicted saving 9.42 s (kick 12.88 / drib 22.30), actual nan s (kick nan / drib 22.50)
+corner 1 (54.7-58.2, straight 84 m) rtsepang_seg480+103
+  dribble: stalled t=nan losses=1
+  kick   : ball_lost t=nan losses=1 kicks=0
+    log {'t': 10.25, 'corner': 54.7, 's_from': np.float64(24.7), 'v': np.float64(2.68), 'saving': np.float64(3.99), 's_release': 56.7, 's_commit': np.float64(53.0)}
+    log {'t': 20.85, 'commit_check': 'gain 1.4 m too small', 'herr': np.float64(0.17), 'e_ball': 0.28, 'hd': np.float64(2.33), 'v': 1.16}
+    log {'t': 21.3, 'corner': 59.9, 's_from': np.float64(54.26), 'v': np.float64(2.68), 'saving': np.float64(2.02), 's_release': 58.9, 's_commit': np.float64(54.26)}
+    log {'t': 21.3, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(0.02), 'e_ball': 0.38, 'hd': np.float64(1.46), 'v': 3.07}
+    plan t=10.2 from 30.0 m to 66.1 m: predicted saving 3.99 s (kick 19.04 / drib 23.03), actual 8.40 s (kick 14.85 / drib 23.25)
+    plan t=21.3 from 59.6 m to 71.6 m: predicted saving 2.02 s (kick 10.12 / drib 12.14), actual nan s (kick nan / drib 12.20)
+corner 2 (449.7-452.8, straight 77 m) rtsepang_seg389+103
+  dribble: success t=48.27 losses=0
+  kick   : ball_lost t=nan losses=2 kicks=1
+    log {'t': 10.25, 'corner': 449.66, 's_from': np.float64(419.77), 'v': np.float64(2.69), 'saving': np.float64(11.14), 's_release': 446.66, 's_commit': np.float64(419.77)}
+    log {'t': 10.25, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(-0.01), 'e_ball': -0.01, 'hd': np.float64(0.31), 'v': 5.0}
+    log {'t': 26.2, 'corner': 453.71, 's_from': np.float64(449.21), 'v': np.float64(1.01), 'saving': np.float64(1.32), 's_release': 454.71, 's_commit': np.float64(449.21)}
+    log {'t': 26.2, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': 0.02, 'hd': np.float64(2.25), 'v': 1.61}
+    log {'t': 29.6, 'release_check': 'ok', 'gain': 2.84, 'hd': np.float64(2.17), 'v': np.float64(1.7)}
+    plan t=10.2 from 30.1 m to 68.3 m: predicted saving 11.14 s (kick 12.28 / drib 23.43), actual 0.65 s (kick 23.00 / drib 23.65)
+    plan t=26.2 from 59.6 m to 69.6 m: predicted saving 1.32 s (kick 6.66 / drib 7.98), actual nan s (kick nan / drib 8.10)

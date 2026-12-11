@@ -1,0 +1,20 @@
+corner 0 (51.6-53.9, straight 134 m) rtbrandshatch_seg347+102
+  kick   : success t=54.06 losses=0 kicks=0
+    log {'t': 3.75, 'corner': 51.61, 's_from': np.float64(1.64), 'v': np.float64(3.19), 'saving': np.float64(-1.88)}
+    log {'t': 25.85, 'corner': 54.61, 's_from': np.float64(51.14), 'v': np.float64(1.15), 'saving': None}
+    log {'t': 28.55, 'corner': 77.52, 's_from': np.float64(54.18), 'v': np.float64(1.07), 'saving': None}
+corner 1 (214.1-216.2, straight 133 m) rtbrandshatch_seg154+102
+  kick   : success t=44.97 losses=1 kicks=1
+    log {'t': 3.7, 'corner': 214.06, 's_from': np.float64(164.12), 'v': np.float64(3.38), 'saving': np.float64(0.62), 's_release': 201.06, 's_commit': np.float64(164.12)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': 0.01, 'hd': np.float64(-1.97), 'v': 2.38}
+    release: heading error -0.015 rad, ball -0.007 m off the path, v 2.42
+    log {'t': 16.0, 'release_check': 'ok', 'gain': np.float64(5.76), 'hd': np.float64(-1.97), 'v': np.float64(2.42)}
+    log {'t': 23.2, 'corner': 250.07, 's_from': np.float64(213.63), 'v': np.float64(1.42), 'saving': None}
+    log {'t': 40.0, 'corner': 271.87, 's_from': np.float64(249.58), 'v': np.float64(1.53), 'saving': None}
+corner 2 (250.1-251.1, straight 34 m) rtbrandshatch_seg217+73
+  kick   : success t=43.88 losses=1 kicks=1
+    log {'t': 2.1, 'corner': 250.07, 's_from': np.float64(221.15), 'v': np.float64(2.82), 'saving': np.float64(0.95), 's_release': 235.07, 's_commit': np.float64(221.15)}
+    log {'t': 2.1, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': 0.03, 'hd': np.float64(2.77), 'v': 3.25}
+    release: heading error -0.031 rad, ball -0.007 m off the path, v 3.32
+    log {'t': 6.2, 'release_check': 'ok', 'gain': np.float64(9.85), 'hd': np.float64(-3.54), 'v': np.float64(3.32)}
+    log {'t': 18.45, 'corner': 271.87, 's_from': np.float64(249.82), 'v': np.float64(0.99), 'saving': None}

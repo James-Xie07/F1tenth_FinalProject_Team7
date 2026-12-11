@@ -1,0 +1,41 @@
+{
+ "name": "rtmontreal_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtmontreal",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_montreal.csv",
+ "start_s": 181.08613054877145,
+ "target_s": 179.58613054877145,
+ "target_xy": [
+  -24.473637169493934,
+  100.06903998472201
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  -24.457795221822167,
+  99.07757982271286,
+  -1.573736910866503
+ ],
+ "ball_xy": [
+  -24.45928933043568,
+  98.56948201949044
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 526,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

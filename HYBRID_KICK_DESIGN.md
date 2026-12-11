@@ -1,5 +1,14 @@
 # Hybrid dribble / kick controller — design and results (HANDOFF.md §9)
 
+> **Status (2026-12-11, EXPERIMENT_LOG E46, simulation only): kicking now pays on laps, as "straight kicks".** The
+> reasons it never took over (release state not the planned one, vetoes judged at a random rest point 20 s later, a catch
+> model that "caught" balls zig-zagging across the track, a re-catch that knocked the ball on, a run-up that could not
+> brake) and the fixes are in E46. Preset `simhybrid` (benchmark.py): the planner chooses release point AND speed,
+> predicts every release sample up to its catch, and decides on the expected time with a failure penalty; the car
+> releases on a straight launch line, shadows the free ball ~10 cm behind and re-seats it softly before the next curve.
+> Kicks banked off a corner wall (§4.1) predict 5-12 s per corner but are not re-catchable with this car / camera /
+> ball: they are treated as failed samples (`kick_no_bounce`). The text below is the original design, kept as written.
+
 > **Status (2026-11-28): implemented and evaluated; it does not pay off on this track.** `kick.py` holds the
 > released-ball prediction and the J_dribble / J_kick decision (`plan_release`). The controller's `kick_mode` adds
 > per-corner plans robust over wall restitution and release heading, a final check with the actual ball state at the

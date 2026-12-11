@@ -1,0 +1,37 @@
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1490: RuntimeWarning: invalid value encountered in sqrt
+  for v_r in np.arange(0.4, v_cap + 1e-6, 0.1):
+corner 0 (427.0-429.7, straight 116 m) rtsilverstone_seg367+102
+  dribble: success t=56.69 losses=0
+  kick   : ball_lost t=nan losses=3 kicks=1
+    log {'t': 12.85, 'corner': 427.03, 's_from': np.float64(397.08), 'v': np.float64(2.18), 'saving': np.float64(8.92), 's_release': 427.03, 's_commit': np.float64(406.98)}
+    log {'t': 17.2, 'commit_check': 'ok', 'herr': np.float64(-0.0), 'e_ball': 0.0, 'hd': np.float64(2.48), 'v': 2.23}
+    log {'t': 26.2, 'release_check': 'ball would stop against a wall', 'gain': None, 'hd': np.float64(-3.81), 'v': np.float64(2.21)}
+    plan t=12.8 from 30.0 m to 66.8 m: predicted saving 8.92 s (kick 16.13 / drib 25.05), actual nan s (kick nan / drib 25.40)
+corner 1 (287.1-288.3, straight 112 m) rtsilverstone_seg227+101
+  dribble: success t=46.34 losses=0
+  kick   : ball_lost t=nan losses=1 kicks=1
+    log {'t': 10.25, 'corner': 287.09, 's_from': np.float64(257.09), 'v': np.float64(2.82), 'saving': np.float64(8.5), 's_release': 283.09, 's_commit': np.float64(257.09)}
+    log {'t': 10.25, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': -0.0, 'hd': np.float64(-1.15), 'v': 5.0}
+    log {'t': 16.05, 'release_check': 'ball would stop against a wall', 'gain': None, 'hd': np.float64(-1.18), 'v': np.float64(4.31)}
+    plan t=10.2 from 30.0 m to 69.7 m: predicted saving 8.50 s (kick 10.60 / drib 19.11), actual nan s (kick nan / drib 19.30)
+corner 2 (67.2-71.6, straight 88 m) rtsilverstone_seg7+104
+  dribble: success t=63.3 losses=0
+  kick   : success t=63.3 losses=0 kicks=0
+    log {'t': 13.5, 'corner': 67.25, 's_from': np.float64(37.39), 'v': np.float64(2.67), 'saving': np.float64(11.25), 's_release': 66.25, 's_commit': np.float64(37.39)}
+    log {'t': 13.5, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(-0.0), 'e_ball': 0.01, 'hd': np.float64(0.71), 'v': 4.2}
+    log {'t': 29.5, 'corner': 79.3, 's_from': np.float64(66.79), 'v': np.float64(1.07), 'saving': np.float64(8.25), 's_release': 77.3, 's_commit': np.float64(66.79)}
+    log {'t': 29.5, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(-0.01), 'e_ball': -0.02, 'hd': np.float64(-1.21), 'v': 4.57}
+    log {'t': 41.25, 'corner': 96.25, 's_from': np.float64(78.84), 'v': np.float64(0.68), 'saving': np.float64(3.91), 's_release': 91.25, 's_commit': np.float64(78.84)}
+    log {'t': 41.25, 'commit_check': 'ball would stop against a wall', 'herr': np.float64(0.05), 'e_ball': 0.01, 'hd': np.float64(1.47), 'v': 4.93}
+    log {'t': 53.9, 'corner': 'target', 's_from': np.float64(96.27), 'v': np.float64(1.65), 'saving': np.float64(nan)}
+    log {'t': 54.9, 'corner': 'target', 's_from': np.float64(98.15), 'v': np.float64(2.2), 'saving': np.float64(-0.04)}
+    log {'t': 55.9, 'corner': 'target', 's_from': np.float64(100.31), 'v': np.float64(2.13), 'saving': np.float64(-0.04)}
+    log {'t': 56.9, 'corner': 'target', 's_from': np.float64(102.32), 'v': np.float64(1.94), 'saving': np.float64(-0.05)}
+    log {'t': 57.9, 'corner': 'target', 's_from': np.float64(104.17), 'v': np.float64(1.79), 'saving': np.float64(-0.05)}
+    log {'t': 58.9, 'corner': 'target', 's_from': np.float64(105.87), 'v': np.float64(1.67), 'saving': np.float64(-0.06)}
+    log {'t': 59.9, 'corner': 'target', 's_from': np.float64(107.39), 'v': np.float64(1.5), 'saving': np.float64(-0.07)}
+    log {'t': 60.9, 'corner': 'target', 's_from': np.float64(108.76), 'v': np.float64(1.29), 'saving': np.float64(-0.09)}
+    log {'t': 61.9, 'corner': 'target', 's_from': np.float64(109.97), 'v': np.float64(1.14), 'saving': np.float64(-0.12)}
+    plan t=13.5 from 30.1 m to 67.9 m: predicted saving 11.25 s (kick 12.17 / drib 23.42), actual 0.00 s (kick 23.65 / drib 23.65)
+    plan t=29.5 from 59.5 m to 77.9 m: predicted saving 8.25 s (kick 9.91 / drib 18.16), actual 0.00 s (kick 18.40 / drib 18.40)
+    plan t=41.2 from 71.6 m to 95.3 m: predicted saving 3.91 s (kick 10.77 / drib 14.68), actual 0.00 s (kick 15.70 / drib 15.70)

@@ -1,0 +1,41 @@
+{
+ "name": "rtoschersleben_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtoschersleben",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_oschersleben.csv",
+ "start_s": 238.20659545461197,
+ "target_s": 236.70659545461194,
+ "target_xy": [
+  21.96989258764946,
+  -6.41922848489143
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  20.996817749846425,
+  -6.2258507041163345,
+  2.8251312397102057
+ ],
+ "ball_xy": [
+  20.513948678006866,
+  -6.067727114918509
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 489,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "name": "rtsaopaulo_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtsaopaulo",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_saopaulo.csv",
+ "start_s": 263.64116621034356,
+ "target_s": 262.1411662103436,
+ "target_xy": [
+  29.661152446953338,
+  55.297605813621885
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  28.789598689829518,
+  55.772887560372524,
+  2.7954325877418804
+ ],
+ "ball_xy": [
+  28.311637917142207,
+  55.94527987392551
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 615,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

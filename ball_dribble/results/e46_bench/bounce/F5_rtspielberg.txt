@@ -1,0 +1,23 @@
+corner 0 (314.6-316.5, straight 138 m) rtspielberg_seg254+101
+  kick   : ball_lost t=nan losses=2 kicks=1
+    log {'t': 3.8, 'corner': 314.64, 's_from': np.float64(264.7), 'v': np.float64(3.2), 'saving': np.float64(1.86), 's_release': 311.64, 's_commit': np.float64(264.7)}
+    log {'t': 3.8, 'commit_check': 'ok', 'herr': np.float64(-0.02), 'e_ball': 0.03, 'hd': np.float64(-1.2), 'v': 5.0}
+    release: heading error -0.084 rad, ball -0.017 m off the path, v 4.18
+    log {'t': 21.1, 'release_check': 'not catchable (12 of 18 caught)', 'gain': None, 'hd': np.float64(-1.27), 'v': np.float64(4.18)}
+    release: heading error -0.007 rad, ball -0.043 m off the path, v 4.21
+    log {'t': 21.25, 'release_check': 'not catchable (12 of 18 caught)', 'gain': None, 'hd': np.float64(-1.19), 'v': np.float64(4.21)}
+    release: heading error -0.028 rad, ball -0.037 m off the path, v 4.17
+    log {'t': 21.35, 'release_check': 'ok', 'gain': np.float64(6.18), 'hd': np.float64(-1.21), 'v': np.float64(4.17)}
+corner 1 (108.2-111.8, straight 71 m) rtspielberg_seg48+103
+  kick   : ball_lost t=nan losses=1 kicks=1
+    log {'t': 3.7, 'corner': 108.2, 's_from': np.float64(58.21), 'v': np.float64(3.36), 'saving': np.float64(9.86), 's_release': 105.2, 's_commit': np.float64(58.21)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': 0.0, 'hd': np.float64(2.38), 'v': 5.0}
+    release: heading error +0.029 rad, ball +0.011 m off the path, v 4.21
+    log {'t': 13.45, 'release_check': 'not catchable (2 of 18 caught)', 'gain': None, 'hd': np.float64(2.41), 'v': np.float64(4.21)}
+    release: heading error -0.014 rad, ball +0.000 m off the path, v 4.24
+    log {'t': 13.6, 'release_check': 'not catchable (3 of 18 caught)', 'gain': None, 'hd': np.float64(2.36), 'v': np.float64(4.24)}
+    release: heading error -0.027 rad, ball -0.006 m off the path, v 4.20
+    log {'t': 13.7, 'release_check': 'not catchable (4 of 18 caught)', 'gain': None, 'hd': np.float64(2.35), 'v': np.float64(4.2)}
+corner 2 (172.3-177.1, straight 60 m) rtspielberg_seg112+104
+  kick   : success t=49.0 losses=0 kicks=0
+    log {'t': 3.55, 'corner': 172.34, 's_from': np.float64(122.41), 'v': np.float64(3.37), 'saving': None}

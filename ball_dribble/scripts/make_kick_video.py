@@ -160,9 +160,18 @@ def main(argv=None):
                   bbox=dict(facecolor='white', alpha=0.85, edgecolor='none'))
     txt2 = ax.text(0.02, 0.02, '', transform=ax.transAxes, va='bottom', fontsize=9, family='monospace',
                    bbox=dict(facecolor='white', alpha=0.85, edgecolor='none'))
-    ax.set_title(a.title or '%s corner %d: hybrid kick (colour) vs dribble only (grey ghost)' % (a.map[2:], a.corner),
+    ax.set_title(a.title or '%s, corner %d: kick (colour) vs dribble only (grey)' % (a.map[2:].capitalize(), a.corner),
                  fontsize=10)
     fig.tight_layout()
+    fig.subplots_adjust(top=0.94)
+    mk_arr = np.asarray(trk['mode'])
+    i_kick = np.flatnonzero(mk_arr == MODES.index('KICK'))
+    shadow = np.zeros(len(mk_arr), bool)                  # APPROACH between a release and the next PUSH = shadowing
+    for i0 in i_kick:
+        j = i0
+        while j < len(mk_arr) and mk_arr[j] != MODES.index('PUSH'):
+            shadow[j] = mk_arr[j] == MODES.index('APPROACH')
+            j += 1
 
     def draw(k):
         i, j = ik[k], idd[k]
@@ -179,6 +188,8 @@ def main(argv=None):
         mode = MODES[int(trk['mode'][i])] if 0 <= int(trk['mode'][i]) < len(MODES) else '?'
         body.set_color(MODE_COLORS.get(mode, 'tab:blue'))
         scoop_line.set_color(MODE_COLORS.get(mode, 'tab:blue'))
+        if shadow[i]:
+            mode = 'SHADOW'                                   # following the free ball ~10 cm behind
         lines = ['t %5.1f s  %-8s x%.0f speed' % (tt, mode, a.speedup),
                  'kick car  %4.2f m/s   ghost %4.2f m/s' % (trk['car_v'][i], trd['car_v'][j])]
         if pred is not None and tt >= pred['t']:

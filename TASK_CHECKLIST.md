@@ -292,6 +292,13 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       failure penalty (`kick_fail_cost`, `kick_min_success`), optional `kick_no_bounce`
 - [x] Execution: `kick_follow_pred` (follow the ball's predicted progress, close in on a rolling ball),
       `kick_release_window` (committed kick releases at the first good tick)
-- [ ] Bench the variants on the 9-corner set, then on full laps of the racetracks (kick vs dribble)
-- [ ] Videos of kicks that were predicted to win and did (no stopping / waiting for the ball)
-- [ ] Unit tests for the new options; docs (EXPERIMENT_LOG E46, HYBRID_KICK_DESIGN status, HANDOFF, videos/README)
+- [x] Catch clearance before curves (`kick_catch_clear`), soft PUSH re-seat with eased reference, PUSH hysteresis;
+      seated-time bug fixed (the follow phase ended on the first PUSH tick after a kick)
+- [x] Bench on the 9-corner set (bounce kicks: not feasible; straight kicks: every executed kick faster, measured > predicted)
+- [x] Full laps, 23 racetracks: `simhybrid` 23/23, 19 faster (0.9-6.0 s), none slower, 53.7 s in total (E34 kick: 2/23);
+      aggressive variant 20/23 (more gain, 3 losses) -> preset keeps margin 0.5 s / clearance 5 m
+- [x] Videos 64-69 (Monza, Austin, Mexico City, Hockenheim, Melbourne, Sepang): predicted gain, measured gain, ghost of
+      the dribble run; the car never stops or searches between release and re-seat
+- [x] Unit tests (test_e46_kick.py, 83 pass); docs: EXPERIMENT_LOG E46, HYBRID_KICK_DESIGN status, HANDOFF §0-------,
+      results/README, videos/README
+- [ ] Open (only if wanted): `simhybrid` on obstacle laps; the real car (needs 3-5 m/s and a free-rolling floor)

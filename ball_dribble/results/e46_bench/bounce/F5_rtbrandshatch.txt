@@ -1,0 +1,37 @@
+corner 0 (51.6-53.9, straight 134 m) rtbrandshatch_seg347+102
+  kick   : ball_lost t=nan losses=2 kicks=2
+    log {'t': 3.75, 'corner': 51.61, 's_from': np.float64(1.64), 'v': np.float64(3.19), 'saving': np.float64(9.58), 's_release': 46.61, 's_commit': np.float64(1.64)}
+    log {'t': 3.75, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': -0.02, 'hd': np.float64(-1.67), 'v': 5.0}
+    release: heading error +0.029 rad, ball +0.024 m off the path, v 4.33
+    log {'t': 16.5, 'release_check': 'not catchable (9 of 18 caught)', 'gain': None, 'hd': np.float64(-1.64), 'v': np.float64(4.33)}
+    release: heading error +0.022 rad, ball +0.004 m off the path, v 4.29
+    log {'t': 16.6, 'release_check': 'not catchable (10 of 18 caught)', 'gain': None, 'hd': np.float64(-1.65), 'v': np.float64(4.29)}
+    release: heading error -0.004 rad, ball +0.012 m off the path, v 4.31
+    log {'t': 16.75, 'release_check': 'ok', 'gain': np.float64(11.94), 'hd': np.float64(-1.67), 'v': np.float64(4.31)}
+    log {'t': 205.35, 'corner': 77.52, 's_from': np.float64(64.48), 'v': np.float64(2.12), 'saving': np.float64(1.38), 's_release': 76.52, 's_commit': np.float64(64.48)}
+    log {'t': 205.35, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': -0.02, 'hd': np.float64(1.94), 'v': 4.12}
+    release: heading error +0.043 rad, ball -0.006 m off the path, v 2.81
+    log {'t': 209.15, 'release_check': 'not catchable (9 of 18 caught)', 'gain': None, 'hd': np.float64(-10.58), 'v': np.float64(2.81)}
+    release: heading error +0.014 rad, ball +0.018 m off the path, v 2.75
+    log {'t': 209.3, 'release_check': 'not catchable (11 of 18 caught)', 'gain': None, 'hd': np.float64(-10.6), 'v': np.float64(2.75)}
+    release: heading error -0.023 rad, ball +0.025 m off the path, v 2.77
+    log {'t': 209.45, 'release_check': 'ok', 'gain': np.float64(4.42), 'hd': np.float64(-10.64), 'v': np.float64(2.77)}
+corner 1 (214.1-216.2, straight 133 m) rtbrandshatch_seg154+102
+  kick   : stalled t=nan losses=1 kicks=1
+    log {'t': 3.7, 'corner': 214.06, 's_from': np.float64(164.12), 'v': np.float64(3.38), 'saving': np.float64(4.65), 's_release': 212.06, 's_commit': np.float64(164.12)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': 0.01, 'hd': np.float64(-1.97), 'v': 5.0}
+    release: heading error -0.050 rad, ball +0.024 m off the path, v 4.23
+    log {'t': 15.65, 'release_check': 'ok', 'gain': np.float64(6.29), 'hd': np.float64(-2.01), 'v': np.float64(4.23)}
+corner 2 (250.1-251.1, straight 34 m) rtbrandshatch_seg217+73
+  kick   : stalled t=nan losses=1 kicks=1
+    log {'t': 2.1, 'corner': 250.07, 's_from': np.float64(221.15), 'v': np.float64(2.82), 'saving': None}
+    log {'t': 15.2, 'corner': 271.87, 's_from': np.float64(249.64), 'v': np.float64(1.53), 'saving': np.float64(1.76), 's_release': 269.87, 's_commit': np.float64(249.64)}
+    log {'t': 15.2, 'commit_check': 'ok', 'herr': np.float64(0.01), 'e_ball': -0.01, 'hd': np.float64(1.35), 'v': 4.12}
+    release: heading error -0.003 rad, ball -0.024 m off the path, v 3.01
+    log {'t': 21.65, 'release_check': 'not catchable (10 of 18 caught)', 'gain': None, 'hd': np.float64(-4.94), 'v': np.float64(3.01)}
+    release: heading error -0.011 rad, ball -0.018 m off the path, v 2.99
+    log {'t': 21.8, 'release_check': 'not catchable (10 of 18 caught)', 'gain': None, 'hd': np.float64(-4.95), 'v': np.float64(2.99)}
+    release: heading error -0.005 rad, ball -0.028 m off the path, v 2.93
+    log {'t': 21.9, 'release_check': 'not catchable (7 of 18 caught)', 'gain': None, 'hd': np.float64(-4.94), 'v': np.float64(2.93)}
+    release: heading error -0.021 rad, ball -0.014 m off the path, v 2.93
+    log {'t': 22.05, 'release_check': 'not catchable (8 of 18 caught)', 'gain': None, 'hd': np.float64(-4.96), 'v': np.float64(2.93)}

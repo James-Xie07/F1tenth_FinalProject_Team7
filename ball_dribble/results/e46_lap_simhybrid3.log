@@ -1,0 +1,3 @@
+23 scenarios, controller simhybrid, overrides {}
+/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/ball_dribble/ball_control.py:1564: RuntimeWarning: invalid value encountered in sqrt
+  vmax = np.minimum(vmax, np.sqrt(v_end * v_end + 2.0 * mu * (d - h * np.arange(n + 1))))

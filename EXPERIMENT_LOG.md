@@ -1938,3 +1938,164 @@ obstacle laps are no better and at 0.5 m/s worse; the corner reserve alone makes
 `mpc_ref_trailer` is the strongest sim result since E41 (0.5 m/s obstacle laps 4/7 -> 7/7, suite 48 -> 56 %) but it changes
 the MPC reference everywhere and is untested on the car: a candidate for a future car A/B (REAL_CAR_GUIDE §5m), not part of
 the final code. Clips 61-63.
+
+## E46 — Bonus: why the kicking controller does not take over, and a hybrid that pays (2026-12-11, SIMULATION ONLY)
+
+Owner (2026-12-11): find the main reasons the kick controller never takes over, go through the cost functions and how
+they interact, make kicking more prevalent and better at predicting where the ball will be, and keep going until there is
+a stable dribble + kick controller or kicking is shown infeasible; save videos where it predicts a gain and gets it.
+Simulation only, speed raised (SIMMAX: 5 m/s, 5 m/s^2, the sim ball's own 0.187 m/s^2). Every change is an opt-in Config
+field, default off; no car yaml changed. Preset `simhybrid` (benchmark.py) = SIMMAXKICK + all of them.
+
+**Tools.** `scripts/kick_bench.py`: segment scenarios (ball held, 60 m before a corner, target 40 m after it), dribble vs
+kick on the same segment, and for every committed plan the planner's predicted saving against the actual one (time the
+ball needs from the decision point to the plan's comparison point s_cmp, in both runs). `scripts/make_kick_video.py`:
+the same segment as a clip, kick run in colour, dribble run as a grey ghost, predicted / measured saving on screen.
+`kick.predict_roll_batch`: the released-ball prediction for K samples at once (identical to predict_roll, 6x faster).
+
+### 1. How the cost terms work and interact (before E46)
+
+* `J_dribble` = time to bring the held ball from the decision point to s_cmp under the held-ball profile v_ref
+  (brake <= profile_brake_scale x hold_margin x roll_decel = 0.6 x 0.95 x 0.187 = 0.107 m/s^2, w^2 x_b <= turn budget).
+* `J_kick` (`plan_release`) = run-up (no held-ball braking for the next corner, held-ball limits on curves before the
+  release) + the worst case over the release samples (wall restitution range x heading +-tol x position +-tol) of the
+  catch model `_catch_time`: the car drops release_loss, follows the car-only profile v_free, cannot pass the ball, and
+  "catches" it as soon as it is level with it along the path and the ball is no faster than v_ref + 0.15; + 0.5 s
+  overhead + dribbling on to s_cmp.  s_cmp = worst rest point + 2 m.
+* Eligibility (hard vetoes): any sample hits an obstacle, rolls back, or **comes to rest** within 10 cm of a wall.
+* Decision: kick if `J_dribble - J_kick > kick_margin`; once per corner, from kick_plan_ahead; `kick_commit` checks once
+  more at the commit point, `_kick_release_ok` at the release point (but a committed kick is released regardless).
+
+### 2. Why it does not take over (baseline: SIMMAXKICK + kick_follow, 24 corners of 8 tracks)
+
+14 releases in 24 corner runs: 1 run faster than dribbling (Budapest corner 0: predicted 12.8 s, measured 13.8 s), 3
+slower, 12 lost the ball or stalled (`results/e46_bench/baseline/`: per-corner logs + summary.txt).
+The chain, measured on the bench:
+1. **The release state is not the planned one.** The run-up MPC sees the corner in its 2 s horizon and turns in early;
+   while the ball is still in the scoop the release step steers into the corner too. Heading errors at release 0.04-0.20
+   rad, ball up to 0.4 m off the path (`kick_bench` prints them). The planned heading tolerance (0.1 rad) does not cover it.
+2. **The veto looks at the wrong place.** A 4-5 m/s ball rolls 40-60 m with several wall bounces; where it would finally
+   stop is close to random (3 cm of lateral offset at release flipped "rolls on" to "stops at a wall" — the commit check
+   called off plans the planner had accepted a tick before). But the catch model takes the ball back seconds before that.
+3. **The catch model is far too optimistic.** It catches the ball when the car is level with it along the path, wherever
+   the ball is across the corridor and whichever way it is moving. After a corner bounce the ball zig-zags across the
+   track at 1-2 m/s (lateral offset +1.2, -1.3, +1.0 m); the real car overtakes it, loses it from view, and the tracker's
+   estimate drifts by up to 2 m.
+4. **The re-catch execution knocks the ball on.** A rolling ball within 25 cm of the scoop counts as held, so PUSH starts
+   before contact; its reference is anchored at the ball, so the MPC accelerates to close the "position error" and hits
+   the ball (scoop restitution above 0.25 m/s). In APPROACH the braking near the ball is limited to the hold budget, so a
+   car that closes fast cannot shed it. And the scoop cannot slow a ball down: one caught while faster than the held-ball
+   profile runs away from the car into the next corner.
+5. **The run-up cannot brake.** On a gentle bend at 2.9 m/s the turn alone uses the whole hold budget (x_b w^2 >= 0.178),
+   so the MPC's braking floor is 0 and the car reached the release point 1.4 m/s faster than planned.
+
+### 3. What was built (all opt-in)
+
+| field | what it does |
+|---|---|
+| `kick_launch` | run-up reference beyond the release point is a straight line along the release heading, braking at chase_brake after it; the MPC may brake / turn at the car's limits from the predicted release step on (`TrackingMPC.free_from`); the release step holds the heading until the ball is off the scoop; release points only on straights |
+| `kick_lat_tol` | release samples also +-this across the scoop |
+| `kick_v_options`, `kick_v_min`, `kick_screen`, `kick_offsets_far` | the release SPEED is a decision variable (5 speeds 1.5-5 m/s), release points up to 25 m before the corner; one nominal roll ranks all candidates, the best 4 get the robust check; the run-up follows the planner's own speed profile (curve limits with the profile's reserves, braking to the release speed) |
+| `kick_catch_wall`, `kick_catch_angle`, `kick_catch_e` | judge each sample where it is CAUGHT, not where it would rest: catchable only while moving along the path (0.4 rad), near it (0.6 m) and clear of the walls; caught only once no faster than the held-ball profile + 0.05 (the scoop cannot slow a ball) |
+| `kick_fail_cost`, `kick_min_success` | the samples are draws of the release: J_kick = mean, an uncaught sample costs dribbling + 15 s; >= 70 % must be caught |
+| `kick_no_bounce` | a sample that touches a wall before the catch counts as failed (straight kicks only) |
+| `kick_follow_pred` | follow the ball's PREDICTED progress (wall bounces included); shadow a rolling ball ~10 cm behind along its own course, braking at the car's rate; re-seat softly (closing 0.05 + 0.4 x gap) once it is at the profile speed or a curve is within 3 m; PUSH only once it is seated (6 cm), the ball predicted over the command lead like the car |
+| `kick_catch_clear` | the ball must be caught >= 5 m before the next curve (a sample that reaches it uncaught failed); the re-seat starts that far before it too |
+| `kick_release_window` | a committed kick releases at the first tick within 1 m before the point whose actual state passes the check; at the end of the window it is called off if the held ball can still make the corner |
+
+### 4. Results
+
+**Bounce kicks** (released into the corner, the ball banked off the outer wall; predicted 5-12 s per corner): with the
+release-state, catch-model and follow fixes, still only 1 of 8 kicked corner runs finished, slower than dribbling (61.7 s vs 54.9 s); 7 lost the ball or stalled
+(`results/e46_bench/bounce/`, before the seated-time fix below). After a bounce the ball's course depends on +-0.05 rad / +-3 cm at release and it crosses the
+corridor at 1-2 m/s; the car cannot get in behind it while it moves, and where it stops (often by the wall) is the old
+corner-pocket problem. Re-run on the final code (`simhybrid` with `kick_no_bounce false`, `results/e46_bench/bounce_final/`):
+the planner adds two plans whose samples bounce; both finish now, but both are SLOWER than dribbling (predicted +3.7 /
++0.95 s, measured -1.1 / -0.45 s), while the three straight kicks are unchanged. **With this car, camera and ball, bounce
+kicks do not deliver what they predict**; the planner treats a sample that touches a wall before the catch as failed
+(`kick_no_bounce`).
+
+**Straight kicks.** What remains is physical: a free ball slows at its own rolling deceleration (0.187 m/s^2), the held
+ball only at the profile's 0.107 m/s^2 (the MPC needs the reserve), so letting it roll before a corner and taking it back
+at the corner speed beats braking with it held. Most "straights" bend a little, and a ball rolling straight drifts off a
+path of curvature kappa by ~kappa d^2 / 2, so the free roll is short (16-20 m before the corner at 1.6-2.5 m/s).
+
+Bugs found on the way (all in the new code, fixed before the numbers below): the predicted-progress follow limit ignored
+the ball's own speed (the car hovered 1.3 m behind) and held the car back at the final centimetres; the seated-time
+stamp was only updated in PUSH, so after a kick the follow phase ended on the first PUSH tick and none of the soft
+re-seat protections acted on full laps (found when three successive fixes changed nothing, bit-identical traces).
+
+Corner bench (`kick_bench`, 9 corners of Budapest / Spielberg / Brands Hatch, preset `simhybrid`; `results/e46_bench/final/`):
+
+| corner | dribble only | simhybrid | kicks | predicted saving | measured saving at s_cmp |
+|---|---|---|---|---|---|
+| Budapest 0 | 53.0 s | **51.3 s** | 1 | 1.11 s | 1.70 s |
+| Budapest 1, 2 | 53.7, 54.9 s | same | 0 | (no plan >= 0.5 s) | |
+| Spielberg 0, 1 | 44.9, 50.1 s | same | 0 | | |
+| Spielberg 2 | 49.0 s | **47.5 s** | 1 | 0.58 s | 1.10 s |
+| Brands Hatch 0, 2 | 54.1, 40.0 s | same | 0 | | |
+| Brands Hatch 1 | 46.5 s | **45.0 s** | 1 | 0.62 s | 1.15 s |
+
+Every executed kick saved time and more than predicted (the catch model is conservative: it assumes the car only catches
+the ball when level with it; shadowing ~10 cm behind is quicker). Earlier versions with the 0.2 s margin and no clearance
+kicked more often (`results/e46_bench/straight_e7/`: 6 of 9 faster, 2 lost: the two smallest predicted savings, 0.3-0.4 s).
+
+**Full laps** (23 f1tenth_racetracks, empty, `results/e46_lap_simmax` / `e46_lap_simhybrid3`, `run_e46_laps.sh`; same
+plant and presets as E34; SIMMAX reproduces E34 exactly):
+
+| track | dribble only (SIMMAX) | SIMMAXKICK (E34) | **simhybrid** | saved | kicks |
+|---|---|---|---|---|---|
+| austin | 242.9 s | ball_lost | 239.1 s | +3.8 s | 2 |
+| brandshatch | 148.1 s | ball_lost | 147.0 s | +1.1 s | 1 |
+| budapest | 199.2 s | ball_lost | 197.5 s | +1.6 s | 1 |
+| catalunya | 197.8 s | stalled | 195.1 s | +2.7 s | 2 |
+| hockenheim | 191.9 s | ball_lost | 187.6 s | +4.3 s | 2 |
+| ims | 61.0 s | 61.0 s | 61.0 s | +0.0 s | 0 |
+| melbourne | 232.0 s | stalled | 226.0 s | +6.0 s | 3 |
+| mexicocity | 201.4 s | stalled | 196.1 s | +5.3 s | 3 |
+| montreal | 178.8 s | ball_lost | 177.7 s | +1.2 s | 1 |
+| monza | 183.5 s | 183.5 s | 180.1 s | +3.5 s | 2 |
+| moscowraceway | 199.7 s | ball_lost | 197.8 s | +1.8 s | 1 |
+| nuerburgring | 212.8 s | ball_lost | 212.8 s | +0.0 s | 0 |
+| oschersleben | 142.0 s | ball_lost | 142.0 s | +0.0 s | 0 |
+| sakhir | 233.8 s | ball_lost | 228.7 s | +5.1 s | 3 |
+| saopaulo | 159.9 s | ball_lost | 158.9 s | +0.9 s | 1 |
+| sepang | 240.7 s | stalled | 235.7 s | +5.0 s | 3 |
+| shanghai | 242.9 s | ball_lost | 240.5 s | +2.4 s | 1 |
+| silverstone | 208.8 s | stalled | 208.8 s | +0.0 s | 0 |
+| sochi | 250.0 s | stalled | 248.7 s | +1.3 s | 1 |
+| spa | 233.2 s | ball_lost | 232.0 s | +1.2 s | 1 |
+| spielberg | 157.3 s | ball_lost | 154.5 s | +2.8 s | 2 |
+| yasmarina | 258.3 s | stalled | 255.8 s | +2.6 s | 2 |
+| zandvoort | 182.6 s | ball_lost | 181.4 s | +1.2 s | 1 |
+
+**23/23 laps finish, 19 faster than dribbling, none slower** (4 plan no kick: IMS, Nuerburgring, Oschersleben,
+Silverstone); 53.7 s saved in total, 0.9-6.0 s per lap (0.4-2.6 %); every kick was re-seated within 3-6 s and the lap
+finished. E34's SIMMAXKICK finished 2/23 (E35b with kick_follow 3/23). Intermediate versions: before the catch clearance
+14/23 (13 faster by 3-14 s, São Paulo 168 s slower after a lost ball); with the clearance but the seated-time bug 17/23.
+
+A more aggressive setting (`--set kick_margin=0.2 --set kick_catch_clear=3`, `results/e46_lap_simhybrid_aggr`): 20/23,
+19 faster, 70.2 s saved on those (Sepang -12.5 s, Spielberg -6.2 s), but Melbourne, Sakhir and Yas Marina lose the ball
+after a kick. **The preset keeps margin 0.5 s / clearance 5 m: every lap finishes and none is slower.**
+
+### 5. Answer to the owner
+
+* **Why the kick did not take over:** not one cost term but the chain from §2. The prediction of the ball itself was
+  right (predicted vs actual rest point within cm when the release state was right); what was wrong was (1) the release
+  state the plan assumed, (2) the place the vetoes looked at, (3) the catch model, and (4) a re-catch that could not take
+  a rolling ball back without knocking it on. Bigger kicks (banked off the corner wall) are predicted to save 5-12 s per
+  corner, but after a bounce the ball is not catchable by this car: they are infeasible here.
+* **What works:** short straight kicks before corners, chosen by an expected-time comparison over release samples that
+  are followed up to the catch, executed on a straight launch line with the ball shadowed and re-seated before the
+  corner. It is never slower in these runs and the measured gains exceed the predictions, but the gain is modest
+  (~1-2.5 % of a lap), because what it exploits is only the difference between the free ball's deceleration and the
+  held-ball profile's reserve.
+* SIMULATION ONLY. Not for the car: it needs 3-5 m/s, a free-rolling floor and a camera that keeps a rolling ball in
+  view 10 cm ahead of the pusher; the V notch, LiDAR obstacles and the car's yamls were not part of this.
+
+Tests: 83 pass (+6: test/test_e46_kick.py: batch roll = scalar roll, defaults off, run-up release cap, launch path, MPC
+free braking after the release step, expected-cost decision). Clips: 64-69 (`scripts/make_kick_video.py`, `simhybrid` vs `simmax` on one corner segment each, the
+dribble run drawn as a grey ghost; Monza, Austin, Mexico City, Hockenheim, Melbourne, Sepang): in each the planner
+predicted a saving of 0.7-1.4 s and the kick measured 1.2-1.9 s at the same point; between release and re-seat the car
+never drops below 1.57 m/s (modes KICK -> SHADOW -> PUSH only: no search, no waiting, no reversing). On the Sepang
+segment the dribble-only run stalls while the kick run finishes.

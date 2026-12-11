@@ -118,3 +118,13 @@ full 0.5 m/s car config (= E42's `full` + `approach_hold_speed`). Tables: `pytho
 | `e45_opt/` | opt-in options, NOT in the car yamls (`run_e45_options.sh`, `run_e45_more.sh`): `*_trailer` (`mpc_ref_trailer`: the PUSH MPC reference trails the ball path from the car's own pose), `suite_trailer`, `*_ease05` (+ `mpc_ref_ease 0.5`), `*_wall10` (`avoid_wall_margin 0.10`), `*_lt_turn08` / `*_lt_soft` (`mpc_lat_tan 0.64` with `profile_turn_scale 0.8` / `mpc_brake_soft 1.0`) |
 | `e45_swing/` | first check of `mpc_ref_trailer` on the laps that fail at the corner after an obstacle (s1, s3, s5) + the empty lap |
 | `e45_logs/` | run logs of the E45 scripts |
+
+### E46 (2026-12-11): the "Bonus" — a hybrid dribble / kick controller that pays, SIMULATION ONLY
+Preset `simhybrid` (benchmark.py) vs `simmax`; plant `--car max_accel=5 --car max_brake=5 --obs-range 8` (as E34/E35).
+| Folder | What |
+|---|---|
+| `e46_lap_simmax/` | 23 f1tenth_racetracks empty laps, dribble only (`run_e46_laps.sh`): 23/23, identical to E34 |
+| `e46_lap_simhybrid3/` | **the result**: same laps with `simhybrid`: 23/23, 19 faster (0.9-6.0 s), none slower, 53.7 s saved in total |
+| `e46_lap_simhybrid/`, `e46_lap_simhybrid2/` | intermediate versions (before the catch clearance: 14/23; with it but the seated-time bug: 17/23) |
+| `e46_lap_simhybrid_aggr/` | `simhybrid` + `kick_margin 0.2`, `kick_catch_clear 3`: 20/23, 19 faster (70.2 s), 3 lose the ball |
+| `e46_bench/` | `scripts/kick_bench.py` corner bench text outputs + `summary.txt`: `baseline/` (SIMMAXKICK + kick_follow, 24 corners), `bounce/` (kicks banked off the corner wall), `straight_e7/` (straight kicks, margin 0.2), `final/` (`simhybrid`), `bounce_final/` (`simhybrid` with bounces allowed: 2 extra plans, both slower) |

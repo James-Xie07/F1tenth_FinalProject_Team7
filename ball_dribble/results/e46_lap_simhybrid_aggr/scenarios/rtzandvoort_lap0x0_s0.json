@@ -1,0 +1,41 @@
+{
+ "name": "rtzandvoort_lap0x0_s0",
+ "level": 0,
+ "family": "lap0x0",
+ "seed": 0,
+ "map": "rtzandvoort",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_zandvoort.csv",
+ "start_s": 297.1853662989743,
+ "target_s": 295.68536629897426,
+ "target_xy": [
+  8.331759501706728,
+  -14.713798651446265
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  8.205907943620229,
+  -15.698373007650499,
+  -1.5647606586054572
+ ],
+ "ball_xy": [
+  8.20897464800756,
+  -16.206463752817346
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 681,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

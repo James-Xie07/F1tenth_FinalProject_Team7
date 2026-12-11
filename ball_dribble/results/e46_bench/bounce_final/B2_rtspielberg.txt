@@ -1,0 +1,16 @@
+corner 0 (314.6-316.5, straight 138 m) rtspielberg_seg254+101
+  kick   : success t=44.94 losses=0 kicks=0
+    log {'t': 3.8, 'corner': 314.64, 's_from': np.float64(264.7), 'v': np.float64(3.2), 'saving': None}
+corner 1 (108.2-111.8, straight 71 m) rtspielberg_seg48+103
+  kick   : success t=50.7 losses=3 kicks=1
+    log {'t': 3.7, 'corner': 108.2, 's_from': np.float64(58.21), 'v': np.float64(3.36), 'saving': np.float64(3.69), 's_release': 87.2, 's_commit': np.float64(58.21)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': 0.0, 'hd': np.float64(2.18), 'v': 3.25}
+    release: heading error -0.047 rad, ball -0.025 m off the path, v 3.32
+    log {'t': 11.4, 'release_check': 'ok', 'gain': np.float64(9.14), 'hd': np.float64(2.13), 'v': np.float64(3.32)}
+    log {'t': 50.3, 'corner': 172.34, 's_from': np.float64(151.0), 'v': np.float64(1.93), 'saving': None}
+corner 2 (172.3-177.1, straight 60 m) rtspielberg_seg112+104
+  kick   : success t=47.48 losses=1 kicks=1
+    log {'t': 3.55, 'corner': 172.34, 's_from': np.float64(122.41), 'v': np.float64(3.37), 'saving': np.float64(0.58), 's_release': 155.34, 's_commit': np.float64(122.41)}
+    log {'t': 3.55, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': 0.02, 'hd': np.float64(-0.11), 'v': 2.38}
+    release: heading error -0.013 rad, ball -0.034 m off the path, v 2.43
+    log {'t': 14.3, 'release_check': 'ok', 'gain': np.float64(6.05), 'hd': np.float64(-0.12), 'v': np.float64(2.43)}

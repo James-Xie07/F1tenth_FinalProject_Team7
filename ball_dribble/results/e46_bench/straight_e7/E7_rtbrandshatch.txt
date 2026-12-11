@@ -1,0 +1,23 @@
+corner 0 (51.6-53.9, straight 134 m) rtbrandshatch_seg347+102
+  kick   : success t=52.74 losses=1 kicks=1
+    log {'t': 3.75, 'corner': 51.61, 's_from': np.float64(1.64), 'v': np.float64(3.19), 'saving': np.float64(0.69), 's_release': 49.61, 's_commit': np.float64(1.64)}
+    log {'t': 3.75, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': -0.02, 'hd': np.float64(-1.69), 'v': 1.5}
+    release: heading error -0.001 rad, ball +0.009 m off the path, v 1.59
+    log {'t': 23.0, 'release_check': 'ok', 'gain': np.float64(2.73), 'hd': np.float64(-1.7), 'v': np.float64(1.59)}
+    log {'t': 28.15, 'corner': 77.52, 's_from': np.float64(54.69), 'v': np.float64(1.12), 'saving': None}
+corner 1 (214.1-216.2, straight 133 m) rtbrandshatch_seg154+102
+  kick   : success t=44.39 losses=2 kicks=1
+    log {'t': 3.7, 'corner': 214.06, 's_from': np.float64(164.12), 'v': np.float64(3.38), 'saving': np.float64(1.36), 's_release': 203.06, 's_commit': np.float64(164.12)}
+    log {'t': 3.7, 'commit_check': 'ok', 'herr': np.float64(-0.01), 'e_ball': 0.01, 'hd': np.float64(-1.97), 'v': 2.38}
+    release: heading error -0.009 rad, ball -0.021 m off the path, v 2.45
+    log {'t': 16.55, 'release_check': 'ok', 'gain': np.float64(9.43), 'hd': np.float64(-1.97), 'v': np.float64(2.45)}
+    log {'t': 22.6, 'corner': 250.07, 's_from': np.float64(213.59), 'v': np.float64(1.47), 'saving': None}
+    log {'t': 39.45, 'corner': 271.87, 's_from': np.float64(249.64), 'v': np.float64(1.51), 'saving': np.float64(0.32), 's_release': 268.87, 's_commit': np.float64(249.64)}
+    log {'t': 39.45, 'commit_check': 'ok', 'herr': np.float64(0.0), 'e_ball': -0.01, 'hd': np.float64(1.34), 'v': 1.5}
+corner 2 (250.1-251.1, straight 34 m) rtbrandshatch_seg217+73
+  kick   : ball_lost t=nan losses=3 kicks=1
+    log {'t': 2.1, 'corner': 250.07, 's_from': np.float64(221.15), 'v': np.float64(2.82), 'saving': None}
+    log {'t': 15.2, 'corner': 271.87, 's_from': np.float64(249.64), 'v': np.float64(1.53), 'saving': np.float64(0.32), 's_release': 268.87, 's_commit': np.float64(249.64)}
+    log {'t': 15.2, 'commit_check': 'ok', 'herr': np.float64(0.01), 'e_ball': -0.01, 'hd': np.float64(1.34), 'v': 1.5}
+    release: heading error -0.032 rad, ball +0.017 m off the path, v 1.62
+    log {'t': 24.6, 'release_check': 'ok', 'gain': np.float64(3.1), 'hd': np.float64(-4.98), 'v': np.float64(1.62)}

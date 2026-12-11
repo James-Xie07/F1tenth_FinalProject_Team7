@@ -142,3 +142,24 @@ Football view (clips 46-63; same arguments, `--scoop notch` draws the real V-not
 kits and numbers):
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_....gif --t0 3 --t1 22 --title "..."
+
+### E46 (2026-12-11): the hybrid dribble / kick controller that pays, SIMULATION ONLY (preset `simhybrid`)
+
+Each clip is one corner segment (ball held 60 m before the corner, target 40 m after it) run twice: the kick run in
+colour, the dribble-only run (`simmax`) as a grey ghost car + ball. Top box: the planner's predicted saving from the
+moment it decided to kick, and the saving measured at the same comparison point; bottom: how far the kicked ball is ahead
+of the dribbled one, then both finish times. Modes: KICK (blue, the release), SHADOW (orange: following the free ball ~10 cm
+behind), PUSH (green). In every clip the car never stops, searches or reverses between release and re-seat (min speed
+1.57 m/s). Made with:
+
+    cd ball_dribble
+    python3 scripts/make_kick_video.py ../videos/<name>.gif --map rtmonza --corner 0 --speedup 2 [--t1 58]
+
+| Clip | What it shows |
+|---|---|
+| `64_kick_monza_predicted_1.4s_measured_1.9s.gif` | Monza, corner 0 (after the 197 m main straight): the ball is released on a straight launch line ~18 m before the corner, rolls free while the car shadows it, is re-seated before the corner and pushed through. Predicted 1.36 s, measured 1.85 s; segment 49.9 s vs 51.8 s. x2 |
+| `65_kick_austin_predicted_1.3s_measured_1.9s.gif` | Austin, corner 0: predicted 1.29 s, measured 1.85 s; segment 71.2 s vs 72.8 s. x2 |
+| `66_kick_mexicocity_predicted_1.2s_measured_1.7s.gif` | Mexico City, corner 0: predicted 1.16 s, measured 1.65 s; segment 54.9 s vs 56.6 s. x2 |
+| `67_kick_hockenheim_predicted_0.7s_measured_1.3s.gif` | Hockenheim, corner 0: predicted 0.72 s, measured 1.30 s; segment 54.4 s vs 55.9 s. x2 |
+| `68_kick_melbourne_predicted_0.7s_measured_1.2s.gif` | Melbourne, corner 0: predicted 0.74 s, measured 1.20 s; segment 43.4 s vs 44.3 s. x2 |
+| `69_kick_sepang_dribble_only_stalls_kick_finishes.gif` | Sepang, corner 1: predicted 1.27 s, measured 1.90 s; the kick run finishes the segment in 53.7 s, the dribble-only run stalls on it (first 58 s shown). x2 |
