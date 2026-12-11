@@ -1,0 +1,29 @@
+<section id="mounts" class="tight">
+<p class="eyebrow">Methodology · hardware</p>
+<h2>Printed hardware: the ball gripper and the camera mount</h2>
+<div class="cols" style="gap:48px;">
+<div class="col" style="flex:0 0 1000px; gap:20px;">
+<h3 style="margin:0;">Ball gripper: three versions</h3>
+<div style="display:flex; gap:20px;">
+<img class="photo" src="/_blob/c3c05e541a5d8211bc55b36737ba360a" alt="Three 3-D printed ball grippers side by side: a V-shaped claw on each side and the U-shaped gripper in the centre" style="width:680px; height:380px;">
+<img class="photo" src="/_blob/dc651f0954f4c3b2ebb64b327fdc9ea2" alt="CAD model of the V-shaped gripper (Gripper STL)" style="width:300px; height:380px;">
+</div>
+<div class="grid3" style="gap:20px;">
+<div class="card warncard" style="padding:20px 24px;"><h3 style="font-size:30px;">1 · U shape</h3><p>Too shallow: the ball rolled out. Unstable.</p></div>
+<div class="card warncard" style="padding:20px 24px;"><h3 style="font-size:30px;">2 · V claw</h3><p>Held the ball, but too heavy: the car leaned nose-down.</p></div>
+<div class="card ballcard" style="padding:20px 24px;"><h3 style="font-size:30px;">3 · Light V claw</h3><p>Far less material, so lighter; suspension tuned so the car sits flat.</p></div>
+</div>
+</div>
+<div class="col" style="gap:14px;">
+<h3 style="margin:0;">Camera mount</h3>
+<div style="display:flex; gap:24px;">
+<img class="photo" src="/_blob/1959322484858ea434f77009ac6ddd86" alt="CAD model of the camera mount (Mount STL): a tilted plate for the camera on a round base" style="width:296px; height:296px;">
+<img class="photo" src="/_blob/c717e0c3f01eb986d0b1f523a6df52fa" alt="The RealSense camera held above its printed mount on the car" style="width:296px; height:296px;">
+</div>
+<p class="big" style="font-size:100px; color:var(--ball-ink);">19°</p>
+<p style="font-size:26px;">Tilted 19° down: the ball in the gripper stays in frame, and the camera still sees out to its 4 m depth range.</p>
+<p class="small">At 30° the ball was lost beyond ~1 m; at 15° the held ball sits at the image edge (0.8° margin).</p>
+</div>
+</div>
+<aside>Hardware (30 s). We printed our own gripper and camera mount. The first gripper was U-shaped, but too shallow, so the ball rolled out of it. The second was a V claw: it held the ball, but it was heavy enough that the car leaned nose-down. The third keeps the V but uses far less material, so it is lighter, and we tuned the suspension so the car sits flat. The camera mount tilts the RealSense down 19 degrees. That angle came from our camera study: it keeps the ball in the gripper in view while still seeing out to the camera's 4 m depth range. At 30 degrees the ball disappeared beyond about a metre, which made finding a loose ball slow; at 15 degrees the held ball sits right at the edge of the image. On the car the detector also measures the actual pitch from the floor, so a small sag in the mount is corrected.</aside>
+</section>
