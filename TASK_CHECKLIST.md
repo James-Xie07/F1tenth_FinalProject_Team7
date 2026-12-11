@@ -276,3 +276,22 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [ ] Owner (optional): car A/B of `mpc_ref_trailer` (REAL_CAR_GUIDE §5m); team: real-car video + names in the deck
 - [ ] Open (not needed for the final code): late-revealed obstacles at speed; planner / MPC wall-margin consistency in
       corners (closed-loop check needs the car or a sim with the car's localisation error); moving obstacles (no velocity)
+
+## Bonus (2026-12-11, owner: why does the kicking controller not take over; make it predict better and win where it can;
+## SIMULATION ONLY, speed raised; EXPERIMENT_LOG E46). Everything opt-in, default and car yamls unchanged.
+- [x] Committed and pushed the pending presentation work first (slide "mounts", 90e4cdc)
+- [x] Corner test bench `scripts/kick_bench.py` (segment = straight + corner + 40 m; dribble vs kick; predicted vs actual
+      saving per plan); baseline (SIMMAXKICK + kick_follow) on 24 corners of 8 tracks
+- [x] Diagnosis of the cost terms (J_dribble / J_kick / eligibility / commit / release checks) and why kicks fail
+- [x] Batched ball-roll prediction (`kick.predict_roll_batch`, identical to predict_roll, 6x faster)
+- [x] Release-state control: `kick_launch` (straight launch reference + MPC free braking after the release step, heading
+      hold until the ball has left the scoop), `kick_lat_tol`
+- [x] Planner: release speed as a decision variable (`kick_v_options`, `kick_v_min`, `kick_screen`, `kick_offsets_far`);
+      run-up brakes to the planned release speed
+- [x] Catch-based eligibility (`kick_catch_wall`, `kick_catch_angle`, `kick_catch_e`), expected-cost decision with a
+      failure penalty (`kick_fail_cost`, `kick_min_success`), optional `kick_no_bounce`
+- [x] Execution: `kick_follow_pred` (follow the ball's predicted progress, close in on a rolling ball),
+      `kick_release_window` (committed kick releases at the first good tick)
+- [ ] Bench the variants on the 9-corner set, then on full laps of the racetracks (kick vs dribble)
+- [ ] Videos of kicks that were predicted to win and did (no stopping / waiting for the ball)
+- [ ] Unit tests for the new options; docs (EXPERIMENT_LOG E46, HYBRID_KICK_DESIGN status, HANDOFF, videos/README)

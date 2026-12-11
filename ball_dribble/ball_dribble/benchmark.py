@@ -57,6 +57,8 @@ def controller_config(name, scn, overrides=None):
         kw.update(SIMMAX)
     elif name == 'simmaxkick':
         kw.update(SIMMAXKICK)
+    elif name == 'simhybrid':
+        kw.update(SIMHYBRID)
     else:
         raise ValueError('unknown controller %s' % name)
     kw.update(overrides or {})
@@ -112,6 +114,15 @@ SIMMAX = dict(SIMFAST,
 # 3 m/s^2, release position tolerance off, heading tolerance 0.1 rad)
 SIMMAXKICK = dict(SIMMAX, kick_mode=True, kick_commit=True, kick_margin=0.2, kick_plan_ahead=30.0, kick_accel=3.0,
                   kick_decel=5.0, kick_pos_tol=0.0, kick_heading_tol=0.1)
+
+# SIMHYBRID (E46, the "Bonus" task, SIMULATION ONLY): the hybrid dribble / kick controller made to win.  Releases are
+# "straight kicks": the free ball slows at its own rolling deceleration (faster than the held-ball profile may brake) and
+# is shadowed ~10 cm behind and re-seated before the corner, never banked off a wall.  The planner chooses the release
+# point AND speed, predicts every release sample to its catch and takes the expected time with a failure penalty.
+SIMHYBRID = dict(SIMMAXKICK, kick_follow=True, kick_follow_pred=True, kick_launch=True, kick_catch_wall=0.25,
+                 kick_heading_tol=0.05, kick_lat_tol=0.03, kick_fail_cost=15.0, kick_min_success=0.7, kick_v_options=5,
+                 kick_screen=4, kick_offsets_far=20.0, kick_no_bounce=True, kick_plan_ahead=50.0, kick_release_window=1.0,
+                 kick_margin=0.5)
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).
@@ -278,7 +289,7 @@ def run_suite(scns, controller, overrides, out, jobs=4, traces=False, run_kw=Non
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap', 'simfast', 'simkick', 'simmax', 'simmaxkick'))
+    ap.add_argument('--controller', default='baseline', choices=('baseline', 'stanley', 'improved', 'fast', 'lap', 'simfast', 'simkick', 'simmax', 'simmaxkick', 'simhybrid'))
     ap.add_argument('--levels', nargs='*', type=int, default=[])
     ap.add_argument('--families', nargs='*', default=[], help='any of: ' + ' '.join(FAMILIES) + ' | all')
     ap.add_argument('--seeds', nargs='*', default=['0-9'])

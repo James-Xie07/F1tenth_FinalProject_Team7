@@ -428,6 +428,13 @@ class TrackingMPC:
             _set(self.Wv, tan_d / cfg.wheelbase)
             _set(self.Wd, v_nom / (cfg.wheelbase * np.cos(controls[1]) ** 2))
             _set(self.W0, w_nom - self.Wv.value * v_nom - self.Wd.value * controls[1])
+            k0 = getattr(self, 'free_from', None)
+            if k0 is not None and k0 < cfg.horizon:
+                # E46 (kick_launch): the ball is released at step k0, from there on the car brakes / turns at its own limits
+                for par, val in ((self.amin, -cfg.max_brake), (self.Wv, 0.0), (self.Wd, 0.0), (self.W0, 0.0)):
+                    a = np.array(par.value, dtype=float)
+                    a[max(k0, 0):] = val
+                    _set(par, a)
         closest = math.inf
         wall_closest = math.inf
         if self.n_rows > 0:
