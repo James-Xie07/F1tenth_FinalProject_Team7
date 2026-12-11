@@ -133,6 +133,9 @@ class Config:
                                        # of each path point's steady-turn offset; in transients (plan re-anchored at the ball,
                                        # heading not yet the steady one) that put the first reference points beside the car
                                        # pointing the other way: the corner swing of the car bags (E44 §3, E45)
+    mpc_ref_ease: float = 0.0          # with mpc_ref_trailer: the towing point eases from the car's own ball point onto the planned
+                                       # path, its offset decaying over this length [m] (0 = on the path at once); a ball a few cm
+                                       # off the plan otherwise asked for full steering lock at once in corners (car basic_2, E45)
     mpc_brake_soft: float = 0.0        # > 0: the MPC's held-ball braking floor is soft (slack cost per m/s^2, MPCConfig.brake_soft):
                                        # with mpc_lat_tan the hard floor reaches 0 in corners planned at the full budget and
                                        # the car could not brake at all there (E44 §5); 0 = hard floor (original)
@@ -1796,7 +1799,7 @@ class BallPusher:
                             mpc.cfg = replace(mpc.cfg, obs_margin=cfg.mpc_obs_margin * sc, wall_margin=cfg.mpc_wall_margin * sc)
                         ref_path = kick_path if (cfg.kick_mode and self.kick_plan is not None and kick_path is not None) else self.path
                         ref = push_reference(ref_path, mpc.cfg, s, pc[2], v_target, stop_s=stop_s, stop_decel=self.path.budget(),
-                                             rear0=pc[:2] if cfg.mpc_ref_trailer else None)
+                                             rear0=pc[:2] if cfg.mpc_ref_trailer else None, ease=cfg.mpc_ref_ease)
                         v_target, steer = mpc.solve([pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
                                                     obstacles=self.obstacles, t=t + cfg.lead,
                                                     out_time=self.control_period, walls=self.walls)
@@ -1807,7 +1810,7 @@ class BallPusher:
                             # to lock the steering the wrong way)
                             v_target = float(np.clip(mpc.initial.value[2] + cfg.speed_tau * a0, 0.0, mpc.cfg.max_speed))
                     else:
-                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target, rear0=pc[:2] if cfg.mpc_ref_trailer else None)
+                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target, rear0=pc[:2] if cfg.mpc_ref_trailer else None, ease=cfg.mpc_ref_ease)
                         v_target, steer = mpc.solve(
                             [pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
                         )

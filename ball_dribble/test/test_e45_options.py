@@ -82,3 +82,19 @@ def test_soft_brake_floor_lets_the_mpc_brake_in_a_turn():
     a_soft, _ = first_accel(1.0)
     assert a_hard >= floor - 1e-4                                    # the hard floor holds
     assert a_soft < a_hard - 0.05                                    # the soft one brakes harder
+
+
+def test_trailer_ease_starts_from_the_cars_own_ball_point():
+    """The car's ball point 6 cm left of the path on a straight, heading along it: without ease the reference turns toward
+    the path at once (atan(0.06 / x_b) ~ 6 deg); with ease the first heading is the car's own and the offset decays."""
+    path = _stadium()
+    mc = MPCConfig(horizon=20)
+    s = 2.0
+    ref = push_reference(path, mc, s, 0.0, 0.5)
+    rear = ref[:2, 0] + np.array([0.0, 0.06])                          # the first straight runs along +x
+    hard = push_reference(path, mc, s, 0.0, 0.5, rear0=rear)
+    eased = push_reference(path, mc, s, 0.0, 0.5, rear0=rear, ease=0.5)
+    assert hard[3, 1] < -0.08                                          # turns right at once
+    assert abs(eased[3, 0]) < 0.01 and eased[3, 1] > hard[3, 1] + 0.04  # starts along the car, turns gently
+    assert eased[1, -1] - ref[1, -1] < 0.06 * math.exp(-1.0 / 0.5) + 0.02   # the offset has mostly decayed after 1 m
+    assert Config().mpc_ref_ease == 0.0

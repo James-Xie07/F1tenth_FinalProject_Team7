@@ -1,0 +1,18 @@
+== results/e45_abl full (car_obstacles.yaml) 21:02:06
+== results/e45_abl baseline (BASELINE,min_drive_speed=0.3) 21:10:25
+== results/e45_abl no_planner (car_obstacles.yaml,ablate_planner=true) 21:19:02
+== results/e45_abl no_safety (car_obstacles.yaml,ablate_safety_filter=true) 21:26:31
+== results/e45_abl no_ballhold (car_obstacles.yaml,mpc_ball_hold=false) 21:34:14
+== results/e45_abl no_lattan (car_obstacles.yaml,profile_lat_tan=0) 21:41:33
+== results/e45_abl yaw_from_hold (car_obstacles.yaml,mpc_yaw_rate_max=0) 21:49:16
+== results/e45_abl no_appr_hold (car_obstacles.yaml,approach_hold_speed=false) 21:56:26
+== results/e45_suite ours (car_obstacles.yaml) 22:03:19
+== results/e45_suite baseline (BASELINE,min_drive_speed=0.3) 22:27:47
+== results/e45_speed v05 (car_obstacles.yaml) 22:44:53
+== results/e45_speed car_lap (car_lap.yaml) 22:52:06
+== results/e45_speed car_fast (car_fast.yaml) 22:58:45
+== results/e45_speed car_fastest (car_fastest.yaml) 23:05:48
+== D ideal_l03 23:13:15
+== D e31set 23:14:05
+== D e38set 23:17:41
+== done 23:29:05

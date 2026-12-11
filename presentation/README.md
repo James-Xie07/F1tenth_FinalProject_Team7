@@ -12,7 +12,8 @@ in the browser, or download as PowerPoint / PDF from its share menu). Owner-priv
 * Football view: cover = `videos/50_*` (full Levine lap, static + moving); "reel" slide after the demo = `46_*` and `47_*`; made with
   `ball_dribble/scripts/make_football_video.py` (see videos/README).
 * Slide "notch" (after "On the real car", added 2026-12-10): the V-notch pusher in the car-stack sim, clips `videos/51_*`
-  and `52_*`, numbers from EXPERIMENT_LOG E40 §9, E41, E42.
+  and `52_*`, numbers from EXPERIMENT_LOG E40 §9, E41, E42; two rows from E45 added 2026-12-11 (final code re-benchmarked: no regression;
+  the sim-only `mpc_ref_trailer` result).
 * Other clips are from `videos/` (40, 41, 31, 36, 38, 42, 39, 45, 23, 35, 24, 14) and real camera frames from
   `ball_dribble/test/data/cam_frames`.
 

@@ -16,6 +16,28 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
 
+## 0------. Round 5i (2026-12-10/11): benchmarks on the final code; the corner swing in the sim (EXPERIMENT_LOG E45) — read first
+
+* Simulation only; nothing deployed; **no car yaml changed**. The final code is still 4c438b7's controller + config.
+* **Benchmarks of the final code** (`results/run_e45_final.sh` -> `results/e45_{abl,suite,speed,reg}`): ablation 4/7 laps,
+  0 collisions (= E42); 115 suite 55/115 = 48 % (the same 55 as E42; original 29 %); speed sweep empty laps 124.5 / 95.0 /
+  86.8 / 79.5 s (= E40), obstacle laps 3/6 at 0.5 m/s and 1/6 at 0.8 / 1.0 / 1.5 (E40: 0/6); regression presets 27/27
+  identical to `e41_reg_new`. Round-5h options off at speed (`run_e45_pre5h.sh`): car_fast 1/7 laps (final 2/7), car_fastest
+  3 collision runs (final 1). **No regression.** Collisions at 0.8-1.5 m/s: obstacles 4 m after the start hidden behind the
+  ball until ~1 m ahead (late-reveal limit, pre-existing).
+* **Corner after a dodge (sim):** the PUSH MPC's steady-turn rear-axle reference, after a plan re-anchored at the ball, put
+  its first points beside the car pointing the other way (car held 17 deg off the path, ball out at the next corner; clip
+  61). New opt-in **`mpc_ref_trailer`** (reference trails the ball path from the car's own pose): 0.5 m/s obstacle laps
+  4/7 -> 7/7, car_lap / car_fast / car_fastest 2/7 -> 5 / 5 / 4 of 7, suite 48 -> 56 % (clips 62-63). `mpc_ref_ease`
+  (towing point eases onto the path) not better at speed. **On the car's corner swings** (open-loop replay of the Final Run
+  pickles): the MPC's wall rows near the inner wall in 3 of 6, which the trailer does not change (E45 §6).
+* `mpc_lat_tan 0.64` + `profile_turn_scale 0.8` worse; + new opt-in `mpc_brake_soft` finishes the empty laps again but
+  obstacle laps no better: stays off (E45 §7).
+* New: `scripts/diag_car_episode.py` (per-tick plan / reference / heading in the car-stack sim), `test/test_e45_options.py`
+  (77 unit tests pass, mock ROS, LiDAR node smoke). REAL_CAR_GUIDE §5m (verdict + an optional future trailer A/B).
+* Pickles of the Final Run bags were in an old session scratchpad (`/tmp/claude-1000/s/190845678832/scratchpad/final/`);
+  regenerate with `scripts/bag_to_run.py` if gone.
+
 ## 0-----. Round 5h (2026-12-10): the final car bags and the FINAL CODE (EXPERIMENT_LOG E44) — read first
 
 * Data: `bags/Final Run/lidar_dbg_{basic,notch,fast,fastest}_{1,2}` + logs (untracked; folder name = config: basic =

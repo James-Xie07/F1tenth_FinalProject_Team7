@@ -114,6 +114,9 @@ config/car_lap.yaml).
 | `58_FAIL_football_v_notch_brakes_for_crossing_defender_ball_out_then_hit_standing.gif` | **FAIL (E43, velocities known):** `results/e43_dyn/ideal`, `levineclosed_lap5x2d3_s4`, t 3-16 s: the car brakes for a crossing defender (BLOCKED), the ball rolls out of the notch, and while the car stands the defender, which patrols blindly, walks into it ("FOUL!"). x1.5 |
 | `59_FAIL_football_v_notch_ball_rolls_out_passing_crossing_defender.gif` | **FAIL (E43, velocities known):** `results/e43_dyn/ideal`, `levine2nd_dynamic_s0`, t 2-13 s: swerving to pass a crossing defender, the ball leaves the notch sideways and the car drives on past it (ball 1.4 m away). x1.5 |
 | `60_FAIL_football_v_notch_lidar_standing_in_search_defender_walks_into_car.gif` | **FAIL (E43), LiDAR detector:** `results/e43_dyn/lidar`, `levineclosed_lap5x2d3_s7`, t 104-135 s: searching for the lost ball the car stops in front of a patrolling defender, which walks through the car again and again (the standstill trap of E42 §1; simulated defenders do not stop for the car). x3 |
+| `61_FAIL_football_final_config_corner_after_defender_reference_swing.gif` | **Final car config (round 5h), E45:** `results/e45_abl/full`, `levineclosed_lap5x2_s3`, t 58-76 s, 0.5 m/s, V notch, real-car LiDAR detector. After the dodge past two defenders the avoid plan is re-anchored at the ball every 0.25 s and the MPC's rear-axle reference starts beside the car pointing the other way: the car holds 17 deg off the path for 6 s, the ball drifts 0.58 m to the inside, the plan then pulls it back across the path at 30 deg, the car ends 33 deg to the outside of the left corner and the ball rolls out (the lap fails here, as s1 and s5 do). x2 |
+| `62_football_trailer_reference_same_corner_ball_kept.gif` | **Same lap and corner with `mpc_ref_trailer` (opt-in, NOT on the car), E45 §5:** `results/e45_opt/v05_trailer`, t 58-80 s: the reference starts at the car's own pose and trails the plan like a trailer towed at the ball; ball within 0.22 m of the path, heading error <= 15 deg, no loss; the lap finishes (173.0 s, 0 losses). x2 |
+| `63_football_trailer_reference_full_obstacle_lap_no_loss.gif` | **Full obstacle lap with `mpc_ref_trailer` (opt-in), E45 §5:** `results/e45_opt/v05_trailer`, `levineclosed_lap5x2_s1` (fails with the final config at the corner of clip 61): 14 defenders, 0.5 m/s with the 0.3 m/s obstacle zones, 175.6 s, 0 ball losses, no contact. Minimap. x8 |
 
 Summary (EXPERIMENT_LOG E34): empty laps SIMMAX 23/23, 0 collisions; SIMMAXKICK 2/23 (kicks are chosen and released
 on 18 tracks, but the kicked ball is re-caught only 3 times in 22); obstacle laps at 5 m/s 2/16, capped at 1.5 m/s
@@ -135,7 +138,7 @@ Make more:
     cd ball_dribble
     python3 scripts/make_video.py <results dir> <scenario name> ../videos/<name>.gif --t0 <s> --t1 <s> --title "..."
 
-Football view (clips 46-60; same arguments, `--scoop notch` draws the real V-notch pusher (51-60), default the old channel; the camera follows the track direction; `--seed` changes the defenders'
+Football view (clips 46-63; same arguments, `--scoop notch` draws the real V-notch pusher (51-63), default the old channel; the camera follows the track direction; `--seed` changes the defenders'
 kits and numbers):
 
     python3 scripts/make_football_video.py results/e36_full levineclosed_lap5x2_s7 ../videos/46_....gif --t0 3 --t1 22 --title "..."

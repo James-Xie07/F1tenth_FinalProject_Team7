@@ -245,6 +245,12 @@ losses), so car_obstacles.yaml now includes it. Fixed for the final code: re-sea
 push it (`approach_hold_speed`; 3 losses at car_fast / car_fastest) and an earlier slow-down for obstacles at speed
 (`obs_zone_brake`). Open: corners at ~0.5 m/s where the steering swings between the held-ball yaw limits (6 losses).
 
+**Benchmarks on the final code (E45, simulation):** the same numbers as before the final fixes where they should be the
+same (ablation 4/7 laps with no collision, suite 48 % vs 29 %, empty laps 86.8 s at car_fast with no loss), obstacle laps
+now finished at every speed (3/6 at 0.5 m/s, 1/6 at 0.8-1.5 m/s), no regression anywhere. An opt-in MPC reference that
+starts at the car's own pose (`mpc_ref_trailer`, simulation only) finishes 7/7 obstacle laps at 0.5 m/s and raises the
+suite to 56 % (clips `videos/61-63`); it has not run on the car.
+
 **Still to record:** a full obstacle lap on video with the final settings (REAL_CAR_GUIDE §5l).
 
 ## 6. Ablation studies

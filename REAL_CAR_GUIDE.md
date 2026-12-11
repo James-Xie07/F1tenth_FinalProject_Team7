@@ -639,6 +639,25 @@ car_fast. **Still possible:** a ball loss in a corner at 0.5 m/s with the steeri
 filter jump (the car's pose leaps ~0.5 m; the ball estimate follows, the car may still lose it), an obstacle that appears
 only ~1.5 m ahead at speed.
 
+## 5m. Benchmarks of the final code (EXPERIMENT_LOG E45, simulation): nothing to change on the car
+
+The final code of §5l went through every benchmark in the car-stack sim (V notch, the car's yaml stack, the real-car LiDAR
+detector): ablation 4/7 laps with no collision, 115-scenario suite 48 % vs the original controller's 29 % (the same scenarios
+as before the final fixes), empty laps 124.5 s / 86.8 s (car_fast, no ball loss) / 79.5 s (car_fastest, 4 losses), regression
+presets identical. Obstacle laps now finish at every speed (3/6 at 0.5 m/s, 1/6 at car_lap / car_fast / car_fastest); the
+round-5h options help at speed and break nothing. **Run the car exactly as §5l says.** The collisions in the sim at 0.8-1.5 m/s
+are all an obstacle hidden behind the ball until ~1 m ahead: keep obstacles on the course well away from where the car
+starts and from the corners, and use car_fast / car_fastest only with the deadman in hand.
+
+**Optional, untested on the car — only if you want another session:** `mpc_ref_trailer: true` (one line under
+`ball_push_node: ros__parameters:` in `config/ball.yaml`, or in a copy of car_fast.yaml given with `params:=`) makes the PUSH
+MPC's reference start at the car's own pose instead of placing each point at the steady-turn offset. In the sim it removes
+the ball losses at the corner after a dodge (0.5 m/s obstacle laps 4/7 -> 7/7, car_fast 2/7 -> 5/7, suite 48 -> 56 %; the car
+keeps the 0.3 m/s zones more exactly, so obstacle laps take ~5 % longer). An open-loop replay of the corner-D swing of
+basic_2 shows that on the car about half of those swings come from the MPC keeping the car's body off the **inner wall**
+(the avoid plan had moved the path ~10 cm inward), which this option does not change. A/B it like §5k: same course, same
+obstacles, 2 runs each, deadman held; send the bags. Revert = delete the line.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

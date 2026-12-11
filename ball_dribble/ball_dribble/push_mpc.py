@@ -68,7 +68,7 @@ class MPCConfig:
     wall_margin: float = 0.03      # clearance between a disc and a wall [m]
 
 
-def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_decel=None, rear0=None):
+def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_decel=None, rear0=None, ease=0.0):
     """Sample the loaded ball path and convert it to a rear-axle reference.
 
     stop_s (optional): path position where the ball must stop; the speed reference then falls as
@@ -77,10 +77,26 @@ def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_dec
     path like a trailer towed at the ball point (x_b ahead): each step it moves toward the ball's next path point and
     stays x_b behind it, so the reference starts at the car's own pose and converges to the steady-turn lag within
     ~x_b.  Without it every path point gets the steady-turn offset, which in a transient (the car not yet at the steady
-    heading, a plan re-anchored at the ball) puts the first reference points beside the car pointing the other way."""
+    heading, a plan re-anchored at the ball) puts the first reference points beside the car pointing the other way.
+    ease (with rear0, Config.mpc_ref_ease) [m]: the towing point starts at the car's own ball point (x_b ahead on its centre
+    line) and eases onto the path, its sideways offset decaying as exp(-distance / ease) along the path; 0 = it is on the
+    path from the first step (a ball a few cm off the plan then asks for a heading change of atan(e / x_b) at once)."""
     reference = np.empty((4, cfg.horizon + 1))
     rear = None if rear0 is None else np.asarray(rear0, dtype=float)[:2].copy()
     s_prev = progress
+    s_0, e_0 = progress, 0.0
+    if rear is not None and ease > 0:
+        b0, y0 = path.at(progress)[:2]
+        own = rear + path.x_b * np.array([math.cos(yaw), math.sin(yaw)])
+        e_0 = float(np.dot(own - b0, [-math.sin(y0), math.cos(y0)]))
+
+    def tow(s_q, xy=None):
+        """The towing point at path position s_q: the path point, plus the decaying offset with ease."""
+        if xy is None or e_0 != 0.0:
+            p_xy, p_yaw = path.at(s_q)[:2]
+        if e_0 == 0.0:
+            return xy if xy is not None else p_xy
+        return p_xy + e_0 * math.exp(-(s_q - s_0) / ease) * np.array([-math.sin(p_yaw), math.cos(p_yaw)])
     for k in range(cfg.horizon + 1):
         ball_xy, ball_yaw, ball_curvature, speed = path.at(progress)
         rear_curvature = float(path.rear_curvature(ball_curvature))
@@ -94,13 +110,13 @@ def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_dec
             if k > 0:                                                         # k = 0: the car itself
                 n_sub = max(1, int(math.ceil((progress - s_prev) / 0.01)))   # trailer step <= 1 cm of ball travel
                 for j in range(1, n_sub + 1):
-                    b = ball_xy if j == n_sub else path.at(s_prev + (progress - s_prev) * j / n_sub)[0]
+                    b = tow(progress, ball_xy) if j == n_sub else tow(s_prev + (progress - s_prev) * j / n_sub)
                     d = b - rear
                     dist = math.hypot(d[0], d[1])
                     if dist > 1e-9:
                         rear = b - path.x_b * d / dist
             reference[:2, k] = rear
-            d = ball_xy - rear
+            d = tow(progress, ball_xy) - rear
             if math.hypot(d[0], d[1]) > 1e-9:
                 rear_yaw = math.atan2(d[1], d[0])
         s_prev = progress

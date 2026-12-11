@@ -254,6 +254,25 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Checks: replay old vs final on all 8 runs, unit tests (+2: test_real_car_fixes3.py), mock ROS, LiDAR node smoke,
       push node with the full yaml stack, one-episode car-stack sims (empty lap x3 configs, 0.5 m/s obstacle laps)
 - [x] Docs: EXPERIMENT_LOG E44, REAL_CAR_GUIDE §5l, PARAMETER_TUNING_GUIDE Tier 2b, HANDOFF §0-----, prompt.txt (benchmarks next)
-- [ ] Next session (prompt.txt): benchmarks / sims on the final code (E42 ablation + suite at 0.5, E40 speed sweep,
-      regression); corner swing in the sim (E44 §3); mpc_lat_tan only with a corner reserve
+- [x] Next session (prompt.txt): benchmarks / sims on the final code (E42 ablation + suite at 0.5, E40 speed sweep,
+      regression); corner swing in the sim (E44 §3); mpc_lat_tan only with a corner reserve: round 5i, E45
 - [ ] Owner: run the final code on the car (REAL_CAR_GUIDE §5l); team: real-car video + names in the deck
+
+## Round 5i (2026-12-10/11, prompt.txt: benchmarks and sims on the final code; simulation only, car yamls unchanged)
+- [x] E42 ablation on the final code (results/e45_abl): full 4/7, 0 collisions, = E42; no_appr_hold = E42 full exactly
+- [x] 115-scenario suite (results/e45_suite): 55/115 = 48 %, same scenarios as E42; original 33/115 identical
+- [x] E40 §9 speed sweep (results/e45_speed): empty laps = E40; obstacle laps 3/6, 1/6, 1/6, 1/6; collisions at speed = late reveal
+- [x] Round-5h options off at speed (`*_pre5h`): no regression from round 5h (car_fast 1 -> 2 laps, car_fastest 3 -> 1 coll.)
+- [x] Regression presets (results/e45_reg): 27/27 identical to e41_reg_new
+- [x] Corner after a dodge in the sim diagnosed (scripts/diag_car_episode.py): steady-turn reference transient after a
+      re-anchored plan; opt-in `mpc_ref_trailer` (+ `mpc_ref_ease`): 0.5 m/s 7/7 laps, suite 56 %; NOT on the car
+- [x] Car corner swings re-examined in the replay: MPC wall rows near the inner wall in 3 of 6 (planner 0.04 vs MPC 0.06
+      wall margin); open loop cannot show a fix; documented (E45 §6)
+- [x] `mpc_lat_tan` with `profile_turn_scale 0.8` / new `mpc_brake_soft`: no gain, stays off (E45 §7)
+- [x] Clips 61-63 (football view, V notch); videos/README
+- [x] Unit tests (+5, test/test_e45_options.py; 77 pass), mock ROS, LiDAR node smoke
+- [x] Docs: EXPERIMENT_LOG E45, results/README, HANDOFF §0------, REAL_CAR_GUIDE §5m, PARAMETER_TUNING_GUIDE Tier 2b,
+      FINAL_ENGINEERING_REPORT §5, PROJECT_OVERVIEW, presentation (slide "notch")
+- [ ] Owner (optional): car A/B of `mpc_ref_trailer` (REAL_CAR_GUIDE §5m); team: real-car video + names in the deck
+- [ ] Open (not needed for the final code): late-revealed obstacles at speed; planner / MPC wall-margin consistency in
+      corners (closed-loop check needs the car or a sim with the car's localisation error); moving obstacles (no velocity)

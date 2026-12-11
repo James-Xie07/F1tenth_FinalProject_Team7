@@ -1,0 +1,12 @@
+== v05_trailer (car_obstacles.yaml,mpc_ref_trailer=true) 23:29:30
+== car_fast_trailer (car_fast.yaml,mpc_ref_trailer=true) 23:36:38
+== car_fastest_trailer (car_fastest.yaml,mpc_ref_trailer=true) 23:43:48
+== car_lap_trailer (car_lap.yaml,mpc_ref_trailer=true) 23:50:20
+== suite_trailer (car_obstacles.yaml,mpc_ref_trailer=true) 23:57:12
+== car_fast_lt_turn08 (car_fast.yaml,mpc_lat_tan=0.64,profile_turn_scale=0.8) 00:23:33
+== car_fast_lt_soft (car_fast.yaml,mpc_lat_tan=0.64,mpc_brake_soft=1.0) 00:30:27
+== car_fastest_lt_turn08 (car_fastest.yaml,mpc_lat_tan=0.64,profile_turn_scale=0.8) 00:37:21
+== car_fastest_lt_soft (car_fastest.yaml,mpc_lat_tan=0.64,mpc_brake_soft=1.0) 00:44:32
+== v05_lt_turn08 (car_obstacles.yaml,mpc_lat_tan=0.64,profile_turn_scale=0.8) 00:52:01
+== v05_lt_soft (car_obstacles.yaml,mpc_lat_tan=0.64,mpc_brake_soft=1.0) 00:59:21
+== done 01:07:11

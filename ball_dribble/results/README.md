@@ -105,3 +105,16 @@ Output: one JSON line per episode (with `losses`: time, speed, yaw rate, nearest
 | `e42_abl/` | E42 ablation at 0.5 m/s (`run_e42_notch.sh` A): empty lap + lap5x2 s0-s5; `full` = car_notch.yaml, `baseline`, `no_planner`, `no_safety`, `no_ballhold`, `no_lattan`, `yaw_from_hold` |
 | `e42_suite/` | E42 115-scenario Levine suite at 0.5 m/s (`run_e42_notch.sh` B): `ours` (car_notch.yaml) vs `baseline` |
 | `e43_dyn/` | E43 moving obstacles with the V notch (`run_e43_dyn.sh`): car_notch.yaml at 0.5 m/s, 27 scenarios (Levine laps lap5x2d3 s0-7, levine2nd dynamic / level5 s0-4, race2 / stf1aut / stwall1 / stspielberg laps with movers); `lidar` (real-car detector) and `ideal` (8 m, with obstacle velocities) |
+
+### E45 (2026-12-10/11): the benchmarks on the FINAL CODE (round 5h, what runs on the car), SIMULATION ONLY
+Same tool and layout as E40-E42 (`scripts/sim_car_config.py`; deterministic: `avoid_async 0`). `car_obstacles.yaml` = the
+full 0.5 m/s car config (= E42's `full` + `approach_hold_speed`). Tables: `python3 results/e42sum.py <folder> --per-run`.
+| Folder | What |
+|---|---|
+| `e45_abl/` | E42 ablation again (`run_e45_final.sh` A): `full` (car_obstacles.yaml) 4/7 laps, 0 collisions (= E42); `no_appr_hold` = E42's full, every run identical |
+| `e45_suite/` | 115-scenario Levine suite at 0.5 m/s (`run_e45_final.sh` B): `ours` 55/115 (the same 55 as E42), `baseline` 33/115 (identical) |
+| `e45_speed/` | E40 §9 speed sweep (`run_e45_final.sh` C): `v05`, `car_lap`, `car_fast`, `car_fastest`; `*_pre5h` (`run_e45_pre5h.sh`): the same with the round-5h options off |
+| `e45_reg/` | regression presets of `run_e41_regression.sh` (`run_e45_final.sh` D): all 27 runs identical to `e41_reg_new/` |
+| `e45_opt/` | opt-in options, NOT in the car yamls (`run_e45_options.sh`, `run_e45_more.sh`): `*_trailer` (`mpc_ref_trailer`: the PUSH MPC reference trails the ball path from the car's own pose), `suite_trailer`, `*_ease05` (+ `mpc_ref_ease 0.5`), `*_wall10` (`avoid_wall_margin 0.10`), `*_lt_turn08` / `*_lt_soft` (`mpc_lat_tan 0.64` with `profile_turn_scale 0.8` / `mpc_brake_soft 1.0`) |
+| `e45_swing/` | first check of `mpc_ref_trailer` on the laps that fail at the corner after an obstacle (s1, s3, s5) + the empty lap |
+| `e45_logs/` | run logs of the E45 scripts |

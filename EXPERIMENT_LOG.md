@@ -1800,3 +1800,141 @@ episode each:
 The final configuration reproduces the E40 / E42 episodes exactly: in these scenarios the sim never produced the
 car's loose-ball-at-speed situation, and no obstacle comes into view at speed on an empty lap, so the two new options
 were inactive there (their effect is shown by the replays and the unit tests). Benchmarks: next session (prompt.txt).
+
+## E45 — Benchmarks on the final code; the corner swing in the sim (2026-12-10, simulation only)
+
+The final code (round 5h, 4c438b7: what runs on the car) through the benchmarks of E40 §9 and E42, with the car stack
+(`scripts/sim_car_config.py`: ball.yaml + car_obstacles.yaml + extra, V notch, plant wheelbase 0.47 + VESC deadband 0.2,
+real-car LiDAR detector with the ball in the scan; `avoid_async 0` in the sim, so every episode is deterministic and one
+episode per scenario is exact). `car_obstacles.yaml` is now the full 0.5 m/s car config (= E42's "full" = car_notch.yaml,
+plus ball.yaml's `approach_hold_speed`). Script `results/run_e45_final.sh` -> `results/e45_{abl,suite,speed,reg}/`; tables
+`python3 results/e42sum.py results/e45_abl results/e45_suite results/e45_speed --per-run`.
+
+**1. Ablation at 0.5 m/s** (empty lap + lap5x2 s0-s5, `results/e45_abl/`; E42 §2 in brackets):
+
+| variant | laps done (of 7) | runs w/ obstacle / wall collision | losses obstacle / corner / other |
+|---|---|---|---|
+| **full** (car_obstacles.yaml, final) | **4** [4] (empty 124.5 s; obstacle laps 170.0-172.2 s, = E42) | 0 / 0 [0 / 0] | 7 / 10 / 0 [7 / 12] |
+| full without `approach_hold_speed` | 4 | 0 / 0 | 7 / 12 / 0 (= E42 "full", every run identical) |
+| baseline (original controller) | 1 [1] | 6 / 0 [6 / 0] | 12 / 0 / 0 [12 / 0] (identical) |
+| no planner | 2 [2] | 0 / 0 | 35 / 0 / 0 [35 / 0] (identical) |
+| no safety filter | 4 [4] | 0 / 2 [0 / 2] | 5 / 9 / 0 [5 / 8] |
+| no held-ball limits (`mpc_ball_hold false`) | 1 [1] | 1 / 0 [1 / 0] | 6 / 5 / 2 [9 / 7] |
+| no notch lateral term (`profile_lat_tan 0`) | 3 [3] | 0 / 0 | 6 / 14 / 0 [6 / 16] |
+| yaw limit from the hold budget | 3 [3] | 0 / 0 | 10 / 9 / 0 [9 / 15] |
+
+Same laps finished in every variant; the only change is `approach_hold_speed` re-seating the ball a little slower after
+a loss (2 fewer corner losses in the full config, a few losses moved in the ablations). The three laps that fail (s1, s3, s5)
+still fail at the same corner after an obstacle (progress 0.44, s ~ 28 m): §5.
+
+**2. 115-scenario Levine suite at 0.5 m/s** (`results/e45_suite/`): **ours 55/115 (48 %), the same 55 scenarios as E42**;
+static 55/100 with 7 collision runs (E42: 55 / 7); moving 0/15 with 8 collision runs (E42 10); failures ball lost 41,
+collision 15, stalled 3, blocked stop 1 (E42 34 / 17 / 8 / 1: runs that stalled now lose the ball, both failures); median
+time of the successes 36.5 s (= E42). Original controller: identical to E42 (33/115, 29 %; static collision runs 59).
+
+**3. Speed sweep** (`results/e45_speed/`; E40 §9 in brackets, which ran before car_notch's values were in
+car_obstacles.yaml):
+
+| config | empty lap | empty-lap losses | obstacle laps done | runs w/ obstacle collision | losses obstacle / corner / other (7 laps) |
+|---|---|---|---|---|---|
+| car_obstacles.yaml (0.5) | 124.5 s [123.4] | 0 [0] | **3/6** [0/6] | 0 [0] | 7 / 10 / 0 [12 / 15 / 0] |
+| car_lap (0.8) | 95.0 s [95.0] | 1 [1] | **1/6** [0/6] (161.4 s) | 2 [1] | 14 / 4 / 0 [15 / 2 / 1] |
+| car_fast (1.0) | **86.8 s** [86.8] | **0** [0] | **1/6** [0/6] (166.3 s) | 3 [2] | 8 / 3 / 0 [19 / 4 / 0] |
+| car_fastest (1.5) | 79.5 s [79.5] | 4 [4] | **1/6** [0/6] (170.8 s) | 1 [1] | 16 / 6 / 4 [17 / 7 / 3] |
+
+The empty laps are identical to E40 (no obstacle and no loose ball at speed there, so the round-5h options are inactive).
+With obstacles every speed now finishes a lap (car_notch's slow zone: an obstacle lap takes 161-172 s at any top speed,
+the 0.3 m/s zones dominate), and car_fast loses the ball far less (8 vs 19 at obstacles). The obstacle-collision runs at
+0.8-1.5 m/s (6 runs) are all the first obstacle pair 3.6-4.5 s after the start or right after a loss: an obstacle 4 m
+ahead of the start, straight behind the ball, hidden in the ball's LiDAR shadow until ~1 m ahead of the ball, met at
+0.9-1.0 m/s with ~0.1 m/s^2 of held-ball braking (car_fast s2: obstacle zone cap first active at 2.7 s, contact 3.8 s at
+0.92 m/s): the late-reveal limit of E40 §7 / E41, not new. §3b checks whether round 5h changed anything at speed.
+
+**3b. Did round 5h change anything at speed?** The same three configs with the two round-5h options off
+(`approach_hold_speed false`, `obs_zone_brake false` = the round-5g stack with car_notch's values; `run_e45_pre5h.sh` ->
+`results/e45_speed/*_pre5h.jsonl`), same 7 laps:
+
+| config | round-5h options off: laps / collision runs / losses | final code |
+|---|---|---|
+| car_lap (only `approach_hold_speed` applies) | 2/7 / 2 / 16 | 2/7 / 2 / 18 (different runs: s1, s5) |
+| car_fast | 1/7 / 3 / 17 | **2/7 / 3 / 11** |
+| car_fastest | 2/7 / **3** / 25 | 2/7 / **1** / 26 |
+
+Empty laps identical. **No regression from round 5h**; at 1.0-1.5 m/s it finishes one more lap with car_fast and has two
+collision runs fewer with car_fastest. The collision runs at speed exist without the round-5h options too (the late-reveal
+limit above).
+
+**4. Regression** (`results/e45_reg/`, the benchmark presets of `run_e41_regression.sh`, not the car yamls): ideal
+perception levels 0-3 12/12, E31 LiDAR lap set 7/7, E38 moving set 0/8 with the same contacts: **all 27 runs identical to
+`results/e41_reg_new`** (time, losses, contacts). Round 5h changed nothing outside its opt-in fields.
+
+**5. The corner after an obstacle in the sim, and `mpc_ref_trailer` (opt-in, prompt task 2a).** All three laps the final
+code fails (s1, s3, s5) lose the ball at the same left corner 2-4 m after an obstacle pair (s ~ 38-41 m). Per-tick
+diagnosis (`scripts/diag_car_episode.py car_obstacles.yaml levineclosed_lap5x2_s3 60:75`): after the dodge the avoid plan
+is re-anchored at the ball every 0.25 s; `push_reference` turns each point of the planned ball path into a rear-axle pose
+with the steady-turn lag atan(x_b k), so with the car not yet at that heading the first reference points lay 7-10 cm
+*beside* the car while pointing 7 deg the *other* way. The MPC (lateral weight 14 + 28 against 10 on heading) balanced the
+two and held the car 17 deg off the path for 6 s; the ball drifted 0.58 m to the inside, the next plan pulled it back
+across the path at 30 deg, the car ended 33 deg to the outside of the corner and the ball rolled out (clip 61). This is
+the shape change between replans of E44 §3, here in the sim.
+**`mpc_ref_trailer`** (new `Config` field, `push_mpc.push_reference(rear0=...)`, default off): the reference starts at the
+car's own rear axle and trails the ball path like a trailer towed at the ball point x_b ahead (each 1 cm of ball travel
+the axle moves toward the next path point and stays x_b behind it). In a steady turn it is the old reference (unit test);
+off the path it converges within ~x_b (exp(-d / x_b)); its heading never points away from where the ball must go. Same
+corner with it: ball offset <= 0.22 m, heading error <= 15 deg, no loss (clip 62). **`mpc_ref_ease`** (with it, m): the towing
+point starts at the car's own ball point and eases onto the path over that length.
+Car-stack sim, same 7 laps per config (`results/e45_opt/`, `run_e45_options.sh`, `run_e45_more.sh`):
+
+| config | final code: laps / collision runs / losses (obst / corner / other) | + `mpc_ref_trailer` | + trailer, `mpc_ref_ease 0.5` |
+|---|---|---|---|
+| 0.5 m/s (car_obstacles.yaml) | 4/7 / 0 / 7-10-0 | **7/7** / 0 / 3-0-0 | **7/7** / 0 / 1-0-0 |
+| car_lap (0.8) | 2/7 / 2 / 14-4-0 | **5/7** / 0 / 8-5-0 | |
+| car_fast (1.0) | 2/7 / 3 / 8-3-0 | **5/7** / 1 / 5-1-0 | 4/7 / 2 / 5-0-1 |
+| car_fastest (1.5) | 2/7 / 1 / 16-6-4 | **4/7** / 1 / 8-1-3 | |
+| empty lap 0.5 / car_lap / car_fast / car_fastest | 124.5 / 95.0 / 86.8 / 79.5 s, losses 0 / 1 / 0 / 4 | 124.5 / 95.6 / 87.6 / 80.1 s, losses 0 / 0 / 0 / 1 | 124.4 / - / 87.6 / - |
+| 115-scenario suite (0.5) | 55 (48 %); static 55 / 7 collision runs; moving 0 / 8 | **64 (56 %)**; static 64 / 8; moving 0 / 10 | |
+
+* Corner losses on the 28 laps: 23 -> 7. The remaining failures at speed are the first obstacle pair 4 m after the start,
+  revealed late behind the ball (§3).
+* Successful obstacle laps take 173-182 s instead of 170-172 s: in the 0.3 m/s obstacle zones the old reference's points
+  lead the car and it actually drove 0.329 m/s (lap5x2_s0), with the trailer 0.307 m/s: it keeps the cap instead of
+  exceeding it by 10 %. Empty laps +0-0.8 s.
+* Suite: 12 scenarios gained, 3 lost (level2_s8 stalled, level3_s7 / near_target_s3 ball lost); static collision runs
+  7 -> 8: the three new ones (level2_s5, level4_s0, separation_s3) were failures (ball lost) before too and touch an
+  obstacle once at 0.29-0.36 m/s 1-2 s after a loss, while recovering; 5 of the 8 are the `blocked` family (wider than
+  the LiDAR `max_size`, E42 §3). Median time of the successes 36.5 -> 38.9 s.
+* `mpc_ref_ease 0.5`: 0.5 m/s one loss in 7 laps, but car_fast 4/7 with 2 collision runs: not better than the plain
+  trailer at speed. Planner wall margin `avoid_wall_margin 0.10` (§6): alone 5/7 at 0.5 m/s, with the trailer 7/7 (= trailer).
+
+**6. The car's corner swings (E44 §3) in the open-loop replay.** `mpcdbg` / a wall-clearance hook on the Final Run pickles
+(basic_2 corner D, 5.9-7.0 s): with `mpc_ref_trailer` (and with `mpc_ref_ease 0.5 / 1.0`) the reference becomes a smooth
+left curve from the car's pose, **but the MPC still commands full right lock** (-16 deg) as on the car. The term that does
+it: the MPC's **wall rows** (`mpc_walls=false` removes it; no obstacle rows / no held-ball rows do not): on the car's map the
+footprint discs were 0.00-0.02 m from the inner wall of corner D (the base path keeps >= 0.14 m everywhere on that map;
+here the avoid plan had shifted the ball path 0.10-0.12 m inward for an object 1.08 m off the path on the outside, and the
+car was another 4-9 cm inside the plan), so the soft wall rows (margin 0.06) pushed the car to the outside of the left corner.
+The same wall-row slack is active in 3 of the 6 corner-swing losses (basic_2 D, notch_1 C, notch_2 D; basic_2 A: obstacle
+rows; fastest_1 B / C: no constraint active, the speed limit of the notch). The planner keeps only `avoid_wall_margin`
+0.04 m while the MPC wants 0.06 m; with 0.10 the replayed reference moves off the wall (basic_2 -0.065 -> -0.020 m,
+notch_1 -> +0.022 m) but an open-loop replay keeps the car where it drove, so it cannot show the closed-loop effect.
+**Conclusion:** the sim's corner losses after a dodge are the reference transient (fixed by `mpc_ref_trailer` in the sim);
+on the car about half of the corner swings are the inner wall (planner/MPC wall margins, the map vs the real wall, a few cm
+of localisation), which the trailer does not address. Neither is enabled on the car.
+
+**7. `mpc_lat_tan 0.64` with a corner reserve or a soft braking floor (prompt task 2b).** New opt-in `mpc_brake_soft`
+(MPCConfig.brake_soft: the held-ball braking floor becomes soft, slack cost per m/s^2; unit test). Same 7 laps:
+
+| variant | 0.5 m/s | car_fast | car_fastest |
+|---|---|---|---|
+| final code | 4/7, 0 coll. runs, empty 124.5 s | 2/7, 3, empty 86.8 s 0 losses | 2/7, 1, empty 79.5 s 4 losses |
+| + `mpc_lat_tan 0.64`, `profile_turn_scale 0.8` | 3/7, 0, empty 127.1 s | 1/7, 2, **empty lap not finished** (2 corner losses) | 1/7, 3, empty not finished |
+| + `mpc_lat_tan 0.64`, `mpc_brake_soft 1.0` | 2/7, 0, empty 124.5 s | 2/7, 3, empty 88.0 s 0 losses | 2/7, 3, empty 79.5 s 2 losses |
+
+The soft floor fixes what made `mpc_lat_tan` fail in E44 (the empty laps finish again, car_fastest 4 -> 2 losses), but
+obstacle laps are no better and at 0.5 m/s worse; the corner reserve alone makes it worse. **`mpc_lat_tan` stays off.**
+
+**8. Verdict.** No benchmark shows a regression of round 5h (§1-4, §3b): **nothing changes on the car.** The new options
+(`mpc_ref_trailer`, `mpc_ref_ease`, `mpc_brake_soft`) are opt-in, default off, in no car yaml; 77 unit tests + mock ROS pass.
+`mpc_ref_trailer` is the strongest sim result since E41 (0.5 m/s obstacle laps 4/7 -> 7/7, suite 48 -> 56 %) but it changes
+the MPC reference everywhere and is untested on the car: a candidate for a future car A/B (REAL_CAR_GUIDE §5m), not part of
+the final code. Clips 61-63.

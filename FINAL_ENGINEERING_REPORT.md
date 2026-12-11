@@ -341,8 +341,20 @@ one episode per lap, closed Levine loop, real-car LiDAR detector with the ball i
 * Regression of the E39-E41 code against the code before E39: ideal levels 0-3 12/12 (11/12 before; the only always-on
   change is E39's safety-filter fix), LiDAR lap set 7/7 in both, static-obstacle contacts with movers present 6 -> 1;
   contacts with walking movers remain (no velocity estimate for LiDAR tracks).
+* **Benchmarks on the final code** (EXPERIMENT_LOG E45, the code on the car): ablation 4/7 laps, 0 collisions (= E42);
+  115-scenario suite 55/115 = 48 % (the same 55 scenarios as E42; original controller 29 %); speed sweep: empty laps
+  124.5 / 95.0 / **86.8 (car_fast, 0 losses)** / 79.5 s (car_fastest, 4 losses) as in E40, obstacle laps now 3/6 at
+  0.5 m/s and 1/6 at 0.8, 1.0 and 1.5 m/s (0/6 in E40), collision runs at speed only from obstacles revealed late behind
+  the ball (also without the round-5h options, which at speed help: car_fast 1 -> 2 laps, car_fastest 3 -> 1 collision
+  runs); regression presets 27/27 identical. No regression: nothing changed on the car.
+* **Simulation only, not on the car (E45 §5-7):** `mpc_ref_trailer`, a PUSH MPC reference that starts at the car's pose
+  and trails the planned ball path like a trailer towed at the ball, removes the reference transient that lost the ball
+  at the corner after a dodge: obstacle laps 4/7 -> **7/7** at 0.5 m/s, car_lap / car_fast / car_fastest 2/7 -> 5/7 / 5/7
+  / 4/7, suite 48 -> **56 %** (static collision runs 7 -> 8, all after ball losses). On the car's own corner swings an
+  open-loop replay shows a second cause it does not address: the MPC's wall rows near the inner wall (3 of 6). `mpc_lat_tan`
+  with a corner reserve or a soft braking floor is no better than without it.
 
 **Not verified:** of the E41 options only obs_zone_speed / plan_rejoin / mpc_lag_comp ran on the car (E44); the E44
-fixes have been checked only by replay, unit tests and single sim episodes; the sim's notch is the
+fixes have been checked only by replay, unit tests and the car-stack sim benchmarks (E45), not on the car; the sim's notch is the
 geometry measured on the camera bags with the measured rolling deceleration; how the ball leaves it in the sim has not
 been compared with a recorded loss on the car.

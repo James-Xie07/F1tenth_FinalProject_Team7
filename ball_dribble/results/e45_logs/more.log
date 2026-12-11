@@ -1,0 +1,5 @@
+== v05_trailer_ease05 (car_obstacles.yaml,mpc_ref_trailer=true,mpc_ref_ease=0.5) 01:29:50
+== car_fast_trailer_ease05 (car_fast.yaml,mpc_ref_trailer=true,mpc_ref_ease=0.5) 01:37:16
+== v05_wall10 (car_obstacles.yaml,avoid_wall_margin=0.10) 01:45:06
+== v05_trailer_wall10 (car_obstacles.yaml,mpc_ref_trailer=true,avoid_wall_margin=0.10) 01:52:23
+== done 02:00:01
