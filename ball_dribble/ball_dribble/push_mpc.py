@@ -59,18 +59,28 @@ class MPCConfig:
                                    # becomes the w that fits the budget at the nominal speed, and the braking floor shrinks
                                    # by the same term (E41).  0 = the original problem.
     w_yaw_slack: float = 200.0     # weight of the yaw-rate limit slack
+    brake_soft: float = 0.0        # > 0: the ball-hold braking floor is soft, a slack below it costs this per m/s^2 and step
+                                   # (L1, plus 10x squared): the car may brake harder than the held ball can follow when
+                                   # that is worth it (e.g. a corner reached too fast, where the hard floor is 0).  0 = hard
     solver: str = 'OSQP'           # 'OSQP' (original) or 'CLARABEL' (interior point: robust on the slack-weighted QP)
     relinearize: bool = False      # re-solve around the reference's steering when the shifted plan's nominal is poor
     walls: bool = False            # footprint discs vs. the map walls (signed distance field), same form as obstacles
     wall_margin: float = 0.03      # clearance between a disc and a wall [m]
 
 
-def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_decel=None):
+def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_decel=None, rear0=None):
     """Sample the loaded ball path and convert it to a rear-axle reference.
 
     stop_s (optional): path position where the ball must stop; the speed reference then falls as
-    sqrt(2 * stop_decel * distance to go) along the horizon."""
+    sqrt(2 * stop_decel * distance to go) along the horizon.
+    rear0 (optional, Config.mpc_ref_trailer, E45): the car's rear axle (x, y) now.  The rear axle then trails the ball
+    path like a trailer towed at the ball point (x_b ahead): each step it moves toward the ball's next path point and
+    stays x_b behind it, so the reference starts at the car's own pose and converges to the steady-turn lag within
+    ~x_b.  Without it every path point gets the steady-turn offset, which in a transient (the car not yet at the steady
+    heading, a plan re-anchored at the ball) puts the first reference points beside the car pointing the other way."""
     reference = np.empty((4, cfg.horizon + 1))
+    rear = None if rear0 is None else np.asarray(rear0, dtype=float)[:2].copy()
+    s_prev = progress
     for k in range(cfg.horizon + 1):
         ball_xy, ball_yaw, ball_curvature, speed = path.at(progress)
         rear_curvature = float(path.rear_curvature(ball_curvature))
@@ -78,7 +88,22 @@ def push_reference(path, cfg, progress, yaw, speed_target, stop_s=None, stop_dec
         # axle. In a steady turn its tangent leads the vehicle heading.
         turn = path.x_b * rear_curvature
         rear_yaw = ball_yaw - math.atan(turn)
-        reference[:2, k] = ball_xy - path.x_b * np.array([math.cos(rear_yaw), math.sin(rear_yaw)])
+        if rear is None:
+            reference[:2, k] = ball_xy - path.x_b * np.array([math.cos(rear_yaw), math.sin(rear_yaw)])
+        else:
+            if k > 0:                                                         # k = 0: the car itself
+                n_sub = max(1, int(math.ceil((progress - s_prev) / 0.01)))   # trailer step <= 1 cm of ball travel
+                for j in range(1, n_sub + 1):
+                    b = ball_xy if j == n_sub else path.at(s_prev + (progress - s_prev) * j / n_sub)[0]
+                    d = b - rear
+                    dist = math.hypot(d[0], d[1])
+                    if dist > 1e-9:
+                        rear = b - path.x_b * d / dist
+            reference[:2, k] = rear
+            d = ball_xy - rear
+            if math.hypot(d[0], d[1]) > 1e-9:
+                rear_yaw = math.atan2(d[1], d[0])
+        s_prev = progress
         cap = min(speed, speed_target)
         if stop_s is not None:
             cap = min(cap, math.sqrt(2.0 * stop_decel * max(0.0, stop_s - progress)))
@@ -217,10 +242,15 @@ class TrackingMPC:
         self.amin = None
         if cfg.ball_hold:
             self.amin = cp.Parameter(n)                    # per-step deceleration limit (ball hold)
-            accel_lower = accel >= self.amin
+            if cfg.brake_soft > 0:
+                self.brake_slack = cp.Variable(n, nonneg=True)
+                accel_lower = accel >= self.amin - self.brake_slack
+            else:
+                accel_lower = accel >= self.amin
         else:
             accel_lower = accel >= -cfg.max_brake
-        constraints = [
+        constraints = [] if not (cfg.ball_hold and cfg.brake_soft > 0) else [accel >= -cfg.max_brake]
+        constraints += [
             self.X[:, 0] == self.initial,
             self.X[2] >= 0.0,
             self.X[2] <= cfg.max_speed,
@@ -282,6 +312,8 @@ class TrackingMPC:
                 w_max = self.w_lim
             constraints += [w <= w_max + self.yaw_slack, w >= -w_max - self.yaw_slack]
             cost = cost + cfg.w_yaw_slack * cp.sum(self.yaw_slack)
+            if cfg.brake_soft > 0:
+                cost = cost + cfg.brake_soft * (cp.sum(self.brake_slack) + 10.0 * cp.sum_squares(self.brake_slack))
         self.problem = cp.Problem(cp.Minimize(cost), constraints)
         self.last_plan = None
         self.last_stats = {}

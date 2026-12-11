@@ -128,6 +128,14 @@ class Config:
                                        # the planner's dodge curvature cap falls with speed the same way.  0.64 = tan 33 deg,
                                        # = profile_lat_tan (E41).  NOT on the car: with corners planned at the full budget the
                                        # hard braking floor reaches 0 there and car_fast lost the ball in the sim (E44 §5)
+    mpc_ref_trailer: bool = False      # PUSH MPC reference: the rear axle trails the (planned) ball path from the car's own pose,
+                                       # like a trailer towed at the ball point x_b ahead (push_mpc.push_reference rear0), instead
+                                       # of each path point's steady-turn offset; in transients (plan re-anchored at the ball,
+                                       # heading not yet the steady one) that put the first reference points beside the car
+                                       # pointing the other way: the corner swing of the car bags (E44 §3, E45)
+    mpc_brake_soft: float = 0.0        # > 0: the MPC's held-ball braking floor is soft (slack cost per m/s^2, MPCConfig.brake_soft):
+                                       # with mpc_lat_tan the hard floor reaches 0 in corners planned at the full budget and
+                                       # the car could not brake at all there (E44 §5); 0 = hard floor (original)
     ball_rel_now: bool = False         # the ball's position relative to the car (held box, MPC ball offset) from the car pose
                                        # at the same time as the ball estimate, not the pose predicted `lead` s ahead (in a
                                        # turn that put a seated ball ~5 cm to the side: out of a tight held box)
@@ -712,6 +720,7 @@ class BallPusher:
                     rd_accel=self.cfg.mpc_rd_accel, solver=self.cfg.mpc_solver, walls=bool(self.cfg.mpc_walls),
                     wall_margin=self.cfg.mpc_wall_margin, relinearize=bool(self.cfg.mpc_relinearize),
                     yaw_rate_max=self.cfg.mpc_yaw_rate_max, lat_tan=self.cfg.mpc_lat_tan,
+                    brake_soft=self.cfg.mpc_brake_soft,
                 )
             self.push_mpc = TrackingMPC(mcfg)
         # ---- obstacle-aware state (used only with cfg.obstacle_mode) ----
@@ -1786,7 +1795,8 @@ class BallPusher:
                         if mpc.cfg.obs_margin != cfg.mpc_obs_margin * sc:
                             mpc.cfg = replace(mpc.cfg, obs_margin=cfg.mpc_obs_margin * sc, wall_margin=cfg.mpc_wall_margin * sc)
                         ref_path = kick_path if (cfg.kick_mode and self.kick_plan is not None and kick_path is not None) else self.path
-                        ref = push_reference(ref_path, mpc.cfg, s, pc[2], v_target, stop_s=stop_s, stop_decel=self.path.budget())
+                        ref = push_reference(ref_path, mpc.cfg, s, pc[2], v_target, stop_s=stop_s, stop_decel=self.path.budget(),
+                                             rear0=pc[:2] if cfg.mpc_ref_trailer else None)
                         v_target, steer = mpc.solve([pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
                                                     obstacles=self.obstacles, t=t + cfg.lead,
                                                     out_time=self.control_period, walls=self.walls)
@@ -1797,7 +1807,7 @@ class BallPusher:
                             # to lock the steering the wrong way)
                             v_target = float(np.clip(mpc.initial.value[2] + cfg.speed_tau * a0, 0.0, mpc.cfg.max_speed))
                     else:
-                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target)
+                        ref = push_reference(self.path, mpc.cfg, s, pc[2], v_target, rear0=pc[:2] if cfg.mpc_ref_trailer else None)
                         v_target, steer = mpc.solve(
                             [pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
                         )
