@@ -311,6 +311,9 @@ class Config:
                                        # before the planned point whose actual state passes the release check, at +half of it
                                        # after the point regardless [m]; 0 = exactly at the planned point
     kick_no_bounce: bool = False       # (kick_catch_wall) a sample whose ball touches a wall before it is caught counts as failed
+    kick_catch_clear: float = 0.0      # (kick_catch_wall) > 0: the ball must be caught at least this far before the next curve
+                                       # of the path (|kappa| > kick_corner_kappa / 2) [m]; the re-seat then starts this far
+                                       # before it too
     kick_catch_wall: float = 0.0       # > 0: judge a kick where the ball is caught (it must be this far from a wall there and
                                        # must not have rolled back), not at the rest point it would reach uncaught [m]
 
@@ -1419,12 +1422,14 @@ class BallPusher:
         full = dict(e_walls=(cfg.kick_e_wall_lo, cfg.kick_e_wall_hi), heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol,
                     lat_tol=cfg.kick_lat_tol, catch_wall=cfg.kick_catch_wall,
                     catch_angle=cfg.kick_catch_angle, catch_e=cfg.kick_catch_e,
-                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce)
+                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce,
+                    catch_clear=cfg.kick_catch_clear, curve_kappa=0.5 * cfg.kick_corner_kappa)
         if cfg.kick_screen > 0 and len(cands) > cfg.kick_screen:
             # E46: one nominal roll per candidate (median restitution, exact release), then the robust check on the best few
             nom = dict(e_walls=(0.5 * (cfg.kick_e_wall_lo + cfg.kick_e_wall_hi),), heading_tol=0.0, pos_tol=0.0, lat_tol=0.0,
                        catch_wall=cfg.kick_catch_wall, catch_angle=cfg.kick_catch_angle, catch_e=cfg.kick_catch_e,
-                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce)
+                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce,
+                    catch_clear=cfg.kick_catch_clear, curve_kappa=0.5 * cfg.kick_corner_kappa)
             ranked = []
             for off, vc in cands:
                 d = plan_release(self.base_path, s_bb, v, (a + off) % self.base_path.length, walls=self.walls,
@@ -1505,7 +1510,8 @@ class BallPusher:
                           target=self.target, target_s=self.target_s, margin=-1e9, heading_tol=cfg.kick_heading_tol, pos_tol=cfg.kick_pos_tol,
                           lat_tol=cfg.kick_lat_tol, catch_wall=cfg.kick_catch_wall,
                           catch_angle=cfg.kick_catch_angle, catch_e=cfg.kick_catch_e,
-                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce, accel=cfg.kick_accel)
+                    fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce,
+                    catch_clear=cfg.kick_catch_clear, curve_kappa=0.5 * cfg.kick_corner_kappa, accel=cfg.kick_accel)
         self.kick_log.append(dict(t=t, commit_check=d['reason'], herr=herr, e_ball=e_b, p=p_rel.round(3).tolist(), hd=hd,
                                   v=kp['v_release'], rest=[r['rest'].round(2).tolist() for r in d['preds']]))
         return bool(d['kick'])
@@ -1590,6 +1596,7 @@ class BallPusher:
                           margin=-1e9, heading_tol=0.5 * cfg.kick_heading_tol, lat_tol=0.5 * cfg.kick_lat_tol,
                           catch_wall=cfg.kick_catch_wall, catch_angle=cfg.kick_catch_angle, catch_e=cfg.kick_catch_e,
                     fail_cost=cfg.kick_fail_cost, min_success=cfg.kick_min_success, no_bounce=cfg.kick_no_bounce,
+                    catch_clear=cfg.kick_catch_clear, curve_kappa=0.5 * cfg.kick_corner_kappa,
                           accel=cfg.kick_accel)
         self.kick_log.append(dict(t=t, release_check=d['reason'], gain=d.get('gain'), p=np.round(tr.p, 3).tolist(), hd=hd, v=v,
                                   rest=[r['rest'].round(2).tolist() for r in d['preds']]))
@@ -1753,7 +1760,9 @@ class BallPusher:
                 # E46: pc is the pose at the command time (lead ahead); a free rolling ball moves on meanwhile too
                 bc = world_to_car(pc, tr.p + tr.v * cfg.lead)[0]
             if cfg.kick_follow_pred and self._kick_follow_t is not None:
-                ax = min(ax, 0.06)          # E46: a kicked ball rolling ahead is re-seated by APPROACH, PUSH only once it is there
+                # E46: a kicked ball rolling ahead is re-seated by APPROACH, PUSH only once it is there (kept up to 12 cm:
+                # flicking between the two modes swung the scoop into the ball)
+                ax = min(ax, 0.12 if self.mode in ('PUSH', 'BLOCKED') else 0.06)
             elif self.mode in ('PUSH', 'BLOCKED'):                                   # hysteresis: harder to leave than to enter
                 ax, hw = (cfg.held_keep_x_ahead or ax), (cfg.held_keep_half_width or hw)
             near = (self.apex - 0.04 < bc[0] < self.apex + ax) and abs(bc[1]) < hw
@@ -1811,6 +1820,7 @@ class BallPusher:
         else:
             self.push_since = None
             self.kick_plan = None
+            self._seated_since = None                                        # E46: seated time counts within one PUSH spell
 
         kick_path = None
         if self.push_mpc is not None:
@@ -1948,7 +1958,7 @@ class BallPusher:
                 bcx = world_to_car(pc, tr.p)[0]
                 if bcx[0] > self.apex + 0.03:
                     v_ball_al = max(0.0, float(tr.v @ np.array([math.cos(pc[2]), math.sin(pc[2])])))
-                    v_target = min(v_target, v_ball_al + cfg.touch_speed)
+                    v_target = min(v_target, v_ball_al + 0.05)
             v_plan = v_target
             if self.push_mpc is None:
                 steer, _ = self._stanley(rider, pc[2], v, s_proj=progress)
@@ -1961,8 +1971,10 @@ class BallPusher:
                         if mpc.cfg.obs_margin != cfg.mpc_obs_margin * sc:
                             mpc.cfg = replace(mpc.cfg, obs_margin=cfg.mpc_obs_margin * sc, wall_margin=cfg.mpc_wall_margin * sc)
                         ref_path = kick_path if (cfg.kick_mode and self.kick_plan is not None and kick_path is not None) else self.path
+                        reseat = cfg.kick_follow_pred and self._kick_follow_t is not None   # E46: a just re-seated ball is
                         ref = push_reference(ref_path, mpc.cfg, s, pc[2], v_target, stop_s=stop_s, stop_decel=self.path.budget(),
-                                             rear0=pc[:2] if cfg.mpc_ref_trailer else None, ease=cfg.mpc_ref_ease)
+                                             rear0=pc[:2] if (cfg.mpc_ref_trailer or reseat) else None,   # eased back onto
+                                             ease=max(cfg.mpc_ref_ease, 1.5) if reseat else cfg.mpc_ref_ease)   # the path
                         v_target, steer = mpc.solve([pc[0], pc[1], predicted_speed, pc[2]], ref, self.steer_cmd, float(bc[1]),
                                                     obstacles=self.obstacles, t=t + cfg.lead,
                                                     out_time=self.control_period, walls=self.walls)
@@ -2057,7 +2069,8 @@ class BallPusher:
                         # E46: while the free ball is still faster than the held-ball profile where it is, SHADOW it ~10 cm
                         # behind (nothing touches, so the car brakes as hard as it must); once it has slowed to the
                         # profile, re-seat it gently (the scoop cannot slow a ball, a hard impact knocks it on)
-                        curve_near = max(abs(float(self.path.at(s_b + q)[2])) for q in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)) \
+                        look = max(3.0, cfg.kick_catch_clear)
+                        curve_near = max(abs(float(self.path.at(s_b + q)[2])) for q in np.arange(0.5, look + 1e-9, 0.5)) \
                             > 0.5 * cfg.kick_corner_kappa
                         if gap < 1.0 and (abs(e_line) > 0.05 or (v_ball > vref_b + 0.05 and not curve_near)):
                             # shadow (also while not lined up: an off-centre touch pushes the ball off the end of the scoop)

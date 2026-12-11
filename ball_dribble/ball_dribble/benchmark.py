@@ -122,7 +122,7 @@ SIMMAXKICK = dict(SIMMAX, kick_mode=True, kick_commit=True, kick_margin=0.2, kic
 SIMHYBRID = dict(SIMMAXKICK, kick_follow=True, kick_follow_pred=True, kick_launch=True, kick_catch_wall=0.25,
                  kick_heading_tol=0.05, kick_lat_tol=0.03, kick_fail_cost=15.0, kick_min_success=0.7, kick_v_options=5,
                  kick_screen=4, kick_offsets_far=20.0, kick_no_bounce=True, kick_plan_ahead=50.0, kick_release_window=1.0,
-                 kick_margin=0.5)
+                 kick_margin=0.5, kick_catch_clear=5.0)
 
 
 # Controller values used before the real-car measurements (2026-11-29), for --legacy (with physics.LEGACY_*).

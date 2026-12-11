@@ -206,7 +206,7 @@ def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), 
                   target=None, target_s=None, accel=1.0, reacquire_overhead=0.5, stage_dist=0.6, min_gain_dist=1.5,
                   wall_min=0.10, beyond=2.0, t0=0.0, margin=0.5, release_loss=0.4, t_catch_min=1.0, heading_tol=0.0,
                   pos_tol=0.0, lat_tol=0.0, catch_wall=0.0, catch_angle=0.4, catch_e=0.6, fail_cost=0.0, min_success=1.0,
-                  no_bounce=False):
+                  no_bounce=False, catch_clear=0.0, curve_kappa=0.125):
     """Should the ball be released now?
 
     path: PathRef of the current (planned) ball path, with v_ref (ball-held profile) and v_free (car-only profile).
@@ -252,7 +252,8 @@ def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), 
     if catch_wall > 0:
         return _decide_at_catch(out, path, preds, s_b, car_s, car_v, walls, prm, target, target_s, accel,
                                 reacquire_overhead, stage_dist, min_gain_dist, beyond, margin, release_loss, t_catch_min,
-                                catch_wall, catch_angle, catch_e, fail_cost, min_success, no_bounce)
+                                catch_wall, catch_angle, catch_e, fail_cost, min_success, no_bounce, catch_clear,
+                                curve_kappa)
     for r in preds:
         if r['obstacle_hits']:
             out['reason'] = 'ball would hit an obstacle'
@@ -289,7 +290,7 @@ def kick_decision(path, ball_p, ball_v, car_s, car_v, walls=None, obstacles=(), 
 
 def _decide_at_catch(out, path, preds, s_b, car_s, car_v, walls, prm, target, target_s, accel, overhead, stage_dist,
                      min_gain_dist, beyond, margin, release_loss, t_catch_min, catch_wall, catch_angle=0.4, catch_e=0.6,
-                     fail_cost=0.0, min_success=1.0, no_bounce=False):
+                     fail_cost=0.0, min_success=1.0, no_bounce=False, catch_clear=0.0, curve_kappa=0.125):
     """kick_decision with catch_wall > 0: every prediction is judged at its catch (see kick_decision).
 
     fail_cost = 0: every prediction must be caught (hard veto) and J_kick is the worst case.  fail_cost > 0 (E46): the
@@ -302,7 +303,8 @@ def _decide_at_catch(out, path, preds, s_b, car_s, car_v, walls, prm, target, ta
             out['reason'] = 'ball would hit an obstacle'                  # always a hard veto
             return out
         c = _catch(path, r, s_b, car_s, car_v, accel, stage_dist, release_loss, t_catch_min, walls=walls,
-                   catch_wall=catch_wall, catch_angle=catch_angle, catch_e=catch_e)
+                   catch_wall=catch_wall, catch_angle=catch_angle, catch_e=catch_e, catch_clear=catch_clear,
+                   curve_kappa=curve_kappa)
         why = None
         if c is None:
             why = 'not catchable'
@@ -353,10 +355,13 @@ def _decide_at_catch(out, path, preds, s_b, car_s, car_v, walls, prm, target, ta
 
 
 def _catch(path, r, s_b, car_s, car_v, accel, stage_dist, release_loss, t_catch_min, dt=0.05, walls=None, catch_wall=0.0,
-           catch_angle=None, catch_e=None):
+           catch_angle=None, catch_e=None, catch_clear=0.0, curve_kappa=0.125):
     """The car's chase after the release (kick_decision's model): (t, trajectory index, ball progress from s_b, ball speed)
     at the catch, or None within 30 s.  With catch_angle / catch_e / catch_wall the ball must also be catchable from
-    behind there (moving along the path, near it, clear of the walls); a ball at rest that is not is never caught."""
+    behind there (moving along the path, near it, clear of the walls); a ball at rest that is not is never caught.
+    catch_clear > 0 (E46): the ball must be taken back at least this far before the next curve (|kappa| > curve_kappa) of
+    the path: re-seated at the corner entry, a ball still a little faster than the held-ball profile runs out of the
+    scoop in the corner (the scoop cannot slow it); one that reaches that point uncaught is a failed sample."""
     traj, dt_traj = r['traj'], 0.01
     t_rest = r['t_rest']
     v, s_car, t = max(car_v - release_loss, 0.1), 0.0, 0.0
@@ -379,6 +384,10 @@ def _catch(path, r, s_b, car_s, car_v, accel, stage_dist, release_loss, t_catch_
         v_ball = 0.0 if t >= t_rest else float(np.linalg.norm(dv_) / dt_traj)
         s_catch = (s_b + prog_ball - gap0) % L
         v_ref_here = float(np.interp(s_catch, path.s, path.v_ref, period=L))
+        if catch_clear > 0:
+            ks = np.abs(np.interp((s_catch + np.arange(0.0, catch_clear + 1e-9, 0.5)) % L, path.s, path.kappa, period=L))
+            if float(np.max(ks)) > curve_kappa and not (v_ball <= v_ref_here and t >= t_catch_min):
+                return None                                        # reaches the curve before it can be taken back
         if catch_angle is not None:
             ok = abs(float(pj[1])) <= catch_e and (walls is None or float(walls.dist(*traj[k])) >= catch_wall)
             if v_ball > 0.3:
