@@ -2093,6 +2093,10 @@ after a kick. **The preset keeps margin 0.5 s / clearance 5 m: every lap finishe
 * SIMULATION ONLY. Not for the car: it needs 3-5 m/s, a free-rolling floor and a camera that keeps a rolling ball in
   view 10 cm ahead of the pusher; the V notch, LiDAR obstacles and the car's yamls were not part of this.
 
+Side effect on the old kick presets only (`simkick`, `simmaxkick`, kick_mode): `plan_release` now refuses a run-up that
+cannot brake the held ball to its release speed in time (it used to teleport the speed down); dribble presets, the
+car yamls and the default Config are unaffected (`simmax` laps identical to E34).
+
 Tests: 83 pass (+6: test/test_e46_kick.py: batch roll = scalar roll, defaults off, run-up release cap, launch path, MPC
 free braking after the release step, expected-cost decision). Clips: 64-69 (`scripts/make_kick_video.py`, `simhybrid` vs `simmax` on one corner segment each, the
 dribble run drawn as a grey ghost; Monza, Austin, Mexico City, Hockenheim, Melbourne, Sepang): in each the planner
