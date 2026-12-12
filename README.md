@@ -25,8 +25,8 @@ sim_levine2nd.launch.py` (ROS simulator), or offline: `cd ball_dribble && python
 | [PARAMETER_TUNING_GUIDE.md](PARAMETER_TUNING_GUIDE.md) | what to tune on the car, every parameter added |
 | [REAL_CAR_GUIDE.md](REAL_CAR_GUIDE.md) | running and calibrating the real car |
 | [HYBRID_KICK_DESIGN.md](HYBRID_KICK_DESIGN.md) | the dribble / kick controller (simulation only) |
-| [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) | every experiment (E0-E46) with its numbers |
-| [HANDOFF.md](HANDOFF.md), [TASK_CHECKLIST.md](TASK_CHECKLIST.md) | current state and open items |
+| [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md) | every experiment (E0-E47) with its numbers |
+| [HANDOFF.md](HANDOFF.md), [TASK_CHECKLIST.md](TASK_CHECKLIST.md) | final state (project closed 2026-12-11); every item closed |
 | [videos/README.md](videos/README.md), [presentation/README.md](presentation/README.md) | clips, the presentation deck |
 
 The original controller (Frank's Stanley / MPC dribbler, `obstacle_mode=false`) is still the default of the code;

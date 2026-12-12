@@ -128,3 +128,12 @@ Preset `simhybrid` (benchmark.py) vs `simmax`; plant `--car max_accel=5 --car ma
 | `e46_lap_simhybrid/`, `e46_lap_simhybrid2/` | intermediate versions (before the catch clearance: 14/23; with it but the seated-time bug: 17/23) |
 | `e46_lap_simhybrid_aggr/` | `simhybrid` + `kick_margin 0.2`, `kick_catch_clear 3`: 20/23, 19 faster (70.2 s), 3 lose the ball |
 | `e46_bench/` | `scripts/kick_bench.py` corner bench text outputs + `summary.txt`: `baseline/` (SIMMAXKICK + kick_follow, 24 corners), `bounce/` (kicks banked off the corner wall), `straight_e7/` (straight kicks, margin 0.2), `final/` (`simhybrid`), `bounce_final/` (`simhybrid` with bounces allowed: 2 extra plans, both slower) |
+
+### E47 (2026-12-11): project close, SIMULATION ONLY
+| Folder | What |
+|---|---|
+| `e47_final_check/` | final regression (`run_e47_final_check.sh`): `full` (car_obstacles.yaml) and `car_fast` in the car-stack sim, `reg/` = E45 part D: all 41 runs identical to E45 |
+| `e47_obs_simmax_v{2.0,3.0}/`, `e47_obs_simhybrid_v{2.0,3.0}/` | `simhybrid` vs `simmax` on 8 F1-track obstacle laps (`lap3x1`, `run_e47_obstacle_laps.sh`): 2.0 m/s identical (no kick pays), 3.0 m/s 1/8 both |
+
+Trace files (`*/traces/*.npz`) of every folder were deleted at the close to save disk space; re-run a folder's script with
+`--traces` to get them back (all runs are deterministic).

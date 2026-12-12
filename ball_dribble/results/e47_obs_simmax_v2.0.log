@@ -1,0 +1,1 @@
+8 scenarios, controller simmax, overrides {'max_speed': 2.0, 'mpc_max_speed': 2.0, 'chase_speed': 2.0}

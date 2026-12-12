@@ -1,0 +1,81 @@
+{
+ "name": "rtims_lap3x1_s0",
+ "level": 0,
+ "family": "lap3x1",
+ "seed": 0,
+ "map": "rtims",
+ "path_file": "/home/aniruddah/roboracer_ws/src/F1tenth_FinalProject_Team7/ball_dribble/paths/rt_ims.csv",
+ "start_s": 2.0,
+ "target_s": 0.5,
+ "target_xy": [
+  0.013529602492317517,
+  -0.5029774655109996
+ ],
+ "target_radius": 0.35,
+ "car_pose": [
+  0.0320439759182765,
+  -1.4947046605214225,
+  -1.5522727313591367
+ ],
+ "ball_xy": [
+  0.04145527653110156,
+  -2.002717492466419
+ ],
+ "ball_v": [
+  0.0,
+  0.0
+ ],
+ "obstacles": [
+  {
+   "kind": "box",
+   "x": 51.557672644953705,
+   "y": 23.452130361411296,
+   "radius": 0.15,
+   "hx": 0.10574420660296069,
+   "hy": 0.13702316532420472,
+   "yaw": 1.9090951873214397,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "circle",
+   "x": 51.62823095931945,
+   "y": 39.183009687003334,
+   "radius": 0.13868392649004296,
+   "hx": 0.15,
+   "hy": 0.15,
+   "yaw": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  },
+  {
+   "kind": "box",
+   "x": 51.91219046735758,
+   "y": 27.070855194458034,
+   "radius": 0.15,
+   "hx": 0.103473823737004,
+   "hy": 0.11919556445450144,
+   "yaw": 1.9204669719896796,
+   "vx": 0.0,
+   "vy": 0.0,
+   "t_span": 0.0,
+   "t0": 0.0
+  }
+ ],
+ "disturb": [],
+ "sensing": {},
+ "obstacle_sensing": {
+  "range": 8.0,
+  "noise": 0.0,
+  "reveal_range": 0.0
+ },
+ "t_max": 540,
+ "feasible": true,
+ "feasibility": {
+  "note": "lap layout: sparse by construction, not checked"
+ }
+}

@@ -1,6 +1,7 @@
 # Obstacle-aware ball dribbling — task checklist
 
-Status legend: [x] done and verified · [~] partially done / caveats · [ ] not done.  See `HANDOFF.md` for state and next steps.
+Status legend: [x] done and verified · [~] partially done / caveats · [-] dropped / not pursued (reason given) ·
+[ ] not done (none left: the project was closed on 2026-12-11, see the last section).  See `HANDOFF.md` for state and next steps.
 
 ## Milestone 1 — Repository audit and parameter identification
 - [x] Read every source, launch, config, map, path, script and test file in the repo
@@ -70,8 +71,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Kick model: predict the released ball (kick.py); calibration script for e_wall (scripts/calibrate_wall.py)
 - [x] Cost terms J_dribble / J_kick (time to a common point; kick.plan_release, kick_decision), per-corner decision once
       with a margin (hysteresis), robust over e_wall 0.45-0.85 and release heading +-0.25 rad; finish release (kick_target)
-- [~] Kick prediction with walls and known obstacles (ball must not hit an obstacle / roll back / stop at a wall), final
-      check at release with the actual ball state; re-acquisition via APPROACH/CHASE. No separate repositioning path
+- [x] Kick prediction with walls and known obstacles (ball must not hit an obstacle / roll back / stop at a wall), final
+      check at release with the actual ball state; re-acquisition via APPROACH/CHASE (E46: judged at the catch; the car
+      shadows the free ball and re-seats it, which replaced a separate repositioning path)
 - [x] Evaluate on lap time vs. dribble-only (E17c): no gain on this track, 0 collisions; kick_mode stays off by default
 
 ## Real-car documentation (2026-11-28)
@@ -98,8 +100,10 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       (53.7-56.5 s, one 1 mm graze left)
 - [x] Kick: E17d fixed (`kick_commit`), wall-aware tracker (`track_walls`), release-position tolerance (`kick_pos_tol`):
       safe, no lap gain yet (E25)
-- [ ] Kick lap gain: control the release state (ball centred, heading), corner-61 release
-- [ ] Dribble: fix the 1 mm graze at 1.3 m/s; validate 8 m range with --perception lidar; then a preset
+- [x] Kick lap gain: control the release state (ball centred, heading): done in E46 (launch line, heading hold; straight
+      kicks pay on 19 of 23 F1-track laps); the corner-61 bank-shot release is a wall bounce and was dropped (E46 §4)
+- [~] Dribble: 8 m range validated with --perception lidar and made a preset (LAP / car_lap at 0.8 m/s, E31); the 1 mm graze
+      at 1.3 m/s was not chased (the car runs <= 1.5 m/s with obs_zone_speed near obstacles, E41/E44)
 - [-] Moving obstacles, dense/slalom layouts: dropped (owner, 2026-11-29)
 
 ## Round 4 (owner_findings.txt, first real-car test 2026-12-01; prompt.txt carried over)
@@ -115,7 +119,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       unit tests; ROS smoke test; offline reproduction with `--lidar-ball` (E28)
 - [x] Ball detection: `detector: core` (ball_vision.py) + tests on the owner's frames + ROS smoke test; pitch self-check
 - [x] Data-collection plan and tools for the next car session (REAL_CAR_GUIDE §5e, replay_lidar_bag.py, ball_detect_tune.py)
-- [ ] Owner: re-run identify_actuators, path check, pitch log, LiDAR hand-push bag (REAL_CAR_GUIDE §5e)
+- [~] Owner: re-run identify_actuators, path check, pitch log, LiDAR hand-push bag (REAL_CAR_GUIDE §5e): actuators re-run
+      and the 2026-12-03 LiDAR bag (E30); the rest superseded by the later camera / LiDAR sessions (E37-E40)
 - [x] LiDAR detector validated in sim against regressions (E28 set 5/12 = reference, 0 collisions); harmful filters
       found by ablation and fixed (confirm 5, move_tol, min_width vs occlusion slivers) (E28/E29)
 - [x] prompt.txt task 1: LAP speed with the real-car detector: 0.8 m/s 7/7, 1.0 m/s 4/7, 1.5 m/s 2-3/7 ->
@@ -142,7 +147,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Simulator: VESC deadband and servo trim (`--car speed_deadband=0.2`, `--car steer_offset=...`)
 - [x] Phantom-ball check (`phantom_time`, opt-in) and `benchmark --obstacle-file` (prompt task 5)
 - [x] REAL_CAR_GUIDE §5f: findings and the next session's steps
-- [ ] Owner: camera mount / pitch, motor-stop bag, drive with the new config (REAL_CAR_GUIDE §5f)
+- [~] Owner: camera mount / pitch, motor-stop bag, drive with the new config (REAL_CAR_GUIDE §5f): 19 deg mount and camera
+      bags (E37), drives with the new config (E39-E40); no separate motor-stop bag
 
 ## Round 5b (owner message 2026-12-04: f1tenth_racetracks, "as fast as they can", sim only, videos)
 - [x] 23 f1tenth_racetracks tracks as sim maps + paths (scripts/setup_racetracks.py, scenarios `rt<name>_...`); moving
@@ -164,7 +170,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Look-reverse deadlock with an all-round sensor fixed; 360 deg runs repeated (E35c)
 - [x] Ablation study of the car configuration, one component at a time (`ablate_planner`, `ablate_safety_filter`, ...) (E36)
 - [x] PROJECT_OVERVIEW.md: problem, method, results, baseline, demos, ablations, challenges (for the presentation)
-- [ ] Team: record the whole method on the real car (PROJECT_OVERVIEW §5, REAL_CAR_GUIDE §5f)
+- [~] Team: record the whole method on the real car (PROJECT_OVERVIEW §5, REAL_CAR_GUIDE §5f): recorded as bags
+      (`bags/Final Run`, E44: 0.5 / 1.0 / 1.5 m/s with LiDAR obstacles, no collision); a video is left to the team
 
 ## Round 5d (owner messages 2026-12-08/09: ball detection robustness, camera bags; prompt.txt replaced)
 - [x] Robust detector (`detector: robust`): Lab colour, outline circle fit (scoop / border), isolation, 3-D height (E37)
@@ -182,13 +189,15 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       log, no-input warning; REAL_CAR_GUIDE §5g camera launch rewritten
 - [x] Owner: detector input on the car: pairs 24-29 Hz, ball 100 %, 29-37 ms/frame -> image_queue 2
 - [x] Camera pose from the car's floor-fit log: configs 15.4 / 0.9 / 0.187
-- [ ] Team: add the real-car video and team names to the deck
-- [ ] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
-- [ ] Owner: LiDAR bags -> obstacle detector review (next round); what to record: REAL_CAR_GUIDE §5h
+- [~] Team: add the real-car video and team names to the deck: placeholders are in the deck (cover, slide "On the real
+      car"); only the team can fill them
+- [x] Owner: re-run on the car (REAL_CAR_GUIDE §5g), check the floor-fit log line, record a detector bag while driving
+      (camera bags + floor fits, E37; driving runs, E39)
+- [x] Owner: LiDAR bags -> obstacle detector review (next round); what to record: REAL_CAR_GUIDE §5h (E39, E40)
 - [x] Football-view clips (owner 2026-12-09): car in a number-10 livery, obstacles as jerseys in their true footprints;
       videos 46-50, deck cover + "reel" slide; full Levine lap with static + moving obstacles (E38, clip 50)
-- [ ] Moving obstacles with the LiDAR detector: 0/8 Levine laps (E38) — would need obstacle tracking with velocity
-      (extension; the real setup has static obstacles only)
+- [-] Moving obstacles with the LiDAR detector: 0/8 Levine laps (E38) — would need obstacle tracking with velocity
+      (extension; the real setup has static obstacles only; dropped)
 
 ## Round 5e (owner message 2026-12-09 evening: LiDAR + camera bags, "avoids the ball", erratic decisions)
 - [x] Bag pipeline: scripts/bag_to_run.py + scripts/replay_controller.py (replay reproduces the car: 92-96 % modes)
@@ -198,7 +207,7 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Particle-filter jumps: pose_jump_follow (ball estimate kept relative to the car; node logs each jump)
 - [x] Steering response 0.70x the model: wheelbase 0.47 (effective) in ball.yaml, car_wheelbase_033.yaml to compare
 - [x] Held-ball yaw limit 0.30 rad/s (mpc_yaw_rate_max); unit tests (test_real_car_fixes.py), mock ROS, node start
-- [ ] Owner: car runs + bags with the new config (REAL_CAR_GUIDE §5i)
+- [x] Owner: car runs + bags with the new config (REAL_CAR_GUIDE §5i): `bags/Newer Run`, E40
 - [x] LiDAR detector: tracks at the scan edge next to a standing car: analysed on the 5f bags, no controller stop from them (E40 §8)
 - [x] Benchmark suites with the notch scoop (after the car works; owner 2026-12-09): round 5g, E42
 
@@ -241,8 +250,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Owner request: moving obstacles with the V notch on 5 tracks, test only (E43: LiDAR 0/27, with velocities 5/27;
       static obstacles handled, movers hit or walk into the stopped car; clips 54-60)
 - [x] Owner: car runs per REAL_CAR_GUIDE §5k (plain 0.5 vs car_notch.yaml A/B, car_fast, car_fastest): `bags/Final Run`, round 5h
-- [ ] Open (only if the car needs it): LiDAR obstacles wider than max_size 0.8 m are never reported (E42 §3); corner
-      2-3 m after an obstacle (E41)
+- [-] Open (only if the car needs it): LiDAR obstacles wider than max_size 0.8 m are never reported (E42 §3); corner
+      2-3 m after an obstacle (E41): the car never met a wide obstacle; the corner case is addressed in sim by the opt-in
+      `mpc_ref_trailer` (E45); car testing is finished
 
 ## Round 5h (2026-12-10, owner: final bag collection `bags/Final Run` — "this will be the final code"; basic testing only)
 - [x] Bags -> pickles, loss list by cause (13 losses in 8 runs), hold-budget statistics, basic vs notch A/B, detector
@@ -256,7 +266,9 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Docs: EXPERIMENT_LOG E44, REAL_CAR_GUIDE §5l, PARAMETER_TUNING_GUIDE Tier 2b, HANDOFF §0-----, prompt.txt (benchmarks next)
 - [x] Next session (prompt.txt): benchmarks / sims on the final code (E42 ablation + suite at 0.5, E40 speed sweep,
       regression); corner swing in the sim (E44 §3); mpc_lat_tan only with a corner reserve: round 5i, E45
-- [ ] Owner: run the final code on the car (REAL_CAR_GUIDE §5l); team: real-car video + names in the deck
+- [~] Owner: run the final code on the car (REAL_CAR_GUIDE §5l): the Final Run bags were the last car session; the E44
+      fixes made from them were checked by replay, unit tests and the car-stack sim (E45, E47), not driven; team: video +
+      names in the deck (placeholders)
 
 ## Round 5i (2026-12-10/11, prompt.txt: benchmarks and sims on the final code; simulation only, car yamls unchanged)
 - [x] E42 ablation on the final code (results/e45_abl): full 4/7, 0 collisions, = E42; no_appr_hold = E42 full exactly
@@ -273,9 +285,11 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
 - [x] Unit tests (+5, test/test_e45_options.py; 77 pass), mock ROS, LiDAR node smoke
 - [x] Docs: EXPERIMENT_LOG E45, results/README, HANDOFF §0------, REAL_CAR_GUIDE §5m, PARAMETER_TUNING_GUIDE Tier 2b,
       FINAL_ENGINEERING_REPORT §5, PROJECT_OVERVIEW, presentation (slide "notch")
-- [ ] Owner (optional): car A/B of `mpc_ref_trailer` (REAL_CAR_GUIDE §5m); team: real-car video + names in the deck
-- [ ] Open (not needed for the final code): late-revealed obstacles at speed; planner / MPC wall-margin consistency in
-      corners (closed-loop check needs the car or a sim with the car's localisation error); moving obstacles (no velocity)
+- [-] Owner (optional): car A/B of `mpc_ref_trailer` (REAL_CAR_GUIDE §5m): not run, car testing finished; the option stays
+      opt-in, off in every car yaml
+- [-] Open (not needed for the final code): late-revealed obstacles at speed; planner / MPC wall-margin consistency in
+      corners (closed-loop check needs the car or a sim with the car's localisation error); moving obstacles (no velocity):
+      dropped with the end of the project; documented as limits (FINAL_ENGINEERING_REPORT §3.8 / §5, PROJECT_OVERVIEW §7)
 
 ## Bonus (2026-12-11, owner: why does the kicking controller not take over; make it predict better and win where it can;
 ## SIMULATION ONLY, speed raised; EXPERIMENT_LOG E46). Everything opt-in, default and car yamls unchanged.
@@ -305,4 +319,15 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       scripts, presets), FINAL_ENGINEERING_REPORT §6, PROJECT_OVERVIEW §3.4 / demos / §6.3 / challenges,
       PARAMETER_TUNING_GUIDE (Tier 4, §G kicking table), REAL_CAR_GUIDE §5n, prompt.txt; deck slides "kicking" and
       "kickdemos" (artifact + presentation/deck_source, clip 64)
-- [ ] Open (only if wanted): `simhybrid` on obstacle laps; the real car (needs 3-5 m/s and a free-rolling floor)
+- [x] Owner (2026-12-11): `simhybrid` on obstacle laps (E47 §2: 8 F1 tracks, sparse static obstacles): at 2.0 m/s no kick
+      pays (identical to dribbling, 5/8), at 3.0 m/s dribbling itself fails (1/8 both); kicking does not help with
+      obstacles, so no obstacle-lap clips. The real car: out of scope (needs 3-5 m/s, free-rolling floor; REAL_CAR_GUIDE §5n)
+
+## Project close (2026-12-11, owner: "conclude the project"; EXPERIMENT_LOG E47)
+- [x] Final regression after E46: car yaml stack (car_obstacles.yaml, car_fast.yaml) + E45 presets, 41 runs identical (E47 §1)
+- [x] `simhybrid` on obstacle laps (E47 §2): no gain with obstacles; documented
+- [x] Every open item above closed as [x] / [~] / [-] with its reason; owner items marked by what was done on the car
+- [x] Documents brought up to date (README, PROJECT_OVERVIEW, FINAL_ENGINEERING_REPORT, REPOSITORY_ARCHITECTURE,
+      PARAMETER_TUNING_GUIDE, REAL_CAR_GUIDE, HYBRID_KICK_DESIGN, HANDOFF, results / videos README, deck)
+- [x] Removed: prompt.txt (in git history), owner_findings.txt, f1_obstacle_prompt.txt; trace files and caches (~0.7 GB,
+      regenerable); kept: the owner's raw data (bags/, Mounts/, Ball Detection Issues/, the PDF, the two track repos)

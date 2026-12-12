@@ -379,4 +379,7 @@ than dribbling (0.9-6.0 s, 0.4-2.6 % of the lap), none slower** (`results/e46_la
 executed kick saved more than predicted (clips 64-69). The gain is modest because it only uses the difference between
 the free ball's rolling deceleration (0.187 m/s²) and the held-ball profile's braking reserve (0.107 m/s²). Kicks banked
 off a corner wall, predicted at 5-12 s per corner, cannot be re-caught by this car and camera and were slower in every
-test: the planner now rejects them. Nothing of this is on the real car (it needs 3-5 m/s and a free-rolling floor).
+test: the planner now rejects them. With obstacles (E47, 8 F1 tracks, sparse static obstacles) kicking does not help:
+at 2 m/s, where dribbling finishes, no kick pays, and at 3 m/s dribbling past the obstacles already fails. Nothing of
+this is on the real car (it needs 3-5 m/s and a free-rolling floor). A final regression check (E47) showed the car
+configuration and the benchmark presets unchanged by all of it (41 runs identical).

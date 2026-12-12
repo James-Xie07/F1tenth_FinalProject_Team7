@@ -1,8 +1,9 @@
-# Handoff — obstacle-aware ball dribbling (WIP)
+# Handoff — obstacle-aware ball dribbling (project closed 2026-12-11)
 
-Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). Original task spec:
-`f1_obstacle_prompt.txt` (untracked). This file is the single entry point for whoever continues; read it fully, then
-`TASK_CHECKLIST.md` and `EXPERIMENT_LOG.md`.
+Branch `mpc_dribble`, on top of `b3a06b2` (the original code). The project is finished: §0-------- below is the final
+state. This file is the entry point for anyone who picks it up again; then `TASK_CHECKLIST.md` (every item closed) and
+`EXPERIMENT_LOG.md`. The working prompts (`prompt.txt`, the original task spec, the owner's first-test notes) were removed
+at the close; `prompt.txt` is in the git history, and the owner's notes are summarised in §0d and EXPERIMENT_LOG E28.
 
 ## 0. Priorities from the project owner (read first)
 
@@ -15,6 +16,20 @@ Branch `mpc_dribble`. WIP commit `8853857` on top of `b3a06b2` (original code). 
 4. **Do not hyper-optimise for continuous contact.** Short contact losses are acceptable when the ball is recovered
    (it usually is, see §7). The figure of merit is the time for the ball to reach the target / finish without collisions,
    not the contact share. The next phase (§9) deliberately gives up contact by kicking the ball at sharp corners.
+
+## 0--------. Project closed (2026-12-11, EXPERIMENT_LOG E47) — the final state
+
+* **What runs on the car:** the final code of round 5h (REAL_CAR_GUIDE §5l): `car.launch.py obstacles:=true
+  lidar_obstacles:=true` with `config/car_obstacles.yaml` (0.5 m/s), `car_fast.yaml` / `car_fastest.yaml` for speed.
+  Checked once more after all later work: the car stack and the benchmark presets give results identical to E45 (41 runs).
+* **Simulation-only results to cite:** obstacle avoidance on the Levine suite (FINAL_ENGINEERING_REPORT §3), 23 F1 tracks
+  at the car's limits (E34), the V-notch car stack (E40-E45), kicking that pays on empty laps (E46: 19 of 23 faster, none
+  slower), and no kick gain with obstacles (E47).
+* **Open, by decision** (TASK_CHECKLIST, all closed): real-car video and team names in the deck (team); `mpc_ref_trailer`
+  car A/B (optional, not run); moving obstacles with the LiDAR, late-revealed obstacles at speed, wide obstacles (limits,
+  documented). Nothing is half-built.
+* **To reproduce anything:** the `results/run_*.sh` scripts re-create every result folder (traces were deleted to save
+  space; they come back with `--traces`). Clips: `scripts/make_video.py`, `make_football_video.py`, `make_kick_video.py`.
 
 ## 0-------. Bonus (2026-12-11): the kicking controller (EXPERIMENT_LOG E46) — SIMULATION ONLY, read first for kicks
 

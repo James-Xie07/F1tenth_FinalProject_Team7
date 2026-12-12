@@ -1,7 +1,7 @@
 # Project overview — obstacle-aware ball dribbling with an F1TENTH car (Team 7)
 
 For the presentation and the report. The numbers below come from runs saved in the repo, and the folder for each one is
-named. More detail is in `EXPERIMENT_LOG.md` (entries E0–E46), `FINAL_ENGINEERING_REPORT.md` (the Levine suite),
+named. More detail is in `EXPERIMENT_LOG.md` (entries E0–E47), `FINAL_ENGINEERING_REPORT.md` (the Levine suite),
 `REAL_CAR_GUIDE.md` (the car) and `videos/README.md` (all clips).
 
 ---
@@ -177,7 +177,8 @@ The real-car detector and timing make the higher speeds unreliable, which is why
   `simhybrid` preset all 23 laps finish, 19 faster than dribbling by 0.9–6.0 s (0.4–2.6 %), none slower.** The kicks are
   short "straight kicks" before corners: the free ball slows at its own 0.187 m/s², faster than the held-ball profile may
   brake (0.107 m/s²), and is re-seated before the corner. Every executed kick saved more than the planner predicted
-  (clips 64–69). Kicks banked off a corner wall are still not re-catchable and are rejected. Why the earlier versions
+  (clips 64–69). Kicks banked off a corner wall are still not re-catchable and are rejected. With obstacles (E47) kicking
+  does not help: no kick pays at 2 m/s, and at 3 m/s dribbling past obstacles already fails. Why the earlier versions
   failed (release state, vetoes at a random rest point, an optimistic catch model, a re-catch that knocked the ball on):
   EXPERIMENT_LOG E46 §2.
 * Before E46: the planner, release and safety parts worked and kicking never caused an obstacle collision, but in no

@@ -2103,3 +2103,26 @@ dribble run drawn as a grey ghost; Monza, Austin, Mexico City, Hockenheim, Melbo
 predicted a saving of 0.7-1.4 s and the kick measured 1.2-1.9 s at the same point; between release and re-seat the car
 never drops below 1.57 m/s (modes KICK -> SHADOW -> PUSH only: no search, no waiting, no reversing). On the Sepang
 segment the dribble-only run stalls while the kick run finishes.
+
+## E47 — Project close: final regression check and the hybrid on obstacle laps (2026-12-11, SIMULATION ONLY)
+
+**1. Regression after E46** (`results/run_e47_final_check.sh`, `results/e47_final_check/`): the car's yaml stack in the
+car-stack sim (`car_obstacles.yaml` = the final car config, and `car_fast.yaml`, 7 Levine laps each) and the benchmark
+presets of E45 part D (ideal levels 0-3 × 3 seeds, the E31 LiDAR lap set, the E38 moving set): **all 41 runs identical to
+E45** (success, failure, time, contact losses, collisions). Every E46 change is opt-in: nothing changes on the car.
+
+**2. `simhybrid` on obstacle laps** (owner, `results/run_e47_obstacle_laps.sh`, `results/e47_obs_*`): the 8 E34 obstacle
+tracks with sparse static obstacles (`lap3x1`), ideal obstacle perception with 8 m range, dribble only (`simmax`) vs
+`simhybrid` at speed caps of 2.0 and 3.0 m/s.
+
+| cap | dribble only | simhybrid | kicks | note |
+|---|---|---|---|---|
+| 2.0 m/s | 5/8 (2 laps with obstacle collisions, 1 stall) | 5/8, **identical** | 0 | no release predicted to save >= 0.5 s: at 2 m/s the held-ball profile is already close to what a free ball does |
+| 3.0 m/s | 1/8 (3 obstacle collisions, 3 stalls, 1 ball lost) | 1/8 (IMS, = dribbling) | 5 on 4 laps | the laps fail for dribbling too; the hybrid's collisions (Budapest at 72 / 84 s, Spielberg wall at 114 s) happen in PUSH / CHASE 38+ s after the last kick, after the runs diverged |
+
+**Conclusion:** with obstacles there is no speed at which kicking helps: where dribbling finishes the obstacle laps
+(<= 2 m/s) no kick pays, and where kicks would pay (3-5 m/s) dribbling past obstacles already fails (E34). The hybrid is
+a tool for obstacle-free stretches at high speed; no obstacle-lap clips were made (nothing to show that wins).
+
+**3. Close-up.** Every TASK_CHECKLIST item closed ([x] / [~] / [-] with reasons); the working prompts removed; trace files
+(`results/*/traces`, git-ignored, regenerable by re-running the scripts) deleted to free ~0.7 GB.
