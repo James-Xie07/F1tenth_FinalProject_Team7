@@ -259,7 +259,7 @@ deceleration budget 0.26 m/s², unmeasured).
 * 1.5 → 2.0 m/s gains almost nothing: the ball-hold limit (≈ 0.26 m/s² of braking, yaw rate ≤ 0.72 rad/s with the ball
   held) caps the speed in every dodge and corner, and stops need `v²/(2·0.26)` (7.7 m from 2 m/s). This is exactly what the
   kick phase targets (HYBRID_KICK_DESIGN.md: on the obstacle-free loop, kicking can save at most ≈ 15 % of the lap at 2 m/s,
-  0 % at ≤ 1 m/s).
+  0 % at ≤ 1 m/s; what kicking finally achieved in simulation: §6).
 * Not done yet for high speed (HANDOFF §5): speed-scaled look-ahead (`avoid_window` 7 m and the 4 m obstacle perception
   range are shorter than the 7.7 m held-ball stopping distance at 2 m/s), speed-dependent planner curvature cap. It
   worked here because the dev scenarios' obstacles are static and seen in time; a measured `ball_roll_decel` changes all
@@ -298,7 +298,7 @@ pre-fix rows are in `r3_final/pre_plant_fix/`; `results/speed_fix_v*`).
   (safety), so 0.55–0.75 m gates look shut (the car stops safely).
 * **Hybrid dribble/kick** (`kick_mode`): implemented with robust ball prediction and a final check at release; it never
   shortened a lap on this track (a ball released before a 90° corner hits the outer wall head-on and comes back), never
-  caused a collision; off by default.
+  caused a collision; off by default. Later rounds and the version that pays: §6.
 * **Live ROS simulator:** a callback starvation in `ball_push_node` made it forget the obstacles under load
   (collisions in live runs only); fixed; live level 3/4 runs: 0 collisions.
 * Videos of successes and failures: `videos/` (see its README).
@@ -358,3 +358,25 @@ one episode per lap, closed Levine loop, real-car LiDAR detector with the ball i
 fixes have been checked only by replay, unit tests and the car-stack sim benchmarks (E45), not on the car; the sim's notch is the
 geometry measured on the camera bags with the measured rolling deceleration; how the ball leaves it in the sim has not
 been compared with a recorded loss on the car.
+
+## 6. Kicking: when releasing the ball pays (EXPERIMENT_LOG E17-E19, E25, E32-E35, E46; SIMULATION ONLY)
+
+The hybrid controller compares, before each corner, the time to bring the ball to a common point by dribbling
+(`J_dribble`, the held-ball profile) with a planned release (`J_kick`: run-up, the released ball rolled forward with walls
+and obstacles, the car's catch, dribbling on). Until E46 it practically never paid: at the car's limits on the 23
+f1tenth_racetracks the kick preset finished 2/23 laps (E34; with `kick_follow` 3/23, E35b; a solenoid kicker or a wider
+camera did not help, E35). E46 found why (measured on a new corner bench, `scripts/kick_bench.py`):
+* the release state was not the planned one (the MPC turned in for the corner during the run-up: 0.04-0.20 rad);
+* the vetoes judged where a 40-60 m multi-bounce roll would end (chaotic), not where the car takes the ball back;
+* the catch model counted a ball zig-zagging across the track after a wall bounce as caught;
+* the re-catch knocked the rolling ball on (PUSH before contact, closing faster than the scoop can absorb, balls caught
+  faster than the held-ball profile, which the scoop cannot slow), and the run-up could not brake on gentle bends.
+
+The ball prediction itself was right. With a straight launch line, the release speed as a planning variable, every
+release sample judged at its catch (expected time with a failure penalty, caught >= 5 m before the next curve), and the
+car shadowing the free ball ~10 cm behind and re-seating it softly (preset `simhybrid`), **all 23 laps finish, 19 faster
+than dribbling (0.9-6.0 s, 0.4-2.6 % of the lap), none slower** (`results/e46_lap_simhybrid3` vs `e46_lap_simmax`); every
+executed kick saved more than predicted (clips 64-69). The gain is modest because it only uses the difference between
+the free ball's rolling deceleration (0.187 m/s²) and the held-ball profile's braking reserve (0.107 m/s²). Kicks banked
+off a corner wall, predicted at 5-12 s per corner, cannot be re-caught by this car and camera and were slower in every
+test: the planner now rejects them. Nothing of this is on the real car (it needs 3-5 m/s and a free-rolling floor).

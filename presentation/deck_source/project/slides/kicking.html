@@ -11,14 +11,15 @@
 <tr><td>+ 360° / 10 m sensor</td><td>3 / 23</td><td>21</td><td>4</td></tr>
 <tr><td>+ follow the kicked ball</td><td>3 / 23</td><td>24</td><td>8</td></tr>
 <tr><td>Dribbling only (any camera)</td><td>23 / 23</td><td>–</td><td>–</td></tr>
+<tr><td><b>Hybrid: straight kicks, shadow &amp; re-seat</b></td><td><b>23 / 23</b></td><td><b>33</b></td><td><b>33</b></td></tr>
 </table>
-<p class="why"><b>Result:</b> no aid made a kick pay over a lap. Planned savings of 5–17 s became −7 to −8 s per kick. On the narrow Levine loop the planner rightly never kicks: corners are too tight.</p>
+<p class="why"><b>Result:</b> no aid made a kick pay; the re-catch did. The hybrid wins 19 of 23 laps (0.9–6.0 s), loses none, and every kick saved more than predicted.</p>
 </div>
 <div class="col" style="gap:18px;">
 <div class="card warncard"><h3>Re-catching fails</h3><p>After a 5 m/s release the ball bounces off a wall; the car overtakes it and drives on.</p></div>
 <div class="card warncard"><h3>Solenoid: smaller gains</h3><p>No run-up needed, but the predicted saving falls to 1–7 s per lap.</p></div>
-<div class="card warncard"><h3>360° sensing found a bug</h3><p>A manoeuvre assumed a forward camera: 0 re-catches until fixed.</p></div>
+<div class="card ballcard"><h3>What works: straight kicks</h3><p>Release on a straight, follow 10 cm behind, re-seat before the corner. Bank shots off walls still fail.</p></div>
 </div>
 </div>
-<aside>Extensions (45 s). The proposal’s stretch goal was kicking. We built a kick planner and, in simulation, tested hardware that might make it work: a solenoid kicker, a wider camera, an all-round sensor, and a behaviour that follows the kicked ball. Kicks were planned and released, but the ball was rarely caught again. After a fast release it bounces off the next wall, the car overtakes it and drives away. No variant saved time over a lap. That is a clear negative result, and it points to the re-catch as the thing to solve.</aside>
+<aside>Extensions (45 s). The proposal’s stretch goal was kicking. We built a kick planner and, in simulation, tested hardware that might make it work: a solenoid kicker, a wider camera, an all-round sensor, and a behaviour that follows the kicked ball. Kicks were planned and released, but the ball was rarely caught again. After a fast release it bounces off the next wall, the car overtakes it and drives away. No variant saved time over a lap. That pointed to the re-catch as the thing to solve. In the last round we fixed exactly that: the car releases the ball on a straight launch line, follows it about ten centimetres behind and re-seats it gently before the corner, and the planner only counts a kick if the ball can really be caught there. Now every one of the 23 laps finishes, 19 are faster than dribbling by up to 6 seconds, none is slower, and every kick saved more time than predicted. The gain is modest, one to two and a half percent, and kicks that bounce off a wall still cannot be caught again. Simulation only.</aside>
 </section>

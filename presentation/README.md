@@ -16,7 +16,10 @@ in the browser, or download as PowerPoint / PDF from its share menu). Owner-priv
   the sim-only `mpc_ref_trailer` result).
 * Slide "mounts" (after "System", added 2026-12-11): gripper versions (U → V → light V) and the 19° camera mount; images
   are crops of `Mounts/` (HEIC photos converted with pillow-heif) in `media/mounts/`; the 19° numbers are from EXPERIMENT_LOG E22.
-* Other clips are from `videos/` (40, 41, 31, 36, 38, 42, 39, 45, 23, 35, 24, 14) and real camera frames from
+* Slides "kicking" / "kickdemos" updated 2026-12-11 with EXPERIMENT_LOG E46: a table row for the hybrid (23/23 laps, 33 kicks,
+  all re-caught), the result line, a "What works: straight kicks" card, and on "kickdemos" clip `videos/64_*` (Monza, the kick
+  that pays) in place of the solenoid best case (42).
+* Other clips are from `videos/` (40, 41, 31, 36, 38, 42 (until 2026-12-11), 39, 45, 64, 23, 35, 24, 14) and real camera frames from
   `ball_dribble/test/data/cam_frames`.
 
 Placeholders to fill in: team member names (cover), the real-car video and its run details (slide "On the real car").

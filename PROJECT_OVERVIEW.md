@@ -1,7 +1,7 @@
 # Project overview — obstacle-aware ball dribbling with an F1TENTH car (Team 7)
 
 For the presentation and the report. The numbers below come from runs saved in the repo, and the folder for each one is
-named. More detail is in `EXPERIMENT_LOG.md` (entries E0–E36), `FINAL_ENGINEERING_REPORT.md` (the Levine suite),
+named. More detail is in `EXPERIMENT_LOG.md` (entries E0–E46), `FINAL_ENGINEERING_REPORT.md` (the Levine suite),
 `REAL_CAR_GUIDE.md` (the car) and `videos/README.md` (all clips).
 
 ---
@@ -98,7 +98,10 @@ Localisation: the particle filter on the Levine map.
    (`kick.py`):
    * the free roll is predicted with wall bounces and is required to be robust to heading and restitution;
    * the re-catch time is modelled;
-   * a commit point is set where the run-up can still be called off.
+   * a commit point is set where the run-up can still be called off;
+   * since E46 (preset `simhybrid`, simulation only): the release speed is chosen too, every release sample is judged
+     where the car catches it (expected time with a failure penalty), the car releases on a straight launch line,
+     follows ("shadows") the free ball ~10 cm behind and re-seats it softly before the next curve.
 
 ### 2.3 Evaluation method
 
@@ -168,10 +171,17 @@ The real-car detector and timing make the higher speeds unreliable, which is why
 | Obstacle laps (20–52 obstacles, some crossing the track), 5 m/s | 2/16: too fast to stop or turn with the ball within the 8 m it sees |
 | Same, capped at 1.5 m/s | 13/16 clean |
 
-### 3.4 Kicking (E25–E35)
+### 3.4 Kicking (E25–E35, and E46: the version that pays)
 
-* The planner, release and safety parts work, and kicking never caused an obstacle collision.
-* But in no setting did a kick save time on a full lap:
+* **E46 (simulation only, 23 F1 tracks at the car's limits, `results/e46_lap_simhybrid3` vs `e46_lap_simmax`): with the
+  `simhybrid` preset all 23 laps finish, 19 faster than dribbling by 0.9–6.0 s (0.4–2.6 %), none slower.** The kicks are
+  short "straight kicks" before corners: the free ball slows at its own 0.187 m/s², faster than the held-ball profile may
+  brake (0.107 m/s²), and is re-seated before the corner. Every executed kick saved more than the planner predicted
+  (clips 64–69). Kicks banked off a corner wall are still not re-catchable and are rejected. Why the earlier versions
+  failed (release state, vetoes at a random rest point, an optimistic catch model, a re-catch that knocked the ball on):
+  EXPERIMENT_LOG E46 §2.
+* Before E46: the planner, release and safety parts worked and kicking never caused an obstacle collision, but in no
+  setting did a kick save time on a full lap:
   * **On the Levine loop** (0.8–2 m/s) the planner correctly never chooses one: the corners are too tight, and a
     released ball hits the outer wall or rests in a corner pocket.
   * **On the F1 tracks at 5 m/s** kicks are chosen and released (22 kicks), but the ball, sent 20–50 m ahead round
@@ -207,6 +217,7 @@ The baseline is the **original controller** (commit `b3a06b2`):
 | `06_reverse_when_wedged.gif` | Recovery by reversing |
 | `31`, `32`, `34`, `36`, `38` | Other tracks at speed, with static and crossing obstacles |
 | `42`, `43` (best cases), `44` (typical failure) | The solenoid kicker (E35, §6.3) |
+| `64`–`69` (E46) | **Kicks that pay:** one corner each (Monza, Austin, Mexico City, Hockenheim, Melbourne, Sepang), kick run vs the dribble run as a grey ghost; predicted saving 0.7–1.4 s, measured 1.2–1.9 s; the car never stops or searches |
 | `41_baseline_same_layout_drives_into_obstacles.gif` (E36) | The baseline on the same layout as clip 40: drives into the first obstacle at 8.4 s |
 
 The car's live ROS-simulator runs (§3.2) can be replayed in RViz/Foxglove with `scripts/run_ros_scenario.sh`.
@@ -368,9 +379,11 @@ Findings:
 * **Bug found in passing:** the reverse manoeuvre checked whether it could stop using the measured speed while the car
   was still accelerating towards its command, and rolled into a wall (Moscow, Zandvoort). Fixed (`_stop_is_clear` uses
   the commanded speed too); this affects only the recovery reverse, not the LAP preset.
-* **What would still be needed for kicks to pay:** a re-catch that works at walls (approach a resting ball from the open
-  side), and a planner that counts the re-catch time it can actually achieve (it predicts +5–17 s; measured, even with
-  kick_follow, at best +7.8 s for one kick and negative for most).
+* **What would still be needed for kicks to pay** (as concluded in E35): a re-catch that works at walls (approach a resting
+  ball from the open side), and a planner that counts the re-catch time it can actually achieve (it predicts +5–17 s;
+  measured, even with kick_follow, at best +7.8 s for one kick and negative for most). **E46 did the second part** (the
+  catch is modelled where the ball really is, and the car shadows it so the model holds) and dropped the kicks that need
+  the first (anything that bounces off a wall): §3.4.
 
 ## 7. Challenges
 
@@ -397,8 +410,8 @@ Findings:
    * there are phantom detections in walls;
    * a ball that stops beside the nose is outside the camera's view, so the car needs reverse-to-look recovery.
 
-   Recovery is also where kicking fails: a kicked ball that comes to rest round a corner or against a wall is slow to
-   reach again (§6.3).
+   Recovery is also where kicking failed: a kicked ball that comes to rest round a corner or against a wall is slow to
+   reach again (§6.3); the kicks that pay (E46) never let it get there.
 4. **Real time in ROS.** Under load, the node's callbacks starved the obstacle subscription (collisions only in live
    runs). Fixed with an events executor and a planner thread; /drive went from 9.7 to 20 Hz.
 5. **Chaotic sensitivity at speed.** At 1.5 m/s a 5 mm camera-mount change turned a 50.8 s lap into 131.7 s, because one
@@ -411,7 +424,11 @@ Findings:
 
    Each was found by checking results that looked too good, and fixed before comparing.
 7. **Kicking.** The outcome of a release depends on ±0.1 rad of heading and on chaotic wall bounces. The planner's
-   re-catch model was optimistic: it predicted +11–14 s and the actual result was −7 to −8 s.
+   re-catch model was optimistic: it predicted +11–14 s and the actual result was −7 to −8 s. E46 made the release
+   state controlled (straight launch line), moved the planner's judgement to the catch, and made the car able to take a
+   rolling ball back without knocking it on; then predictions held (measured savings above the predicted ones), but only
+   for straight kicks: the gain is ~1–2.5 % of a lap. A bookkeeping bug (the "seated" timer never reset) had silently
+   disabled the soft re-seat on full laps and was found only because three fixes gave bit-identical traces.
    Testing new hardware in simulation also exposed hidden assumptions: the 360° sensor first caught 0 kicked balls
    again because a recovery manoeuvre assumed a forward-facing camera (§6.3).
 8. **Limited car time.** Every change had to be tested in simulation first (the "simulation only" rule), so findings

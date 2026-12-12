@@ -9,8 +9,8 @@ No new features unless the owner asks; any controller change only as an opt-in t
 the owner agrees.
 
 Start by reading, in this order:
-1. HANDOFF.md §0------ (Round 5i), §0----- (Round 5h) and §0---- (Round 5g).
-2. TASK_CHECKLIST.md "Round 5i" (open [ ] items), "Round 5h" and "Round 5g".
+1. HANDOFF.md §0------- (Bonus: kicking, E46, simulation only), §0------ (Round 5i), §0----- (Round 5h), §0---- (Round 5g).
+2. TASK_CHECKLIST.md "Bonus", "Round 5i" (open [ ] items), "Round 5h" and "Round 5g".
 3. EXPERIMENT_LOG.md E45 (benchmarks of the final code, trailer reference), E44 (final car bags: loss causes, the fixes, what was tried and reverted, the checks run), E42
    (the benchmarks to repeat: ablation, 115 suite, regression), E40 §9 (speed sweep).
 4. REAL_CAR_GUIDE.md §5l (what the car runs now) and §5m.
@@ -22,12 +22,19 @@ the car. Sims: opt-in `mpc_ref_trailer` (PUSH MPC reference trails the ball path
 laps 4/7 -> 7/7, suite 56 %; NOT in any car yaml (REAL_CAR_GUIDE §5m: optional car A/B). The car's own corner swings are
 half the MPC's wall rows near the inner wall (E45 §6), which the trailer does not address. mpc_lat_tan stays off (E45 §7).
 
+Bonus (2026-12-11, EXPERIMENT_LOG E46, SIMULATION ONLY, nothing on the car): the hybrid dribble / kick controller now pays as
+"straight kicks" (preset `simhybrid`: 23 f1tenth_racetracks laps 23/23, 19 faster by 0.9-6.0 s, none slower; clips 64-69);
+kicks banked off a corner wall are not re-catchable and are rejected (`kick_no_bounce`). Tools: scripts/kick_bench.py,
+scripts/make_kick_video.py; results/e46_*, run_e46_laps.sh. Old kick presets (simkick / simmaxkick, solenoid) are still
+there; only change to them: plan_release refuses run-ups that cannot brake to the release speed.
+
 Possible next tasks (only if the owner asks):
 1. If the owner runs the §5m A/B of mpc_ref_trailer: analyse the bags like E44 (scripts/bag_to_run.py, replay_controller.py,
    the loss table by cause), decide keep/revert with them.
 2. Corners on the car: planner (avoid_wall_margin 0.04) vs MPC (mpc_wall_margin 0.06) wall margins; a closed-loop check
    needs the car or a sim with the car's localisation error (E45 §6).
 3. Late-revealed obstacles at speed (behind the ball's LiDAR shadow), moving obstacles (no velocity for LiDAR tracks).
+4. Kicking (sim only): `simhybrid` on obstacle laps; the old E34/E35 kick benchmarks re-run on the current code.
 
 How to work:
 * Use the workspace venv (python3 = ~/roboracer_ws/.venv/bin/python3). Run code from ball_dribble/. ROS tools (bag

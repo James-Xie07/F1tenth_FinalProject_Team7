@@ -658,6 +658,15 @@ basic_2 shows that on the car about half of those swings come from the MPC keepi
 (the avoid plan had moved the path ~10 cm inward), which this option does not change. A/B it like §5k: same course, same
 obstacles, 2 runs each, deadman held; send the bags. Revert = delete the line.
 
+## 5n. Kicking (EXPERIMENT_LOG E46, simulation only): nothing to run on the car
+
+The hybrid dribble / kick controller now saves time in simulation (preset `simhybrid`, F1 tracks at 3-5 m/s: 19 of 23 laps
+faster, none slower), but **do not enable any `kick_*` parameter on the car**: none is in a car yaml, it needs speeds the car
+does not dribble at (the kicks release at 1.6-2.5 m/s and the car shadows the rolling ball ~10 cm behind), a floor where
+the ball rolls freely, a camera that keeps a rolling ball in view right in front of the notch, and it was never tested
+with the V notch or LiDAR obstacles. If it is ever tried, the first measurements are the ball's rolling deceleration and
+the wall restitution on the real floor (§4, §5), and the corner bench `scripts/kick_bench.py` with those values.
+
 ## 6. Values to send back to the developer
 
 | Value | Source | Used for |

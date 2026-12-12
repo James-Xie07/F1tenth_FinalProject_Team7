@@ -1,6 +1,6 @@
 # Repository architecture — F1TENTH Team 7 ball dribbling
 
-**Section 0 is the current architecture (2026-11-28).** Sections 1–7 are the original audit of commit `b3a06b2`
+**Section 0 is the current architecture (updated 2026-12-11, after EXPERIMENT_LOG E46).** Sections 1–7 are the original audit of commit `b3a06b2`
 (before obstacle avoidance), kept for reference; line numbers there refer to that commit.
 
 ## 0. Current architecture
@@ -37,7 +37,7 @@ flowchart LR
     MODE -- PUSH --> MPC["TrackingMPC\nfootprint discs vs obstacles + walls,\nball-hold limits"]
     MODE -- "APPROACH / CHASE / SEARCH" --> STAN["Stanley + staging curve"]
     MODE -- REVERSE --> REV["back up (unstick)"]
-    MODE -- "KICK (kick_mode)" --> KICK["release + re-catch\n(kick.py plan_release)"]
+    MODE -- "KICK (kick_mode, sim only)" --> KICK["planned release, shadow + re-seat\n(kick.py plan_release)"]
     MPC & STAN --> SAF["safety filter\n(hard stop / speed governor)"]
   end
   SAF -- "/drive" --> CAR["VESC"]
@@ -57,12 +57,19 @@ flowchart LR
    - APPROACH / CHASE / SEARCH → Stanley and staging curves (re-acquire a free ball);
    - BLOCKED → controlled stop;
    - REVERSE → `unstick_*`;
-   - KICK → `kick_*` (off by default).
+   - KICK → `kick_*` (off by default; simulation only). The hybrid dribble / kick layer (`kick.py` + `BallPusher._kick_*`):
+     before a corner it compares J_dribble (held-ball profile) with J_kick (run-up + the released ball rolled forward
+     with walls / obstacles + the car's catch); with the E46 options (preset `simhybrid`) the planner chooses release
+     point and speed, judges every release sample at its catch (expected time with a failure penalty), and the car
+     releases on a straight launch line, shadows the free ball (APPROACH) and re-seats it before the next curve.
+     HYBRID_KICK_DESIGN.md, EXPERIMENT_LOG E17-E19, E25, E32-E35, E46.
 4. **MPC** (`push_mpc.TrackingMPC`, Clarabel):
    - horizon 2 s, steps of 0.1 s;
    - footprint-disc clearance to the 3 nearest obstacles and the walls (soft, slack-penalised);
    - ball-hold deceleration and yaw-rate limits;
-   - speed-lag compensation (`mpc_lag_comp`).
+   - speed-lag compensation (`mpc_lag_comp`);
+   - optional trailer reference (`mpc_ref_trailer`, E45) and, for a planned kick, free braking after the predicted
+     release step (`TrackingMPC.free_from`, E46).
 5. **Safety filter**: checks the MPC's predicted footprint, with a hard stop on a real predicted penetration
    (`safety_speed_aware`). In the Stanley modes, a speed governor plus a margin floor.
 
@@ -72,32 +79,46 @@ flowchart LR
 |---|---|
 | `obstacles.py` | circle / box obstacles (static or patrolling), SDF and gradient, footprint discs, exact car-outline clearance, ball–obstacle contact |
 | `avoid_planner.py` | the ball-path planner above |
-| `kick.py` | released-ball roll prediction (walls, obstacles, target), `kick_decision`, `plan_release` (J_dribble vs J_kick) |
+| `kick.py` | released-ball roll prediction (walls, obstacles, target; `predict_roll_batch` for many samples), `kick_decision` (eligibility at the rest point, or at the catch with the E46 options, expected cost), `plan_release` (run-up incl. a chosen release speed, J_dribble vs J_kick) |
+| `ball_vision.py`, `ball_detector_node.py` | HSV + depth ball detector (real camera) |
+| `ball_sim_node.py`, `ball_viz_node.py` | ROS simulator ball / camera, Foxglove scene |
 | `lidar_obstacles.py` | ROS-free LiDAR obstacle detector + simulated scan (`simulate_scan`, `SimLidarPerception`) |
 | `lidar_obstacle_node.py` | ROS wrapper → `/lidar_obstacles` |
 | `ros_obstacles.py` | obstacle file loading, MarkerArray ↔ Obstacle, `ObstacleTracker` |
 | `scenarios.py` | seeded scenarios (levels 0–5, 11 families), maps (`levine2nd`, `levineclosed`), feasibility checks |
 | `laps.py` | lap scenarios on the closed loop (`<map>_lap<long>x<short>_s<seed>`) |
 | `episode.py` | instrumented offline runner (metrics, traces, `perception='lidar'`) |
-| `benchmark.py` | parallel benchmark CLI; presets `IMPROVED` (default, 0.5 m/s) and `FAST` (higher speeds) |
+| `benchmark.py` | parallel benchmark CLI; presets `improved` (0.5 m/s), `fast`, `lap`, and simulation-only presets at the car's limits `simfast` / `simkick` / `simmax` / `simmaxkick` / `simhybrid` (E46: the kicking controller that pays) |
 | `report.py`, `plotting.py` | tables, comparisons, figures |
 
-Scripts:
-- `scripts/calibrate_ball.py`, `scripts/calibrate_wall.py`: calibration;
-- `scripts/close_levine_map.py`: the closed map;
-- `scripts/make_video.py`: GIF clips;
-- `scripts/run_ros_scenario.sh` and `scripts/ros_episode_monitor.py`: scored ROS runs.
+Scripts (`scripts/`):
+- calibration / identification: `calibrate_ball.py`, `calibrate_wall.py`, `identify_actuators.py`, `camera_pitch_study.py`,
+  `ball_detect_tune.py`;
+- maps and paths: `close_levine_map.py`, `setup_levine2nd.py`, `setup_racetracks.py` (f1tenth_racetracks),
+  `setup_trajopt_maps.py` (SpatialTrajoptRacing), `make_ball_path.py`, `make_car_path.py`, `map_with_obstacles.py`,
+  `make_wall_scenarios.py`;
+- real-car data: `bag_to_run.py`, `replay_controller.py`, `replay_detector.py`, `replay_lidar_bag.py`,
+  `eval_detector_bags.py`, `edge_tracks_bags.py`;
+- simulation diagnostics: `sim_car_config.py` (the car's yaml stack in the offline sim), `diag_car_episode.py`,
+  `diag_benchmark_episode.py`, `profile_tick.py`, `check_ball_visibility.py`;
+- kicking: `kick_potential.py` (planning-model potential per corner), `kick_bench.py` (corner bench, predicted vs
+  measured saving), `make_kick_video.py` (kick vs dribble-ghost clips);
+- clips: `make_video.py`, `make_football_video.py`; scored ROS runs: `run_ros_scenario.sh`, `ros_episode_monitor.py`.
 
-Configs:
-- `config/ball.yaml`: real car base settings;
-- `config/car_obstacles.yaml`: obstacle mode;
-- `config/car_fast.yaml`: higher speeds;
-- `config/sim_obstacles_levine2nd.yaml`: ROS simulator.
+Configs (`config/`, real car: `car.launch.py` loads `ball.yaml`, + `car_obstacles.yaml` with `obstacles:=true`, + the
+`params:=` file last):
+- `ball.yaml`: real car base settings (V notch, measured camera / actuators); `car.yaml` is an older variant no launch
+  file loads;
+- `car_obstacles.yaml`: obstacle mode at 0.5 m/s, the final car configuration (incl. the former `car_notch.yaml`);
+- `car_lap.yaml` (0.8 m/s laps), `car_fast.yaml`, `car_fastest.yaml` (higher speeds); `car_notch.yaml` (kept, now
+  redundant), `car_wheelbase_033.yaml` (comparison only), `ball_vnarrow.yaml` (narrow-V pusher);
+- `sim*.yaml`, `gym_levine2nd.yaml`, `sim_obstacles_levine2nd.yaml`: ROS simulator; `obstacles_example.yaml`.
+- No kick option is in any car yaml.
 
 Tests:
-- `test/` (pytest);
+- `test/` (pytest, 83 tests; `test_e46_kick.py` covers the E46 kick options);
 - `test/mock_ros_test.py`: stub-ROS wiring test;
-- `test/ros_lidar_node_smoke.py`: real ROS 2.
+- `test/ros_lidar_node_smoke.py`, `test/ros_detector_smoke.py`: real ROS 2.
 
 ### 0.5 Defaults
 

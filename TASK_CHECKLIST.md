@@ -301,4 +301,8 @@ Status legend: [x] done and verified · [~] partially done / caveats · [ ] not 
       the dribble run; the car never stops or searches between release and re-seat
 - [x] Unit tests (test_e46_kick.py, 83 pass); docs: EXPERIMENT_LOG E46, HYBRID_KICK_DESIGN status, HANDOFF §0-------,
       results/README, videos/README
+- [x] Owner: all project documents brought up to date: README (root + package), REPOSITORY_ARCHITECTURE §0 (also configs,
+      scripts, presets), FINAL_ENGINEERING_REPORT §6, PROJECT_OVERVIEW §3.4 / demos / §6.3 / challenges,
+      PARAMETER_TUNING_GUIDE (Tier 4, §G kicking table), REAL_CAR_GUIDE §5n, prompt.txt; deck slides "kicking" and
+      "kickdemos" (artifact + presentation/deck_source, clip 64)
 - [ ] Open (only if wanted): `simhybrid` on obstacle laps; the real car (needs 3-5 m/s and a free-rolling floor)

@@ -81,7 +81,7 @@ real-car bag and checked by replaying the recorded inputs through the current co
 
 | What | Parameter(s) | Note |
 |---|---|---|
-| Kicking | `kick_mode` (false), `kick_e_wall_lo/hi` (0.547/0.609, measured min/max), `ball_wall_tangential` 0.598, `kick_margin` 0.5 | Off by default; see EXPERIMENT_LOG E19+ for the high-speed evaluation. |
+| Kicking (simulation only) | `kick_mode` (false), `kick_e_wall_lo/hi` (0.547/0.609, measured min/max), `ball_wall_tangential` 0.598, `kick_margin` 0.5; the E46 set below (§G, "Kicking") | Off by default and in every car yaml. The version that pays in simulation is the preset `simhybrid` (EXPERIMENT_LOG E46: 23/23 F1-track laps, 19 faster by 0.9-6.0 s, none slower); it needs 3-5 m/s and a free-rolling floor. |
 | Target stop | `target_x`, `target_y`, `target_radius` | Leave unset to dribble round the loop. |
 | Moving obstacles | (IMPROVED preset) | The FAST preset is worse with crossing obstacles (EXPERIMENT_LOG E18). |
 
@@ -231,6 +231,29 @@ phase).
 | `unstick_dist`, `unstick_speed`, `unstick_margin` | 0.7, 0.3, 0.03 | same | m, m/s, m | reverse manoeuvre | not swept | Medium (needs room behind the car) |
 | `target_x`, `target_y`, `target_radius` | NaN, NaN, 0.35 | per scenario | m | stop the ball on a target | — | — |
 | `lat_accel_limit` (existing) | 0 | 0 (3.0 in the speed study) | m/s² | car-only cornering limit in the speed profile | speed study | High for speed |
+
+Kicking (`kick_mode`; SIMULATION ONLY, never in a car yaml). Older fields: `kick_margin`, `kick_plan_ahead`,
+`kick_e_wall_lo/hi`, `kick_heading_tol`, `kick_pos_tol`, `kick_commit`, `kick_accel`, `kick_decel`, `kick_speed_drop`,
+`kick_cooldown`, `kick_corner_kappa`, `kick_target`, `kick_roll_tol`, `kick_follow` (+ `_gap`, `_time`),
+`kick_solenoid_dv` (EXPERIMENT_LOG E17-E19, E25, E34-E35). Added in E46 (defaults = the earlier behaviour; "simhybrid" =
+`benchmark.SIMHYBRID`, which also sets `kick_follow` true, `kick_heading_tol` 0.05, `kick_margin` 0.5, `kick_plan_ahead` 50):
+
+| Parameter | Default | simhybrid | Unit | What it does | Evidence |
+|---|---|---|---|---|---|
+| `kick_launch` | false | true | — | run-up on a straight launch line through the release point; MPC brakes / turns freely after the predicted release step; heading held until the ball leaves the scoop; release points only on straights | E46 §2.1: release heading errors 0.04-0.20 rad -> < 0.03 |
+| `kick_lat_tol` | 0 | 0.03 | m | release samples also this far across the scoop | E46 (3 cm flipped outcomes) |
+| `kick_v_options`, `kick_v_min` | 1, 1.5 | 5, 1.5 | —, m/s | release speeds considered (1 = the run-up's top speed only) | E46: the kicks that pay release at 1.6-2.5 m/s |
+| `kick_screen` | 0 | 4 | — | rank candidates with one nominal roll, robust check on the best n | compute: ~0.2 s per robust candidate |
+| `kick_offsets_far` | 0 | 20 | m | also release points up to this much further before the corner | E46 |
+| `kick_catch_wall`, `kick_catch_angle`, `kick_catch_e` | 0, 0.4, 0.6 | 0.25, 0.4, 0.6 | m, rad, m | judge each sample where it is caught (clear of walls, moving along the path, near it), not at its rest point | E46 §2.2-2.3; 0.15 m / 0.2 rad: no kick qualifies |
+| `kick_catch_clear` | 0 | 5 | m | caught >= this far before the next curve; re-seat starts that far before it | E46: 3 m loses 3 of 23 laps, 5 m none |
+| `kick_fail_cost`, `kick_min_success` | 0, 0.75 | 15, 0.7 | s, — | samples as draws: an uncaught one costs dribbling + this; J_kick = mean; share that must be caught | E46 (0 = hard veto: almost nothing qualifies) |
+| `kick_no_bounce` | false | true | — | a sample touching a wall before the catch failed (no bank shots) | E46: bounce kicks predicted +3.7 / +0.95 s, measured -1.1 / -0.45 s |
+| `kick_follow_pred`, `kick_follow_horizon` | false, 1.5 | true, 1.5 | —, s | follow the ball's predicted progress; shadow a rolling ball ~10 cm behind along its course; soft re-seat; PUSH only once seated | E46 §2.4 |
+| `kick_release_window` | 0 | 1.0 | m | committed kick releases at the first good tick within this before the point; calls off if the held ball can still make the corner | E46 |
+
+Margin trade-off (E46): `kick_margin 0.2` + `kick_catch_clear 3` saves more where it works (70 s over 19 laps) but loses
+the ball on 3 of 23 laps; the preset's 0.5 / 5 finishes all 23.
 
 ROS-node and detector parameters added 2026-12-02 (after the first real-car test, EXPERIMENT_LOG E28):
 
