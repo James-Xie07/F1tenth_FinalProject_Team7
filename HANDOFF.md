@@ -9,6 +9,17 @@ at the close; `prompt.txt` is in the git history, and the owner's notes are summ
 `report/README.md`). The top-level `README.md` is the public summary: demo GIFs, results, build and run, with placeholders
 for the team list and four YouTube videos.
 
+**Cleanup (2026-12-14):**
+- The raw car bags (`bags/`), the owner's ball-detection screenshots, and the HEIC originals in `Mounts/` were removed
+  from the working tree. They were never committed. Everything derived from them is in the repo: the E44 numbers, the
+  test frames in `ball_dribble/test/data/`, and the photos in `presentation/media/mounts/`.
+- The proposal is now `Team7_Project_Proposal.pdf`.
+- The two third-party track sources moved to a separate repo, `~/F1Tenth-Race-Optimization`:
+  - `racetracks/`: f1tenth_racetracks, GPL-3.0;
+  - `spatial-trajopt-racing/`: SpatialTrajoptRacing, MIT.
+- `scripts/setup_racetracks.py` and `scripts/setup_trajopt_maps.py` now default to that repo. They are needed only to
+  regenerate the committed `maps/rt_*`, `maps/st_*` files.
+
 ## 0. Priorities from the project owner (read first)
 
 1. **Static obstacles are the goal.** Moving obstacles (level 5 and the `dynamic` family) are a nice-to-have extension, not

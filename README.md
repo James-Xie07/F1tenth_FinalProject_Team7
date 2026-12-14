@@ -235,6 +235,7 @@ root. [report/README.md](report/README.md) has the details.
 | Read | For |
 |---|---|
 | [report/Team7_Final_Report.pdf](report/Team7_Final_Report.pdf) | the final report: approach, equations, results, limitations, reproduction |
+| [Team7_Project_Proposal.pdf](Team7_Project_Proposal.pdf) | the original project proposal |
 | [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) | the project in one place: problem, method, results, demos, ablations, challenges |
 | [FINAL_ENGINEERING_REPORT.md](FINAL_ENGINEERING_REPORT.md) | how the controller works and the benchmark results (§6: kicking) |
 | [REPOSITORY_ARCHITECTURE.md](REPOSITORY_ARCHITECTURE.md) | code structure, runtimes, data flow, files, configs |

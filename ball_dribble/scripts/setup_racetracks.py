@@ -8,7 +8,10 @@ spline; columns x, y, yaw, curvature, wall_distance like the other paths; where 
 --kcap, the most centred path within the corridor that respects it).  scenarios.MAPS registers them as
 'rt<name>' (lower case, no spaces), so `benchmark --scenarios rtmonza_lap0x0_s0 rtspa_lap6x2d3_s0 ...` works.
 
-    python3 scripts/setup_racetracks.py [--src ../f1tenth_racetracks-main] [--only Monza Spa]
+    python3 scripts/setup_racetracks.py [--src ~/F1Tenth-Race-Optimization/racetracks] [--only Monza Spa]
+
+The sources now live in the separate F1Tenth-Race-Optimization repo (folder racetracks/); clone it to ~ or pass --src.
+The converted maps and paths are committed here, so this is needed only to regenerate them.
 """
 import argparse
 import glob
@@ -91,7 +94,7 @@ def setup(track, src, kcap=0.7, clearance=0.5):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--src', default=str(PKG.parent / 'f1tenth_racetracks-main'))
+    ap.add_argument('--src', default=os.path.expanduser('~/F1Tenth-Race-Optimization/racetracks'))
     ap.add_argument('--only', nargs='*', default=None)
     ap.add_argument('--kcap', type=float, default=0.7, help='max path curvature [1/m] (car with the ball: ~0.9)')
     ap.add_argument('--clearance', type=float, default=0.5, help='ball centre to wall at least [m]')

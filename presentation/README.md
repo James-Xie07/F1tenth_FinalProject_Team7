@@ -15,7 +15,7 @@ in the browser, or download as PowerPoint / PDF from its share menu). Owner-priv
   and `52_*`, numbers from EXPERIMENT_LOG E40 §9, E41, E42; two rows from E45 added 2026-12-11 (final code re-benchmarked: no regression;
   the sim-only `mpc_ref_trailer` result).
 * Slide "mounts" (after "System", added 2026-12-11): gripper versions (U → V → light V) and the 19° camera mount; images
-  are crops of `Mounts/` (HEIC photos converted with pillow-heif) in `media/mounts/`; the 19° numbers are from EXPERIMENT_LOG E22.
+  are crops of the owner's HEIC photos (converted with pillow-heif; the originals were removed 2026-12-14) in `media/mounts/`, which also holds `v_claws_photo.jpg` and `v_notch_wedge_photo.jpg`; the 19° numbers are from EXPERIMENT_LOG E22.
 * Slides "kicking" / "kickdemos" updated 2026-12-11 with EXPERIMENT_LOG E46: a table row for the hybrid (23/23 laps, 33 kicks,
   all re-caught), the result line, a "What works: straight kicks" card, and on "kickdemos" clip `videos/64_*` (Monza, the kick
   that pays) in place of the solenoid best case (42).

@@ -5,11 +5,15 @@ as start-line flags or labels are made free) in maps/st_<name>.png/.yaml and a c
 (the same builder as the Levine path: scripts/make_car_path.py build).  scenarios.MAPS registers every maps/st_*.yaml
 that has a path, so `benchmark --scenarios st_f1aut_lap2x1_s0 ...` (laps.generate_lap) works on them.
 
-    python3 scripts/setup_trajopt_maps.py [--src ../SpatialTrajoptRacing-main/maps] [--only f1aut wall1] [--clearance 0.45]
+    python3 scripts/setup_trajopt_maps.py [--src ~/F1Tenth-Race-Optimization/spatial-trajopt-racing/maps] [--only f1aut wall1] [--clearance 0.45]
+
+The sources now live in the separate F1Tenth-Race-Optimization repo (folder spatial-trajopt-racing/); clone it to ~ or
+pass --src.  The converted maps and paths are committed here, so this is needed only to regenerate them.
 
 Needs cvxpy (the workspace venv).  Maps with more than one loop (levine.png: open side corridors) are skipped.
 """
 import argparse
+import os
 import pathlib
 import sys
 
@@ -76,7 +80,7 @@ def setup(name, src, clearance, kcap):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--src', default=str(PKG.parent / 'SpatialTrajoptRacing-main' / 'maps'))
+    ap.add_argument('--src', default=os.path.expanduser('~/F1Tenth-Race-Optimization/spatial-trajopt-racing/maps'))
     ap.add_argument('--only', nargs='*', default=list(MAPS))
     ap.add_argument('--clearance', type=float, default=0.45)
     ap.add_argument('--kcap', type=float, default=0.5)
