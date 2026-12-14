@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AnCARa Messi — Team 7 Final Report</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+
+<div class="title">
+<h1>AnCARa Messi: Dribbling a Ball Around a Race Track with an F1TENTH Car</h1>
+<div class="sub">Obstacle-aware ball-path planning, held-ball model predictive control, and kicking</div>
+<div class="authors">Team 7 — <i>[team member names]</i></div>
+<div class="meta">Final project report · December 2026 · code: ROS 2 package <span class="mono">ball_dribble</span> (branch <span class="mono">mpc_dribble</span>)</div>
+</div>
+
+<div class="abstract"><b>Abstract.</b> We built an autonomous 1:10 F1TENTH car that dribbles a tennis ball around a track with a passive,
+3-D printed V-shaped pusher, avoids obstacles that it detects with its own LiDAR, and drives as fast as the held ball allows. The
+central observation is one kinematic inequality: a passive pusher can push the ball but never pull it, so the car may brake and turn
+only as hard as rolling friction slows the ball (about 0.14 m/s² on our floor, against 0.9 m/s² of car braking). We use this
+inequality three times: in a speed profile, as a constraint of a 2 s linear time-varying model predictive controller (MPC), and in a
+predictive safety filter. Around them sit a Frenet dynamic-programming + quadratic-programming planner that re-plans the <i>ball's</i>
+path around obstacles, an RGB-D ball detector with a contact-aware Kalman tracker, and a scan-minus-map LiDAR obstacle detector. In
+simulation, the method succeeds in 89 % of 95 static-obstacle scenarios with no collision (our stage-1 controller: 31 %, collisions in
+62), and finishes 11 of 11 closed laps among 14 LiDAR-detected obstacles at 0.8 m/s (stage 1: 1 of 11). On the real car, eight final
+runs at 0.5–1.5 m/s among obstacles had no collision, and the logged data confirm the hold model: the ball left the pusher 10–60× more
+often when the commanded motion exceeded the budget. A hybrid dribble/kick planner made 19 of 23 simulated laps of 1:10 Formula 1
+circuits faster (by 0.9–6.0 s) and none slower.</div>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-intro">Introduction and motivation</h2>
+
+<p>F1TENTH racing usually asks how fast a car can go around a track <cite>okelly2020,evans2024,betz2022</cite>. Our project adds a second
+body: the car must bring a ball (a 6.7 cm tennis ball) from the start to the finish as fast as possible, through corners and past
+obstacles, while keeping it under control. Real autonomous systems must interact physically with objects, not only avoid them, and
+dribbling is a compact, measurable instance of that. It is hard because (i) the car moves the ball only through <b>contact</b>, and the
+ball's motion depends on friction, the pusher's shape and the walls; (ii) a passive pusher can push but <b>not pull</b>, so braking and
+turning are limited by how fast the ball slows down by itself, roughly 7× below the car's own braking (<ref to="sec-physics"/>);
+(iii) the ball is too small and low for the LiDAR, so a forward camera with a 55° field of view must find it; and (iv) delays, a motor
+deadband, localisation jumps and a LiDAR that also sees the ball open <b>sim-to-real gaps</b>.</p>
+
+<p><b>Related work.</b> The F1TENTH survey of Evans et al. <cite>evans2024</cite> finds that classical optimisation plus tracking still gives
+the fastest laps; we follow that route because the ball adds hard physical constraints that are easy to state in an optimiser. In robot
+soccer, Cooksey et al. <cite>cooksey2016</cite> plan dribble and kick skills for an omnidirectional robot, and Kimura et al.
+<cite>kimura2019</cite> analyse active roller dribblers, which hold the ball by spinning it backwards; our car has Ackermann steering and a
+passive pusher, so rolling friction decides what it may do. We build on Frenet-frame planning <cite>werling2010</cite> with a
+dynamic-programming (DP) + quadratic-programming (QP) split as in <cite>fan2018</cite>, kinematic-bicycle MPC <cite>kong2015,rajamani2012</cite>,
+and predictive safety filters <cite>wabersich2021,ames2019</cite>.</p>
+
+<p><b>Contributions.</b> (1) A <b>held-ball model</b> for a passive V pusher <ref to="eq-hold"/>, validated on real-car data and enforced
+in the speed profile, the MPC and the safety filter. (2) An <b>obstacle-aware dribbling controller</b> (ball-path planner, held-ball MPC,
+safety filter, recovery modes), ROS-free Python that runs unchanged in an offline simulator, a ROS simulator and on the car. (3)
+<b>Real-car perception</b>: an RGB-D ball detector rebuilt from the car's recordings (no off-ball detections on 2,305 real frames, against
+32 % for the first detector), a floor-calibrated camera pose, and a LiDAR obstacle detector. (4) A <b>measured-physics simulator and
+benchmark</b> (115 seeded scenarios, held-out seeds, closed laps, 23 Formula 1 circuits) with 47 logged one-change-at-a-time experiments.
+(5) A <b>hybrid dribble/kick planner</b>, and an analysis of why kicking, even with a simulated solenoid, rarely pays. Relative to the
+proposal, avoiding obstacles detected on board became the main thrust and kicking was evaluated in simulation only.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-problem">Problem statement, hardware and measured parameters</h2>
+
+<p><b>Task and metrics.</b> The car starts with the ball in front of its pusher on the 63 m corridor loop of the Levine Hall 2nd floor
+(<ref to="fig-traj"/>b) and must bring the ball to a target (success: ball centre within 0.35 m), after one lap or, in the scenario suite,
+11–16 m further on. Static obstacles (at most 5 per long side and 2 per short side) must be detected on board. Collisions are not
+allowed; a ball loss is allowed if the car recovers. We report time to target, success rate, collisions, ball–obstacle contacts, the
+share of time the ball touches the pusher (<i>contact share</i>), and ball losses with their recovery rate.</p>
+
+<p><b>Platform.</b> A standard F1TENTH car <cite>okelly2020</cite>: Ackermann chassis, VESC speed controller and steering servo, NVIDIA
+Jetson, a 270° 2-D LiDAR, and an Intel RealSense D435i RGB-D camera <cite>realsense</cite> (colour and aligned depth at 640×480, ≈30 Hz;
+colour field of view 55.2° × 42.8°); a particle filter <cite>walsh2018</cite> localises it on a pre-built map. We designed and printed two
+parts (<ref to="fig-hardware"/>). The <b>pusher</b> went from a shallow U (the ball rolled out) to a solid V claw (heavy enough to pitch
+the car nose-down) to a lighter V: a <b>V notch</b> of two wedges with inner faces at \(\alpha = 33^\circ\) to the car axis, apex 0.50 m
+and tips (±6.6 cm) 0.603 m ahead of the rear axle, holding the ball's centre \(x_b \approx 0.56\) m ahead of the rear axle. The
+<b>camera mount</b> tilts the camera 19° down, chosen in a pitch study (<ref to="sec-results-other"/>) so that the held ball stays in
+view while the camera still sees to its 4 m depth range.</p>
+
+<figure id="fig-hardware">
+<div class="row">
+<div style="flex:1.75"><img src="figures/grippers_photo.jpg" style="height:1.25in;object-fit:cover"><div class="sublabel">(a) printed pushers: U (centre), V claws</div></div>
+<div style="flex:0.8"><img src="figures/camera_photo.jpg" style="height:1.25in"><div class="sublabel">(b) RealSense on its mount</div></div>
+<div style="flex:1.6"><img src="figures/fig_geometry.svg" style="height:1.25in"><div class="sublabel">(c) held-ball geometry (top view)</div></div>
+</div>
+<figcaption>Hardware. The final pusher is a passive V notch (c): the ball is held only by two faces at \(\alpha = 33^\circ\), its centre
+\(x_b\) ahead of the rear axle. When the car turns (yaw rate \(\omega\)) or brakes, only the ball's own rolling friction can slow it.</figcaption>
+</figure>
+
+<p><b>Measured parameters</b> (<ref to="tab-params"/>) are used identically in the controller and the simulator. The rolling deceleration
+was fitted as \(x(t) = x_0 + v_0 t - \tfrac12 a_r t^2\) to hand-rolled balls tracked by the camera, the actuator lags to speed and steering
+steps. Two values overturned assumptions: the ball rolls almost twice as far as the 0.35 m/s² first assumed (every lap became ~40 %
+slower), and the car turns only ~0.7× the commanded steering, so the controller uses an effective wheelbase of 0.47 m.</p>
+
+<table id="tab-params">
+<caption>Parameters measured on the car. The controller uses \(a_r = 0.15\) m/s² (80 % of the measured median) as a margin.</caption>
+<thead><tr><th>Quantity</th><th class="n">Value</th><th>Quantity</th><th class="n">Value</th></tr></thead>
+<tbody>
+<tr><td>ball rolling deceleration \(a_r\) (median)</td><td class="n">0.187 m/s²</td><td>command delay \(t_d\)</td><td class="n">0.06 s</td></tr>
+<tr><td>wall restitution \(e\) (range)</td><td class="n">0.563 (0.547–0.609)</td><td>speed-loop lag \(\tau_v\) / steering lag \(\tau_\delta\)</td><td class="n">0.19 / 0.08 s</td></tr>
+<tr><td>along-wall speed kept in a bounce \(k_t\)</td><td class="n">0.598</td><td>VESC deadband (no motion below)</td><td class="n">≈0.2 m/s</td></tr>
+<tr><td>held-ball position \(x_b\) / ball radius</td><td class="n">0.56 m / 3.3 cm</td><td>wheelbase: geometric / effective</td><td class="n">0.33 / 0.47 m</td></tr>
+<tr><td>camera pitch / roll / height (floor fit)</td><td class="n">15.4° / 0.9° / 0.187 m</td><td>car braking (median)</td><td class="n">≈0.9 m/s²</td></tr>
+<tr><td>yaw rate at which the ball left the notch</td><td class="n">0.28–0.49 rad/s</td><td>LiDAR ahead of the rear axle</td><td class="n">0.275 m</td></tr>
+</tbody>
+</table>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-physics">The held-ball constraint</h2>
+
+<p>Let the rear axle move with speed \(v\), acceleration \(a = \dot v\) and yaw rate \(\omega\), with heading \(\mathbf t\) and left normal
+\(\mathbf n\). The seating point \(P\), \(x_b\) ahead on the centre line, moves with \(\mathbf v_P = v\mathbf t + x_b\omega\mathbf n\);
+with \(\dot{\mathbf t} = \omega\mathbf n\) and \(\dot{\mathbf n} = -\omega\mathbf t\) its acceleration is</p>
+<eq id="eq-accP">\mathbf a_P = \left(a - x_b\,\omega^2\right)\mathbf t + \left(v\,\omega + x_b\,\dot\omega\right)\mathbf n .</eq>
+<p>A turn pulls the seating point <i>backwards</i> by \(x_b\omega^2\), exactly like braking, while a free ball slows only by rolling
+resistance, \(\dot{\mathbf v}_{\mathrm{ball}} = -a_r\mathbf v_{\mathrm{ball}}/\lVert\mathbf v_{\mathrm{ball}}\rVert\). The notch pushes on
+the ball with normal forces \(N_{1,2} \ge 0\) along \((\sin\alpha, \pm\cos\alpha)\), so its forward push \((N_1+N_2)\sin\alpha\) is at least
+\(\tan\alpha\) times its sideways force \(|N_1-N_2|\cos\alpha\): the V can steer the ball sideways (force \(m v\omega\) by
+<ref to="eq-accP"/>) only by also pushing it forwards. The ball stays seated if it moves with \(P\) along \(\mathbf t\) and the push
+needed is non-negative, \(m(a - x_b\omega^2 + a_r) \ge \tan\alpha\, m|v\omega|\):</p>
+<eq id="eq-hold">\underbrace{-a}_{\text{braking}} + \underbrace{x_b\,\omega^2}_{\text{turn}} + \underbrace{\tan\alpha\,|v\,\omega|}_{\text{sideways hold}} \;\le\; \eta\,a_r \;=:\; \mu .</eq>
+<p>The safety factor \(\eta\) is 0.75–0.95, so \(\mu \approx 0.11\)–\(0.135\) m/s² on the car; for a pusher with parallel walls (the
+"channel" we modelled before measuring the notch) the sideways term vanishes. The held-ball <b>yaw rate</b> is bounded by the positive
+root of <ref to="eq-hold"/> at \(a = 0\),</p>
+<eq id="eq-wmax">\omega_{\max}(v) = \frac{-\tan\alpha\, v + \sqrt{\tan^2\!\alpha\, v^2 + 4\,x_b\,\mu}}{2\,x_b},</eq>
+<p>0.28 rad/s at 0.5 m/s with \(\eta = 0.9\), the lower end of the yaw rates at which the ball left the notch on the car (whose MPC caps
+it at 0.30 rad/s). The held-ball <b>stopping distance</b> is</p>
+<eq id="eq-stop">d_{\mathrm{stop}} = \frac{v^2}{2\mu}, \qquad\text{e.g. } 3.7\text{ m from } 1\text{ m/s and } 15\text{ m from } 2\text{ m/s},</eq>
+<p>against 0.56 m from 1 m/s for the car alone: an obstacle seen 4 m ahead at 1.5 m/s cannot be stopped for with the ball held.</p>
+
+<p><b>Speed profile.</b> When the ball follows a path of curvature \(\kappa\), the rear axle, trailing it rigidly by \(x_b\), turns on a
+radius \(R_r\) with \(R_b^2 = R_r^2 + x_b^2\), i.e. with curvature and yaw rate</p>
+<eq id="eq-kr">\kappa_r = \frac{\kappa}{\sqrt{1 - (\kappa\,x_b)^2}}, \qquad \omega = v\,\kappa_r .</eq>
+<p>Substituting into <ref to="eq-hold"/> gives the steady-turn limit and, with braking \(a = (v_i^2 - v_{i+1}^2)/2\Delta s_i\) between path
+points, a backward recursion:</p>
+<eq id="eq-prof">v_i \le \sqrt{\frac{s_t\,\mu}{x_b\kappa_{r,i}^2 + \tan\alpha\,|\kappa_{r,i}|}}, \qquad
+v_i^2 \le \frac{v_{i+1}^2 + 2\,\Delta s_i\,s_b\,\mu}{1 + 2\,\Delta s_i\left(x_b\kappa_{r,i}^2 + \tan\alpha\,|\kappa_{r,i}|\right)},</eq>
+<p>followed by a forward pass \(v_i^2 \le v_{i-1}^2 + 2a_{\mathrm{up}}\Delta s_{i-1}\), a speed cap and a lateral-acceleration cap, iterated
+around the closed loop. The scales \(s_t, s_b \le 1\) keep a reserve so the MPC can still correct errors in a corner (at the car's limits
+\(s_t = s_b = 0.6\) raised the simulated F1 laps finished from 12 to 23 of 23). On the Levine loop (<ref to="fig-profile"/>) a held-ball
+lap takes 54 s (channel) or 80 s (V notch) against 18.6 s for the car alone: <b>the ball, not the car, sets the lap time.</b></p>
+
+<figure id="fig-profile"><img src="figures/fig_profile.svg" style="width:100%">
+<figcaption>Speed profiles on the 63 m Levine loop, 5 m/s cap (\(a_r = 0.187\) m/s², \(\eta = 0.95\), \(s_t = s_b = 0.6\)). Top: path
+curvature. The held-ball limit <ref to="eq-prof"/> stays 2–4× below the car-only limit (3 m/s² lateral, 2 m/s² braking); the V notch's
+sideways-hold term costs a further 49 % of lap time.</figcaption>
+</figure>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-arch">Software architecture</h2>
+
+<p>Everything is one ROS 2 (Jazzy) Python package, <code>ball_dribble</code> (<ref to="fig-arch"/>). On the car,
+<code>ball_detector_node</code> publishes the ball, <code>lidar_obstacle_node</code> tracked obstacle circles, and <code>ball_push_node</code>
+runs the controller every 50 ms and publishes Ackermann commands on <code>/drive</code>. All decision logic (<code>ball_control.py</code>,
+<code>push_mpc.py</code>, <code>avoid_planner.py</code>, <code>kick.py</code>, <code>lidar_obstacles.py</code>, <code>ball_vision.py</code>)
+is ROS-free, so the same code runs in the offline simulator (all benchmarks), the ROS simulator (f1tenth_gym plus a simulated ball) and on
+the car. Every behaviour is a field of one <code>Config</code> dataclass exposed as ROS parameters; the car loads a stack of YAML files.
+New behaviour is opt-in, so the stage-1 controller remains the default and serves as the baseline. Under load the node's callbacks
+starved the obstacle subscription; an events executor and a planner thread raised <code>/drive</code> from 9.7 to 20 Hz.</p>
+
+<figure id="fig-arch"><img src="figures/fig_architecture.svg" style="width:86%">
+<figcaption>Data flow on the real car (topics <code>/ball</code>, <code>/lidar_obstacles</code>, <code>/drive</code>). The controller
+core (dashed) is shared with both simulators; the planner thread runs every 0.25 s and the 20 Hz tick never waits for it.</figcaption>
+</figure>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-perception">Perception and state estimation</h2>
+
+<p><b>Ball detection.</b> Our first detector (an HSV threshold, largest blob) locked onto doors, the baseboard and floor reflections: on the
+car's recordings 667 of its 2,100 detections (32 %) were more than 0.3 m from the ball. The <b>robust detector</b> has four steps.
+(1) <i>Colour</i>: a hysteresis mask on \(y = b^* - a^*\) in CIE Lab (yellow minus red: a tennis ball is yellow-green, wood and floor
+speckle yellow-red) keeps weak pixels (\(y \ge 13\), \(L \ge 50\)) in blobs that are at least 15 % strong (\(y \ge 20\), \(L \ge 70\));
+at 0.5 % false-positive pixels \(y\) passes 96 % of ball pixels, HSV saturation 30 %. (2) <i>Shape</i>: a RANSAC <cite>fischler1981</cite>
+circle through outline points that border known background (not the pusher or the image border), refined by a least-squares fit
+<cite>kasa1976</cite>. (3) <i>3-D checks</i>: the radius must be 0.7–1.45× the \(r_{\mathrm{px}} \approx fR/z\) of a real ball at the
+measured depth \(z\), and the back-projected centre must lie at ball height:</p>
+<eq id="eq-backproj">\mathbf p_{\mathrm{car}} = R(\theta, \phi)\,\frac{z + R_{\mathrm{ball}}}{f}\begin{bmatrix} u - c_u \\ v - c_v \\ f\end{bmatrix} + \mathbf t_{\mathrm{cam}},
+\qquad \bigl|\,p_{\mathrm{car},z} - R_{\mathrm{ball}}\bigr| \le 0.05 + 0.03\,\lVert\mathbf p_{\mathrm{car}}\rVert ,</eq>
+<p>with \((u, v)\) the circle centre, \((c_u, c_v, f)\) the intrinsics, \(R(\theta,\phi)\) the optical-to-car rotation for pitch \(\theta\) and
+roll \(\phi\), and \(\mathbf t_{\mathrm{cam}}\) the mount offset. (4) <i>Self-calibration</i>: pitch, roll and height come from RANSAC plane
+fits to the floor in the depth image (every 5th frame, median of 15); they showed the mount at 15.5° (4.3° roll) rather than the nominal
+19°, which explained wrong ball heights. On 2,305 recorded frames the detector made <b>no</b> off-ball detection, at 7 ms per frame on a
+laptop and 29–37 ms on the Jetson; subscribing with reliable instead of best-effort QoS recovered half of the colour frames.</p>
+
+<p><b>Ball tracking.</b> A Kalman filter <cite>kalman1960</cite> estimates the world-frame state \(\mathbf x = [\mathbf p^\top,
+\mathbf v^\top]^\top\). Its prediction uses the simulator's ball physics, including the pusher contact, driven by the car-pose history, so a
+seated ball too close for the camera keeps riding with the car. With \(F = \bigl[\begin{smallmatrix} I & \Delta t I\\ 0 & I\end{smallmatrix}\bigr]\)
+and \(H = [I\;\,0]\):</p>
+<eq id="eq-kf">\hat{\mathbf x}^- = f_{\mathrm{ball}}(\hat{\mathbf x}, \text{car poses}), \quad P^- = F P F^\top + \operatorname{diag}(0,0,\sigma_a^2\Delta t,\sigma_a^2\Delta t), \quad
+S = H P^- H^\top + \sigma_z^2 I, \quad \boldsymbol\nu^\top S^{-1}\boldsymbol\nu \le 25,</eq>
+<p>gating the innovation \(\boldsymbol\nu = \mathbf z - H\hat{\mathbf x}^-\) of each detection \(\mathbf z\) (placed with the car pose at
+the image time; noise \(\sigma_z = 0.015 + 0.01r^2\) m at range \(r\)) before the update with \(K = P^-H^\top S^{-1}\). Images arrive ≈70 ms
+late, so the filter rewinds to a snapshot at the image time and replays; eight mutually consistent rejected detections re-initialise it,
+and particle-filter jumps move the estimate with the car. <b>Actuator model.</b> Commands act after \(t_d = 0.06\) s through first-order
+lags \(\dot\delta = (\delta_{\mathrm{cmd}}-\delta)/\tau_\delta\), \(\dot v = (v_{\mathrm{cmd}}-v)/\tau_v\); replaying the commands in flight
+predicts the car 0.14 s ahead as the MPC's initial state, which removed steering chatter.</p>
+
+<p><b>Obstacle detection (LiDAR).</b> Each scan is placed in the map with the pose interpolated to its time. Points within
+\(0.12 + 0.02r\) m of a mapped wall, beyond 8 m, within 0.25 m of the ball estimate (an early car run "avoided its own ball") or on the car
+are dropped; the rest are clustered at 0.12 m gaps, and a cluster of 3+ points up to 0.8 m wide becomes a circle of radius
+\(1.15\,w/2 + 0.03\) m behind its visible face. Tracks (association within 0.3 m) are reported after 3 detections and dropped when the
+scan <i>sees through</i> them for 3 scans; on a car recording this cut phantom obstacles from 3.5 to 1.2 on average.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-control">Planning and control</h2>
+
+<p><b>Modes.</b> Each 50 ms tick classifies the situation. <b>PUSH</b> (ball in the notch or seen seated): the MPC drives.
+<b>APPROACH</b> (ball free and near): a cubic Hermite curve to a staging point 0.6 m behind the ball, then closing in at the ball's speed
+plus a gap-dependent closing speed, capped by the held-ball profile. <b>CHASE</b> (ball far ahead): follow the path at car limits.
+<b>SEARCH</b> (unseen for 1.2 s): creep along the path. <b>REVERSE</b> (stuck for 2 s, or ball lost close by): back up 0.7 m on the arc
+that best re-aims the pusher. <b>BLOCKED</b>: stop the ball before an impassable gap. <b>KICK</b>: <ref to="sec-kick"/>. Non-PUSH modes
+steer with the Stanley law \(\delta = \theta_e + \arctan(k e/(v + k_s))\) <cite>hoffmann2007</cite>.</p>
+
+<h3 id="sec-planner">Layer 1: ball-path planner</h3>
+<p>The planner re-plans the path of the <b>ball</b>, which must reach the target, in the Frenet frame <cite>werling2010</cite> of a base
+ball path (a smooth loop from an offline curvature-minimising QP), \(\mathbf p(s,e) = \mathbf p_0(s) + e\,\mathbf n_0(s)\), from 0.6 m
+behind to 7 m ahead of the ball on a grid of \(\Delta s = 0.1\) m by 4 cm in \(|e| \le 1.2\) m. A node is <b>invalid</b> if the car body
+behind a ball there (heading from <ref to="eq-kr"/>) comes within a margin of a wall (footprint discs against the map's signed distance
+field), or if an obstacle \(O\) blocks it while the body passes,</p>
+<eq id="eq-block">e \in \bigl[e_{\min}(O) - c,\; e_{\max}(O) + c\bigr] \quad\text{for}\quad s \in \bigl[s_{\min}(O) - \ell_f,\; s_{\max}(O) + \ell_r\bigr],</eq>
+<p>with \(c\) the car's half-width plus a margin and \(\ell_f, \ell_r\) the body's extent ahead of and behind the ball (movers are predicted
+to the time \(t + (s - s_{\mathrm{ball}})/v\) the car reaches each station). <b>Stage 1 (DP)</b> picks the side of each obstacle:</p>
+<eq id="eq-dp">V_i(j) = c_i(j) + \min_{k:\,|e_j - e_k| \le 0.85\Delta s}\Bigl[V_{i-1}(k) + w_s\Bigl(\frac{e_j - e_k}{\Delta s}\Bigr)^2\Bigr],</eq>
+<eq id="eq-node">c_i(j) = w_o e_j^2 + w_p\sum_{\text{intervals}} \max(0,\,b - g_{ij})^2 + w_c\,(e_j - e^{\mathrm{prev}}_i)^2 + [i{=}i_a]\,w_a(e_j - e_{\mathrm{ball}})^2 + [i{=}i_t]\,w_t e_j^2 + \infty\cdot[\text{invalid}].</eq>
+<p>The node cost keeps the ball near the base path, away from blocked intervals (clearance \(g_{ij}\) within a buffer \(b = 0.1\) m), on the
+side of the previous plan (no flip-flopping), at its current offset at the anchor station \(i_a\), and at the target at \(i_t\).
+<b>Stage 2 (QP)</b> smooths the DP path inside the corridor \([lo_i, hi_i]\) of valid nodes around it:</p>
+<eq id="eq-qp">\min_{\mathbf e,\,\boldsymbol\sigma \ge 0}\ \sum_i \Delta s\,\bigl(w_o e_i^2 + w_\kappa\kappa_i^2\bigr) + \frac{w_{d\kappa}}{\Delta s}\sum_i(\kappa_{i+1}-\kappa_i)^2 + w_{\mathrm{cap}}\sum_i\sigma_i + \sum_i w^a_i(e_i - \bar e_i)^2 \\
+\text{s.t.}\quad lo_i \le e_i \le hi_i,\qquad |\kappa_i| \le \kappa_{\max,i} + \sigma_i,\qquad
+\kappa_i = \frac{\kappa_{0,i}}{1-\kappa_{0,i}e_i} + \frac{e_{i+1} - 2e_i + e_{i-1}}{\Delta s^2\,(1-\kappa_{0,i}e_i)^2},</eq>
+<p>with the offset path's curvature \(\kappa_i\) linearised around the DP path (\(\kappa_{0,i}\): base-path curvature) and anchor terms
+\(w^a_i\) for the ball's offset and heading, the target, and the previous plan. The cap (0.75 m⁻¹) is tightened near the car to
+\(\omega_{\max}(v)/v\) <ref to="eq-wmax"/>, so a dodge is never sharper than the held ball allows. CVXPY <cite>diamond2016</cite> with the
+Clarabel interior-point solver <cite>goulart2024</cite> solves it (OSQP <cite>stellato2020</cite> needed ~7,000 iterations on this
+ill-conditioned problem) in 8–12 ms (up to 44 ms with many obstacles), every 0.25 s. Without a path, the planner retries with margins
+× 0.4 at a 0.3 m/s creep, then declares the gap <b>blocked</b>.</p>
+
+<figure id="fig-planner"><img src="figures/fig_planner.svg" style="width:100%">
+<figcaption>One plan (level-4 slalom), Frenet coordinates. Grey: offsets where the footprint would touch a wall; salmon: offsets where the
+body would sweep an obstacle <ref to="eq-block"/>. The DP <ref to="eq-dp"/> picks a side per obstacle on the 4 cm grid; the QP
+<ref to="eq-qp"/> smooths it inside the free corridor.</figcaption>
+</figure>
+
+<h3 id="sec-mpc">Layer 2: held-ball MPC</h3>
+<p>In PUSH, an MPC tracks the planned ball path. The rear-axle state is \(\mathbf x = [p_x, p_y, v, \psi]^\top\), the input
+\(\mathbf u = [a, \delta]^\top\), and the model a kinematic bicycle (wheelbase \(L\)) <cite>kong2015,rajamani2012</cite> discretised at the
+midpoint with \(\Delta t = 0.1\) s over \(N = 20\) steps (2 s):</p>
+<eq id="eq-bike">\bar v = v_k + \tfrac12 a_k\Delta t,\quad \Delta\psi_k = \frac{\Delta t\,\bar v\tan\delta_k}{L},\quad
+\mathbf x_{k+1} = \begin{bmatrix} p_{x,k} + \Delta t\,\bar v\cos(\psi_k + \tfrac12\Delta\psi_k) \\ p_{y,k} + \Delta t\,\bar v\sin(\psi_k + \tfrac12\Delta\psi_k) \\ v_k + \Delta t\,a_k \\ \psi_k + \Delta\psi_k\end{bmatrix}.</eq>
+<p>Each tick linearises <ref to="eq-bike"/> by central differences around the previous solution shifted by one step,
+\((\bar{\mathbf x}_k, \bar{\mathbf u}_k)\), giving \(\mathbf x_{k+1} = A_k\mathbf x_k + B_k\mathbf u_k + \mathbf c_k\). The reference turns
+the ball path into the rear-axle path of a steady turn,
+\(\psi^{\mathrm{ref}}_k = \psi_b(s_k) - \arctan(x_b\kappa_r)\),
+\(\mathbf p^{\mathrm{ref}}_k = \mathbf p_b(s_k) - x_b[\cos\psi^{\mathrm{ref}}_k, \sin\psi^{\mathrm{ref}}_k]^\top\), at the speed of
+<ref to="eq-prof"/> capped by \(\sqrt{2\mu(s_{\mathrm{stop}} - s_k)}\) before the target or a blocked gap. The QP is</p>
+<eq id="eq-mpc">\min\ \sum_{k=0}^{N}\Bigl[q_p\lVert\mathbf p_k - \mathbf p^{\mathrm{ref}}_k\rVert^2 + q_\psi(\psi_k-\psi^{\mathrm{ref}}_k)^2 + q_v(v_k - v^{\mathrm{ref}}_k)^2 + q_\ell\bigl(\mathbf n_k^\top(\mathbf p_k - \mathbf p^{\mathrm{ref}}_k) - \hat y_b\bigr)^2\Bigr] \\
+ +\sum_{k=0}^{N-1}\Bigl[r_a a_k^2 + r_\delta\delta_k^2 + r_{\Delta}(\delta_k - \delta_{k-1})^2\Bigr] + \sum_k\bigl(w_1\sigma_k + w_2\sigma_k^2 + w_\omega\sigma^\omega_k\bigr),</eq>
+<p>where \(\hat y_b\) (the ball's measured offset in the notch, clipped to ±6 cm) centres the car behind the ball, subject to the LTV
+dynamics, \(\mathbf x_0 = \hat{\mathbf x}\) (actuator-model prediction), \(0 \le v_k \le v_{\max}\), \(|\delta_k| \le 0.42\) rad,
+\(|\delta_k - \delta_{k-1}| \le 2\text{ rad/s}\cdot\Delta t\), and the constraints that carry the ball and the obstacles:</p>
+<eq id="eq-mpccons">
+a_k \ge \max\bigl(-a_{\mathrm{car}},\ \min(0,\ -\mu + x_b\bar\omega_k^2 + \tan\alpha\,|\bar v_k\bar\omega_k|)\bigr), \qquad
+|\omega_k| \le \omega_{\max}(\bar v_k) + \sigma^\omega_k, \\
+\omega_k \approx \bar\omega_k + \frac{\tan\bar\delta_k}{L}(v_k - \bar v_k) + \frac{\bar v_k}{L\cos^2\bar\delta_k}(\delta_k - \bar\delta_k), \\
+\varphi_o(\bar{\mathbf c}_{kj}) + \nabla\varphi_o(\bar{\mathbf c}_{kj})^\top\Bigl[(\mathbf p_k - \bar{\mathbf p}_k) + d_j(\psi_k - \bar\psi_k)\begin{bmatrix}-\sin\bar\psi_k\\ \cos\bar\psi_k\end{bmatrix}\Bigr] \ge r_j + m - \sigma_k .
+</eq>
+<p>The first is <ref to="eq-hold"/> as a braking floor on the nominal yaw rate \(\bar\omega_k\), clipped at 0 so the MPC is never forced to
+accelerate; the turn is limited by a soft, linearised yaw-rate bound (0.30 rad/s on the car). The sideways term is optional here: in the
+car's configuration it zeroed the braking floor in corners planned at the full budget, so the car charges it only in the profile. The
+last line keeps each footprint disc \(j\) (offset \(d_j\), radius \(r_j\)) a margin \(m = 3\) cm clear of the 3 nearest obstacles and the
+walls: \(\varphi_o\) is the exact signed distance of a circle, a box or the wall field, linearised at the nominal disc centre
+\(\bar{\mathbf c}_{kj}\) into a supporting half-plane (movers at each step's time). All limits are soft with large L1 + L2 penalties, so
+the QP is always feasible. Built once as a parametrised CVXPY problem, it is solved by Clarabel in 12.9 ms mean (17.4 ms p95) on a laptop.
+Weights: \(q_p = 14\), \(q_\psi = 10\), \(q_v = 6\), \(q_\ell = 28\), \(r_a = 0.1\), \(r_\delta = 0.6\), \(r_\Delta = 5\),
+\(w_1 = 400\), \(w_2 = 4000\).</p>
+
+<p><b>Speed-lag compensation.</b> Sending \(v_{\mathrm{cmd}} = \hat v + T_c a^\star_0\) (control period \(T_c = 50\) ms) through the
+VESC's first-order speed loop realises only a fraction of the planned deceleration (0.05–0.08 of a planned 0.26 m/s² at 2 m/s in
+simulation: every lap lost the ball at the first corner). Inverting the lag gives the command that produces the planned \(a^\star_0\):</p>
+<eq id="eq-lag">v_{\mathrm{cmd}} = \hat v + \tau_v\,a^\star_0 .</eq>
+
+<h3 id="sec-safety">Layer 3: safety filter</h3>
+<p>A predictive safety filter <cite>wabersich2021</cite>, in the spirit of a discrete control-barrier condition <cite>ames2019</cite>, runs
+every tick. In PUSH it checks the MPC's own predicted footprint, extended until a stop is possible, against the exact obstacle shapes and
+walls. With \(d_{\mathrm{hit}}\) the distance to the first predicted penetration, if the held ball still allows a stop,</p>
+<eq id="eq-safety">v\,(t_d + \tau_v) + \frac{v^2}{2\mu} \;<\; d_{\mathrm{hit}} - d_{\mathrm{slack}},</eq>
+<p>the car brakes at the ball's pace, \(v_{\mathrm{cmd}} = v - \mu T_c\), and keeps the ball; otherwise it stops hard (losing the ball beats
+hitting the obstacle). In Stanley-driven modes it rolls the commanded steering forward, swaps in the nearest clear one of
+\(\delta + \{\pm0.06, \pm0.12, \pm0.2, \pm0.3, \pm0.42\}\), and caps \(v \le \sqrt{2 a_b \max(0, d_{\mathrm{hit}} - v t_d)}\). A pose
+already inside the margin need only get no closer (a remembered obstacle overlapping the car once froze it for 8 s). Trusting the MPC's
+prediction instead of a constant-steering rollout cut interventions per successful run from 14–1,000 to 0–35.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-kick">Kicking: a hybrid dribble/kick controller (simulation)</h2>
+
+<p>Our stretch goal was to <i>kick</i>: release the ball when that is faster, so the car may brake and turn at its own limits. The free
+ball and its contacts follow</p>
+<eq id="eq-roll">\dot{\mathbf v} = -a_r\frac{\mathbf v}{\lVert\mathbf v\rVert}\ \Rightarrow\ d_{\mathrm{roll}} = \frac{v_0^2}{2a_r},\qquad
+\mathbf v^+ = \mathbf v - (1+e)\bigl((\mathbf v - \mathbf v_c)\cdot\mathbf n\bigr)\mathbf n\quad\text{if }(\mathbf v - \mathbf v_c)\cdot\mathbf n < 0,</eq>
+<p>with contact normal \(\mathbf n\) and contact velocity \(\mathbf v_c\): zero with the measured \(e\), \(k_t\) at walls; the car's velocity
+at the contact point with \(e = 0.35\) (inelastic below 0.25 m/s, so a pushed ball stays in contact) at the pusher. The simulator and the
+planner share this model. Before each corner the planner compares \(J_{\mathrm{drib}}\), the time to bring the held ball to a comparison
+point under <ref to="eq-prof"/>, with releases at points \(s_r\) up to 25 m before the corner and speeds \(v_r\) (5 options, 1.5–5 m/s).
+Each candidate is rolled out for \(M\) perturbed samples (heading ±0.05 rad, ±3 cm across the notch, \(e\) over its measured range); a
+sample counts as caught where the ball rolls along the path (within 0.4 rad), within 0.6 m of it and 0.25 m from the walls, no faster
+than the held-ball profile, without a wall bounce, at least 5 m before the next curve:</p>
+<eq id="eq-jkick">J_{\mathrm{kick}}(s_r, v_r) = \frac1M\sum_{m=1}^{M}\begin{cases} T_{\mathrm{run}} + T_{\mathrm{catch},m} + T_{\mathrm{drib},m} & \text{caught} \\
+J_{\mathrm{drib}} + C_{\mathrm{fail}} & \text{otherwise}\end{cases},\qquad
+\text{kick} \Leftrightarrow J_{\mathrm{drib}} - \min J_{\mathrm{kick}} > \Delta \ \wedge\ \text{catch rate} \ge 0.7,</eq>
+<p>with \(C_{\mathrm{fail}} = 15\) s and \(\Delta = 0.5\) s. Execution matters as much: the run-up follows a straight launch line; from the
+release step the MPC's hold constraints are lifted so the car brakes at its own limit; the car then <i>shadows</i> the ball ~10 cm behind
+and re-seats it softly (closing at 0.05 + 0.4 × gap m/s) before the next curve. The gain is an asymmetry: the free ball decelerates at
+0.187 m/s², while the held-ball profile brakes at only \(s_b\eta a_r = 0.6 \times 0.95 \times 0.187 = 0.107\) m/s². Kicks banked off a
+corner wall promised 5–12 s per corner but could not be re-caught, so they are rejected. Earlier versions failed (found on a corner bench)
+through release headings off by up to 0.2 rad, vetoes based on a chaotic rest point 40–60 m away, an optimistic catch model, and a
+re-catch that knocked the ball on.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-setup">Simulation and evaluation setup</h2>
+
+<p><b>Simulator.</b> 500 Hz physics: the bicycle <ref to="eq-bike"/> with the measured delay, lags, deadband and braking; the ball model
+<ref to="eq-roll"/> against the pusher polygon, walls and obstacles; a camera with the D435's colour field of view, 19° pitch, 0.2 m blind
+zone, 4 m range, detection probability 0.97, range noise \(0.004 + 0.004r^2\) m, bearing noise 0.008 rad, line of sight and 70 ms latency;
+a noisy, delayed pose; and obstacles seen either ideally (range-limited line of sight) or by a ray-cast 1081-beam LiDAR fed through the
+real detector. <b>Suites</b> (seeded, saved as JSON): the <b>Levine suite</b> of 115 scenarios on ~14 m stretches of the loop, with levels
+0–5 × 10 seeds (none, 2 beside the path, 4 on it, gates of 0.55–0.75 m, a 5-obstacle slalom, the slalom plus 1–2 patrolling movers) and 11
+families × 5 seeds (obstacle in front of the ball, ball behind an obstacle, pop-up obstacles, target behind an obstacle, crossing movers,
+a fully blocked corridor, …); 29 <b>held-out</b> scenarios; <b>closed laps</b>, empty or with 14 obstacles (layouts s0–s9, s6–s9 unseen in
+development); and <b>23 Formula 1/DTM circuits</b> at 1:10 scale (172–554 m) <cite>racetracks</cite> at the car's limits (5 m/s, 5 m/s²,
+3 m/s² lateral). Every change was measured on the same seeds, then kept or reverted. The <b>baseline</b> is our stage-1 controller: a 1 s
+MPC pushing the ball along the fixed base path at 0.5 m/s with the same detector, tracker and recovery, but no obstacle perception,
+planner or safety filter.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-results">Results</h2>
+
+<h3>Obstacle avoidance on the Levine suite</h3>
+<p><ref to="tab-suite"/> and <ref to="fig-suite"/> compare the two controllers at 0.5 m/s with ideal perception, in a campaign run before
+the ball and pusher were measured. The final controller succeeds in 85 of 95 static scenarios with <b>no collision</b>; the baseline
+collides in 62. The 10 static failures are stalls or lost balls at the map's sharp junction corners, at targets just behind an obstacle,
+or after a knock. Held-out seeds give 86 % (development: 89 %): no sign of over-fitting. Dodging costs little (29.2 s to target without
+obstacles, 33.6 s through the slalom). Crossing movers, an optional extension, are handled (5/5), but in the dense slalom with
+patrolling movers a mover often walks into the stopped or creeping car, which can brake only at ball pace.</p>
+
+<div class="row" style="align-items:flex-start;gap:0.2in">
+<div style="flex:1.45">
+<table id="tab-suite" style="margin-top:0.1em">
+<caption>Levine suite, 0.5 m/s, ideal obstacle perception, ball physics assumed before measurement (\(a_r\) = 0.35 m/s², channel
+pusher). Static: levels 0–4 and 9 static families.</caption>
+<thead><tr><th>Metric</th><th class="n">Stage 1</th><th class="n">Final</th></tr></thead>
+<tbody>
+<tr class="hl"><td>success, 95 static scenarios</td><td class="n">29 (31 %)</td><td class="n">85 (89 %)</td></tr>
+<tr class="hl"><td>runs with obstacle / wall collision (static)</td><td class="n">62 / 1</td><td class="n">0 / 0</td></tr>
+<tr><td>success, all 115 (movers, blocked corridor)</td><td class="n">26 %</td><td class="n">80 %</td></tr>
+<tr><td>car–obstacle / ball–obstacle contacts, all 115</td><td class="n">249 / 86</td><td class="n">45 (movers) / 4</td></tr>
+<tr><td>contact share / ball losses recovered (static)</td><td class="n">63 / 23 %</td><td class="n">88 / 90 %</td></tr>
+<tr><td>time to target, successful static runs</td><td class="n">29.4 s</td><td class="n">31.0 s</td></tr>
+<tr><td>held-out: success / collision runs</td><td class="n">9/29 / 18</td><td class="n">25/29 / 0</td></tr>
+<tr><td>MPC solve time, mean / p95</td><td class="n">12.6 / 19.9 ms</td><td class="n">12.9 / 17.4 ms</td></tr>
+</tbody>
+</table>
+</div>
+<div style="flex:1">
+<figure id="fig-suite" style="margin-top:0.1em"><img src="figures/fig_suite.svg" style="width:100%">
+<figcaption>Per scenario group (seeds in brackets): success and runs with a car–obstacle collision. No static group has a collision with the
+final controller; * marks patrolling movers.</figcaption>
+</figure>
+</div>
+</div>
+
+<h3>Closed laps with LiDAR-detected obstacles, and ablations</h3>
+<p>With the measured ball and the real-car LiDAR detector in the loop (channel pusher, 0.8 m/s), the final configuration finished 11 of 11
+laps (empty + 10 layouts × 14 obstacles), median 79.8 s, with no collision (<ref to="fig-traj"/>); the baseline collided in all 10
+obstacle laps. Three live runs of the real ROS nodes in the ROS simulator took 81.4, 80.7 and 85.6 s without collision.
+<ref to="tab-abl"/> removes one component at a time. <b>The held-ball limit in the MPC matters most</b>: without it the ball rolls off 26
+times and 10 laps end with it lost. <b>The MPC matters more than the path</b>: Stanley tracking of the same plan loses the ball 61 times.
+<b>Planner and safety filter split the work</b>: without the planner, wider detours end in a safety stop and a lost ball; without the
+filter nothing catches the planner's and MPC's mistakes (1 obstacle and 2 wall collisions). The speed-related parts make no clear
+difference at 0.8 m/s; they pay off at 1.5–5 m/s.</p>
+
+<figure id="fig-traj"><img src="figures/fig_traj.svg" style="width:100%">
+<figcaption>Final code, measured ball (simulation). (a) Level-4 slalom: the baseline hits every obstacle (×); ours weaves through (25.7 s).
+(b) Closed lap on an unseen layout, car configuration (0.8 m/s, LiDAR detector): 80.2 s, no collision or ball loss; the baseline hits the
+first obstacle after 8.3 s.</figcaption>
+</figure>
+
+<table id="tab-abl">
+<caption>Ablation on the 11 closed laps (0.8 m/s, LiDAR detector, measured ball, channel pusher; one run per lap, 200 s limit).</caption>
+<thead><tr><th>Configuration</th><th class="n">Laps finished</th><th class="n">Collision runs</th><th class="n">Ball losses</th><th class="n">Median lap</th></tr></thead>
+<tbody>
+<tr class="hl"><td>full method</td><td class="n">11/11</td><td class="n">0</td><td class="n">6</td><td class="n">79.8 s</td></tr>
+<tr><td>stage-1 controller (baseline, 0.5 m/s)</td><td class="n">1/11</td><td class="n">10 (obstacle)</td><td class="n">19</td><td class="n">124.2 s</td></tr>
+<tr><td>no ball-path planner (base path only)</td><td class="n">8/11</td><td class="n">0</td><td class="n">13</td><td class="n">81.7 s</td></tr>
+<tr><td>no safety filter</td><td class="n">9/11</td><td class="n">2 (1 obstacle, 2 wall contacts)</td><td class="n">4</td><td class="n">79.5 s</td></tr>
+<tr><td>no held-ball limits in the MPC</td><td class="n">1/11</td><td class="n">0</td><td class="n">26</td><td class="n">78.4 s</td></tr>
+<tr><td>Stanley instead of MPC in PUSH</td><td class="n">5/11</td><td class="n">0</td><td class="n">61</td><td class="n">79.6 s</td></tr>
+<tr><td>no speed-lag compensation / no profile reserve</td><td class="n">10/11 · 10/11</td><td class="n">0 · 0</td><td class="n">10 · 10</td><td class="n">79.7 · 79.9 s</td></tr>
+<tr><td>LiDAR range 4 m instead of 8 m / no reverse when stuck</td><td class="n">10/11 · 11/11</td><td class="n">0 · 0</td><td class="n">3 · 4</td><td class="n">79.2 · 79.8 s</td></tr>
+</tbody>
+</table>
+
+<h3 id="sec-results-other">Speed, the real pusher, and the camera</h3>
+<p>The held ball dominates at speed (<ref to="tab-speed"/>). On 12 Levine dev scenarios, raising the cap from 0.5 to 1, 1.5 and 2 m/s
+cut the mean time to target from 27.5 to 15.5, 12.5 and 12.1 s with no collision, while success fell from 12/12 to 10/12 and the contact
+share from 96 % to 76 %. On 23 F1 circuits every empty lap finishes at a 5 m/s cap at mean speeds of only 1.5–2.4 m/s; with
+obstacles, 5 m/s is too fast to stop for them with the ball held <ref to="eq-stop"/>. Each speed measure was kept only
+if it helped: lag compensation <ref to="eq-lag"/> (without it the ball was lost at the first corner at 2 m/s), the 8 m look-ahead with
+\(\eta = 0.9\) (obstacle laps at 1.5 m/s went from 137–144 s with 3–5 losses to 53.7–55.4 s with none on two of three layouts), and the
+profile reserve. The <b>camera pitch</b> study (12 recovery-heavy scenarios) gave 7/12 successes with 281 s in SEARCH at 15° and 19°,
+7/12 with 381 s at 25°, and 5/12 with 543 s at the original 30°, where the ball left the image beyond ~1 m.</p>
+
+<table id="tab-speed">
+<caption>High speed (F1 circuits, channel pusher) and the real V notch (the car's configuration, LiDAR detector); simulation.</caption>
+<thead><tr><th>Setting</th><th class="n">Result</th></tr></thead>
+<tbody>
+<tr><td>F1 circuits, empty laps, 5 m/s cap</td><td class="n">23/23, 0 collisions, mean speed 1.5–2.4 m/s</td></tr>
+<tr><td>F1 circuits with 6–52 obstacles (8 tracks × 2 layouts): 5 m/s / 1.5 m/s cap</td><td class="n">2/16 / 13/16 (2 grazes, 1 target missed)</td></tr>
+<tr class="sep"><td>V notch, empty lap at 0.5 · 0.8 · 1.0 · 1.5 m/s</td><td class="n">124.5 · 95.0 · 86.8 · 79.5 s (losses 0 · 1 · 0 · 4)</td></tr>
+<tr><td>V notch, 6 obstacle laps at 0.5 m/s</td><td class="n">3/6, 0 collisions (0/6 before the notch measures)</td></tr>
+<tr><td>V notch + LiDAR, 115-scenario suite: ours vs stage 1</td><td class="n">48 % vs 29 %; static collision runs 7 vs 59</td></tr>
+<tr><td>… with a trailer-style MPC reference (simulation only)</td><td class="n">7/7 laps at 0.5 m/s; suite 56 %</td></tr>
+</tbody>
+</table>
+
+<p><b>The real pusher is less forgiving.</b> The car's camera recordings revealed the V notch, whose sideways-hold term made dodges throw
+the ball out of it. A 0.3 m/s cap from 3 m before an obstacle, a gradual return to the base path after a dodge, and lag compensation
+took the obstacle laps from 0/6 to 3/6, without collision. On the full suite the
+notch configuration succeeds in 48 % against the baseline's 29 %; 5 of its 7 static collision runs are a blocked-corridor box wider than
+the detector's 0.8 m cluster limit, hence never reported. The remaining corner losses after a dodge come from the MPC reference, which
+after a replan could start beside the car; a reference that trails the ball path from the car's own pose, like a trailer, finishes all
+7 laps in simulation but has not run on the car.</p>
+
+<h3>Real car</h3>
+<p>Over several sessions at 0.5–1.5 m/s among obstacles, we replayed every recording (ROS bags) through the current controller (91–97 %
+agreement with the car's modes), reproduced each fault in simulation and fixed it there: the LiDAR seeing the ball, phantom obstacles,
+the deadband stalling gentle starts, ghost balls inside walls, obstacles vanishing up close, the wheelbase, and the camera pose. In the <b>final eight runs</b> (26–55 m each, deadman
+held) the car had <b>no collision</b> and slowed to 0.34–0.38 m/s near obstacles as designed. It lost the ball 13 times: 6 in corners at
+~0.5 m/s while the steering swung between the held-ball yaw limits; 3 when APPROACH re-seated a loose ball too fast before a corner (now
+capped by the held-ball profile); 2 at safety stops for obstacles ahead at 0.75–0.85 m/s (now braked for earlier); 1 at 1.45 m/s, where
+the sideways-hold term alone exceeded the budget; 1 after a particle-filter jump. No run completed a full lap. <b>Validating the hold
+model</b> (<ref to="fig-holdcheck"/>): charging the commanded motion of 5,085 ticks with the ball seen seated against <ref to="eq-hold"/>,
+the ball left the notch within 1 s in under 1 % of ticks inside the budget and in 24 % beyond 1.7× it. The model explains the real
+losses; the corner swing exceeded the budget rather than breaking the model.</p>
+
+<figure id="fig-holdcheck">
+<div class="row">
+<div style="flex:1"><img src="figures/fig_holdcheck.svg" style="width:88%"></div>
+<div style="flex:1;text-align:justify"><figcaption style="margin-top:0"><b>Figure <refn to="fig-holdcheck"/>.</b> Real-car check of the
+held-ball model. Each control tick of the final runs with the camera seeing the ball seated (5,085 ticks) is binned by its commanded
+\((x_b\omega^2 + \tan\alpha|v\omega| + a_{\mathrm{brake}})/\mu\) with \(\mu = 0.75 \times 0.15\) m/s², \(\tan\alpha = 0.64\). The share
+of ticks after which the ball left the notch within 1 s rises from under 1 % inside the budget to 24 % beyond 1.7× it (10–60× higher).
+Labels under the bars: share of all ticks.</figcaption></div>
+</div>
+</figure>
+
+<h3>Kicking</h3>
+<p>Kicking was evaluated in simulation on the 23 F1 circuits at 5 m/s, where the held-ball limit binds hardest (<ref to="tab-kick"/>). A
+first planner that compared rest points finished only 2 of 23 laps: of 22 released balls, which rolled up to 50 m with wall bounces, only
+3 were found again, and the measured re-catches cost 7–8 s each. A simulated <b>solenoid</b> adding up to 3 m/s (5 % speed and 0.03 rad
+scatter) removes the run-up but makes kicks <i>less</i> valuable, because the ball then rolls out at the same deceleration the profile
+already brakes at; a 90° or 360° camera did not help either. The re-catch was the real problem. With the planner and execution of
+<ref to="sec-kick"/>, <b>all 23 laps finish, 19 faster than dribbling by 0.9–6.0 s (0.5–2.6 %), none slower</b> (<ref to="fig-kick"/>).
+Executed kicks saved more than predicted (1.2–1.9 s vs 0.7–1.4 s on six benchmark corners), as shadowing re-catches the ball sooner than
+the catch model assumes. With obstacles kicking does not help: at 2 m/s no release saves 0.5 s, and at 3 m/s dribbling past the obstacles
+already fails.</p>
+
+<div class="row" style="align-items:flex-start;gap:0.15in">
+<div style="flex:1.2">
+<table id="tab-kick" style="margin-top:0.2em">
+<caption>Kicking, 23 F1 circuits, empty laps (simulation). Re-caught: released balls the car took back.</caption>
+<thead><tr><th>Variant</th><th class="n">Laps</th><th class="n">Kicks</th><th class="n">Re-caught</th></tr></thead>
+<tbody>
+<tr><td>dribbling only</td><td class="n">23/23</td><td class="n">–</td><td class="n">–</td></tr>
+<tr><td>first planner (rest points)</td><td class="n">2/23</td><td class="n">22</td><td class="n">3</td></tr>
+<tr><td>+ solenoid, Δv ≤ 3 m/s</td><td class="n">2/23</td><td class="n">27</td><td class="n">6</td></tr>
+<tr><td>+ 360°, 10 m sensor</td><td class="n">3/23</td><td class="n">21</td><td class="n">4</td></tr>
+<tr><td>+ follow kicked ball</td><td class="n">3/23</td><td class="n">24</td><td class="n">8</td></tr>
+<tr class="hl"><td>final hybrid</td><td class="n">23/23</td><td class="n">33</td><td class="n">33</td></tr>
+</tbody>
+</table>
+</div>
+<div style="flex:1.6">
+<figure id="fig-kick" style="margin-top:0.2em"><img src="figures/fig_kick.svg" style="width:100%">
+<figcaption>Lap time saved by the final hybrid over dribbling only (23 F1 circuits, 5 m/s cap): 53.7 s in total; 4 circuits plan no
+kick worth 0.5 s. Numbers above bars: kicks in the lap.</figcaption>
+</figure>
+</div>
+</div>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-tests">Tests, validation, and the main challenges</h2>
+<p><b>Tests.</b> 83 offline unit tests (pytest) cover the MPC, the planner, obstacle geometry, the LiDAR detector on synthetic scans, the
+ball detector on labelled real frames (baseboard and door scenes, a pale ball 2.2 m away, a ball under the pusher or cut by the image
+border, a ghost disc on a wall), the floor fit, the kick predictor and every car fix; stub-ROS and smoke tests check the nodes. Car fixes were checked by bag replay, then in simulation with the car's YAML
+stack; a final regression reproduced 41 benchmark runs exactly. Distrusting results that looked too good exposed three bugs in our own
+tools (a wall-collision metric that missed collisions, a car that stopped dead when reversing, workers running stale code).</p>
+<p><b>Main challenges.</b> <i>The held ball limits everything</i> (the measured ball made laps ~40 % slower): we made the limit explicit
+<ref to="eq-hold"/> and enforced it in every layer with reserves and an 8 m look-ahead. <i>Sim-to-real gaps</i> (the 55° colour field
+of view, a mount at 15.5° instead of 19°, the deadband, the steering gain, a LiDAR that sees the ball, a V notch instead of a channel)
+were each found in bags, reproduced and fixed in simulation, and replayed before the next session. <i>Seeing the ball</i> led to the new
+detector, the contact-aware tracker and reverse-to-look recovery; <i>ROS callback starvation</i> to the events executor and planner thread.
+<i>Chaotic sensitivity at speed</i>: at 1.5 m/s a 5 mm camera-mount change turned a 50.8 s lap into 131.7 s (one corner loss, then a long
+search), so the car configuration was validated at 0.8 m/s. <i>Limited car time</i>: everything was tested in simulation first.</p>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-limits">Limitations and future work</h2>
+<p><b>Limitations.</b> The large benchmarks are simulations; with the measured ball and notch and the LiDAR detector the static-suite
+89 % becomes 48 % (56 % with the trailer reference). On the car we have eight 26–55 m runs among obstacles but
+no complete obstacle lap, and fixes after the last session were checked only by replay and simulation. LiDAR tracks carry no velocity,
+so crossing movers are hit in simulation with LiDAR perception; obstacles wider than 0.8 m are not reported; obstacles revealed late
+behind the ball's LiDAR shadow can still cause collisions at 0.8–1.5 m/s; a ball resting against a wall cannot be seated in the notch.
+Kicking pays only on obstacle-free stretches at 3–5 m/s. We did not run the proposal's human-teleoperation comparison; the car-only
+profile in <ref to="fig-profile"/> is the no-ball reference.</p>
+<ul class="tight">
+<li><b>Raise the physical limit</b>: an active roller dribbler as in RoboCup <cite>kimura2019</cite> can pull the ball back, raising
+\(\mu\) in <ref to="eq-hold"/> far above 0.14 m/s² for faster corners and stops.</li>
+<li><b>A real solenoid kicker</b> with the shadowing re-catch of <ref to="sec-kick"/>: alone it did not pay in simulation because the
+re-catch dominated, but it could replace the run-up of straight kicks. Bank shots off walls (5–12 s per corner predicted) need a re-catch
+that approaches a resting ball from the open side.</li>
+<li><b>On the car</b>: an A/B test of the trailer MPC reference, a reference smoothed between replans against the corner swing, a
+recorded full obstacle lap, and velocity estimates for LiDAR tracks.</li>
+<li><b>Learning</b>: a residual ball–pusher contact model from bags; a learned value function in place of <ref to="eq-jkick"/>.</li>
+</ul>
+
+<!-- ============================================================================================ -->
+<h2 id="sec-repro">Reproducing this work</h2>
+<p>Ubuntu 24.04, ROS 2 Jazzy, Python 3.12 with NumPy, SciPy, OpenCV and CVXPY (Clarabel, OSQP); on the car also the F1TENTH driver stack
+and a particle filter. Build with <code>colcon build --packages-select ball_dribble</code>. Every folder in <code>ball_dribble/results/</code>
+has a <code>run_*.sh</code> that regenerates it; scenarios are saved as seeded JSON; <code>EXPERIMENT_LOG.md</code> records all 47
+experiments and <code>REAL_CAR_GUIDE.md</code> the car calibrations.</p>
+
+<table id="tab-repro" class="small">
+<caption>Main entry points (from <code>ball_dribble/</code> unless noted).</caption>
+<thead><tr><th>Purpose</th><th>Command</th></tr></thead>
+<tbody>
+<tr><td>tests</td><td><code>python3 -m pytest test/ &amp;&amp; python3 test/mock_ros_test.py</code></td></tr>
+<tr><td>Levine suite</td><td><code>python3 -m ball_dribble.benchmark --controller improved --levels 0 1 2 3 4 5 --seeds 0-9 --families all --family-seeds 0-4 --legacy --out results/x</code>
+(<code>--controller baseline</code> for stage 1; compare with <code>python3 -m ball_dribble.report compare A B</code>)</td></tr>
+<tr><td>other results</td><td><code>results/run_e36_ablation.sh</code>, <code>run_speed_study.sh</code>, <code>run_e34_racetracks.sh</code>, <code>run_e46_laps.sh</code>; car configuration: <code>scripts/sim_car_config.py</code></td></tr>
+<tr><td>ROS simulator / car</td><td><code>ros2 launch ball_dribble sim_obstacles.launch.py scenario:=$PWD/results/r3_final/scenarios/levine2nd_level3_s0.json</code><br>
+<code>ros2 launch ball_dribble car.launch.py obstacles:=true lidar_obstacles:=true [params:=car_fast.yaml]</code></td></tr>
+<tr><td>bags / this report</td><td><code>scripts/bag_to_run.py</code>, <code>replay_controller.py</code>, <code>eval_detector_bags.py</code>; from the repo root: <code>python3 report/figures/make_figures.py --traces DIR &amp;&amp; python3 report/build_report.py</code></td></tr>
+</tbody>
+</table>
+
+<h2 nonum>References</h2>
+<bibliography/>
+
+</body>
+</html>

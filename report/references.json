@@ -1,0 +1,23 @@
+{
+  "evans2024": "B. D. Evans, R. Trumpp, M. Caccamo, et al., “Unifying F1TENTH autonomous racing: Survey, methods and benchmarks,” arXiv:2402.18558, 2024.",
+  "cooksey2016": "P. Cooksey, J. P. Mendoza, and M. Veloso, “Opponent-aware ball-manipulation skills for an autonomous soccer robot,” in <i>RoboCup 2016: Robot World Cup XX</i>, LNCS, Springer, 2017, pp. 84–96.",
+  "kimura2019": "K. Kimura, S. Chikushi, and K. Ishii, “Evaluation of the roller arrangements for the ball-dribbling mechanisms adopted by RoboCup teams,” <i>Journal of Robotics, Networking and Artificial Life</i>, vol. 6, no. 3, pp. 183–190, 2019.",
+  "okelly2020": "M. O’Kelly, H. Zheng, D. Karthik, and R. Mangharam, “F1TENTH: An open-source evaluation environment for continuous control and reinforcement learning,” in <i>Proc. NeurIPS 2019 Competition and Demonstration Track</i>, PMLR vol. 123, 2020, pp. 77–89.",
+  "betz2022": "J. Betz, H. Zheng, A. Liniger, et al., “Autonomous vehicles on the edge: A survey on autonomous vehicle racing,” <i>IEEE Open Journal of Intelligent Transportation Systems</i>, vol. 3, pp. 458–488, 2022.",
+  "werling2010": "M. Werling, J. Ziegler, S. Kammel, and S. Thrun, “Optimal trajectory generation for dynamic street scenarios in a Frenét frame,” in <i>Proc. IEEE ICRA</i>, 2010, pp. 987–993.",
+  "fan2018": "H. Fan, F. Zhu, C. Liu, et al., “Baidu Apollo EM motion planner,” arXiv:1807.08048, 2018.",
+  "kong2015": "J. Kong, M. Pfeiffer, G. Schildbach, and F. Borrelli, “Kinematic and dynamic vehicle models for autonomous driving control design,” in <i>Proc. IEEE Intelligent Vehicles Symposium (IV)</i>, 2015, pp. 1094–1099.",
+  "rajamani2012": "R. Rajamani, <i>Vehicle Dynamics and Control</i>, 2nd ed. Springer, 2012.",
+  "hoffmann2007": "G. M. Hoffmann, C. J. Tomlin, M. Montemerlo, and S. Thrun, “Autonomous automobile trajectory tracking for off-road driving: Controller design, experimental validation and racing,” in <i>Proc. American Control Conf.</i>, 2007, pp. 2296–2301.",
+  "wabersich2021": "K. P. Wabersich and M. N. Zeilinger, “A predictive safety filter for learning-based control of constrained nonlinear dynamical systems,” <i>Automatica</i>, vol. 129, 109597, 2021.",
+  "ames2019": "A. D. Ames, S. Coogan, M. Egerstedt, et al., “Control barrier functions: Theory and applications,” in <i>Proc. European Control Conference</i>, 2019, pp. 3420–3431.",
+  "kalman1960": "R. E. Kalman, “A new approach to linear filtering and prediction problems,” <i>Journal of Basic Engineering</i>, vol. 82, no. 1, pp. 35–45, 1960.",
+  "fischler1981": "M. A. Fischler and R. C. Bolles, “Random sample consensus: A paradigm for model fitting with applications to image analysis and automated cartography,” <i>Commun. ACM</i>, vol. 24, no. 6, pp. 381–395, 1981.",
+  "kasa1976": "I. Kåsa, “A circle fitting procedure and its error analysis,” <i>IEEE Trans. Instrumentation and Measurement</i>, vol. IM-25, no. 1, pp. 8–14, 1976.",
+  "walsh2018": "C. H. Walsh and S. Karaman, “CDDT: Fast approximate 2D ray casting for accelerated localization,” in <i>Proc. IEEE ICRA</i>, 2018, pp. 3677–3684.",
+  "diamond2016": "S. Diamond and S. Boyd, “CVXPY: A Python-embedded modeling language for convex optimization,” <i>Journal of Machine Learning Research</i>, vol. 17, no. 83, pp. 1–5, 2016.",
+  "goulart2024": "P. J. Goulart and Y. Chen, “Clarabel: An interior-point solver for conic programs with quadratic objectives,” arXiv:2405.12762, 2024.",
+  "stellato2020": "B. Stellato, G. Banjac, P. Goulart, A. Bemporad, and S. Boyd, “OSQP: An operator splitting solver for quadratic programs,” <i>Math. Programming Computation</i>, vol. 12, no. 4, pp. 637–672, 2020.",
+  "racetracks": "F1TENTH community, “f1tenth_racetracks: maps of real race tracks scaled 1:10 for the F1TENTH Gym and simulator,” GitHub repository, <span class=\"url\">github.com/f1tenth/f1tenth_racetracks</span>.",
+  "realsense": "Intel Corporation, “Intel RealSense D400 Series Product Family Datasheet,” 2023."
+}

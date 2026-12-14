@@ -5,6 +5,10 @@ state. This file is the entry point for anyone who picks it up again; then `TASK
 `EXPERIMENT_LOG.md`. The working prompts (`prompt.txt`, the original task spec, the owner's first-test notes) were removed
 at the close; `prompt.txt` is in the git history, and the owner's notes are summarised in §0d and EXPERIMENT_LOG E28.
 
+**Final report (2026-12-14):** `report/Team7_Final_Report.pdf` (10 pages; source, figures and build steps in
+`report/README.md`). The top-level `README.md` is the public summary: demo GIFs, results, build and run, with placeholders
+for the team list and four YouTube videos.
+
 ## 0. Priorities from the project owner (read first)
 
 1. **Static obstacles are the goal.** Moving obstacles (level 5 and the `dynamic` family) are a nice-to-have extension, not
